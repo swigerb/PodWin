@@ -1056,7 +1056,7 @@ public sealed class PrivateSessionStorageTests
             }
 
             win32Mutations.AddRange(scan.Win32Mutations);
-            scanDeleteFlags.AddRange(scan.DeleteFlags);
+            scanDeleteFlags.AddRange(scan.DeleteFlags.Select(flag => $"{relative}|{flag}"));
         }
 
         Assert.All(
@@ -1067,7 +1067,9 @@ public sealed class PrivateSessionStorageTests
         foreach (var call in approvedNonFileSystemCalls)
             Assert.Equal(call.Value.Occurrences, observedApprovedCalls.Count(key => key == call.Key));
         Assert.Empty(unexpectedInstanceCalls);
-        Assert.Empty(scanDeleteFlags);
+        // The temporary file of a copy into a container is made with CreateNew in a private folder, and Windows deletes it when its
+        // last handle closes, so that nothing of up to several gigabytes stays behind when PodWin ends. No other file is made this way.
+        Assert.Equal([@"src/PodWin.Core/ContainerCopy/ContainerUploadArchive.cs|DeleteOnClose"], scanDeleteFlags);
         Assert.Equal([
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",

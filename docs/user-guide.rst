@@ -1312,9 +1312,15 @@ owner becomes root. WSLc can't ask first, and PodWin can't undo it. The copied i
 root. Files get the mode 0644 and folders 0755, so a script needs ``chmod +x`` in the container,
 and a program that runs as another user may need ``chown``. Files keep their modification times.
 
-PodWin reads the contents of the source only after you confirm. It opens each file again when it
-sends it and checks that it is still the same file with the same size, and it stops when something
-changed since the review. It refuses a source that contains a link, a junction or another kind of
+PodWin reads the contents of the source only after you confirm. First it packs the source into a private temporary file on this
+PC, because WSLc needs a file to read. Only you can open that file. PodWin deletes it when the copy ends, whichever way it ends:
+if PodWin or Windows stops in the middle, Windows deletes it with the last handle to it, and PodWin deletes what a power failure
+left at its next start. The drive needs room for the temporary file, which is as large as the source, and PodWin keeps at least
+1 GB free after it. Without that room PodWin refuses and says so, before it writes anything. While it packs, PodWin opens each
+file again, checks that it is still the same file with the same size, and stops when something changed since the review. Only
+then does it start WSLc and send the temporary file.
+
+PodWin refuses a source that contains a link, a junction or another kind of
 reparse point (a file or folder that OneDrive keeps is not one of them), a device or another
 special file, a source on a network location, a whole drive, a source inside PodWin's own storage,
 more than 100,000 files and folders, a file of 8 GB or more, a name that can't be sent, or names
@@ -1322,20 +1328,21 @@ of files and folders that add up to more than 64 MB.
 **Cancel copy** stops the copy. Files that were already sent stay in the container, and the result
 says so. The file that was being sent can stay cut off, and it can have replaced a complete file
 with the same name: the container replaces a file as soon as its first bytes arrive. The result
-names that file with "may be incomplete", so check it or send it again. A copy that stops before
-the first byte was sent, for example because the first file changed after the review, says that
-nothing was sent instead. When something changed after some files were sent, the title of the
-result is "PodWin stopped the copy".
+names that file with "may be incomplete", so check it or send it again. A copy that stops while
+PodWin packs the files, for example because a file changed after the review, because the drive has
+no room for the temporary file or because you canceled, says that nothing was sent instead. The
+title of such a result is "PodWin didn't copy this", except for a cancel.
 
 Files and folders that OneDrive or another Windows cloud service keeps are copied like any other.
 A file that is only online isn't on this PC yet. The review says how many files are only online, for
 example "3 files are only online. Windows downloads them while PodWin copies.", and the copy takes
 as long as those downloads, which need a connection. **Cancel copy** can take a moment to stop
 while a file downloads. If Windows can't download a file, PodWin can't read it, and the copy stops
-with the files that were already sent in the container.
+before anything is sent to the container.
 
 While a copy runs, the page shows its progress and **Cancel copy**, and **Refresh** and the row
-actions stay off until it ends. The result appears in the same place as the result of any other
+actions stay off until it ends. A copy into a container shows **Getting the files ready** while PodWin packs the
+temporary file, and then how much of it WSLc has taken. The result appears in the same place as the result of any other
 action. A copy doesn't change a list, so its result has no **Refresh inventory**. PodWin's
 diagnostic log records a copy only as a fixed event name for its direction and how it ended, like
 every other event. It never records a name, a path, a size, a count or any content.
@@ -2011,7 +2018,9 @@ Limits
   permissions. A copy into a container replaces files with the same names. If a folder there has
   the name of a file that you send, the folder is deleted with everything in it. A folder with
   the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
-  and PodWin can't undo it. A copy into a container that is canceled or stops can leave the file that
+  and PodWin can't undo it. A copy into a container first packs the files into a private temporary
+  file on this PC, which needs room: PodWin keeps at least 1 GB free after it. A copy into a
+  container that is canceled or stops can leave the file that
   it was sending cut off, in place of a complete file with the same name; the result names it.
   `Copy files to and from a container`_ lists every limit.
 * **Open shell…** is turned off in this version of PodWin. When it is on, it uses Windows

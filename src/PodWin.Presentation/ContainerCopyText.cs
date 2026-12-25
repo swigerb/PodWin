@@ -81,8 +81,10 @@ public static class ContainerCopyText
     {
         if (progress is null)
             return strings.GetString("ContainerCopyProgressStarting");
+        // A copy into a container first packs its files into a temporary file, and then sends that file.
         return progress.TotalBytes is { } total
-            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyProgressOf"),
+            ? string.Format(CultureInfo.CurrentCulture,
+                strings.GetString(progress.Preparing ? "ContainerCopyProgressPreparing" : "ContainerCopyProgressOf"),
                 Size(strings, progress.Bytes), Size(strings, total))
             : string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyProgressSoFar"),
                 progress.Files, Size(strings, progress.Bytes));
@@ -257,6 +259,9 @@ public static class ContainerCopyText
         ContainerUploadRefusal.NameNotRepresentable => strings.GetString("ContainerCopyUploadReasonName"),
         ContainerUploadRefusal.NamesTooLong => string.Format(CultureInfo.CurrentCulture,
             strings.GetString("ContainerCopyUploadReasonNamesTooLong"), LimitText(strings, ContainerUploadLimits.DefaultMaxTotalNameBytes)),
+        ContainerUploadRefusal.NotEnoughSpace => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("ContainerCopyUploadReasonNoSpace"), LimitText(strings, ContainerCopyLimits.DefaultMinFreeBytes)),
+        ContainerUploadRefusal.TemporaryFileFailed => strings.GetString("ContainerCopyUploadReasonTemporaryFile"),
         _ => strings.GetString("ContainerCopyUploadReasonChanged")
     };
 }

@@ -1708,7 +1708,7 @@ Copying one file or folder to or from a container lives in ``PodWin.Core.Contain
 It uses only the two stream forms of ``container cp``, so that PodWin reads and writes every
 entry itself and WSLc never writes to a folder of this PC. After ``--session <name>`` the
 arguments are ``container cp <full id>:<path> -`` (a TAR on standard output) and
-``container cp - <full id>:<folder>`` (a TAR on standard input). The published WSL source at
+``container cp - <full id>:<folder>`` (a TAR on standard input, which has to be a file). The published WSL source at
 tag 3.1.0 shows that a bare ``-`` is a positional argument
 (``src/windows/wslc/arguments/ArgumentParser.cpp``, lines 253 to 274), that a ``-`` source means standard input and that a
 colon after the first character marks a container path
@@ -1718,6 +1718,15 @@ failure exits with 1 while a declined prompt exits with 0. An exit code of 0 wit
 that isn't whole is therefore not a copy. The operation is a CLI route like Logs.
 ``WslcCopyProcess`` is the one class that starts ``wslc`` with binary standard streams;
 ``CommandRunner`` is unchanged.
+
+The TAR for a copy into a container has to be a file, because ``CopyStdinToContainer`` calls ``GetFileSizeEx`` on its standard
+input and sends that number to the engine as the ``Content-Length`` of the upload (``UploadArchive`` in
+``src/windows/wslcsession/WSLCContainer.cpp`` and ``PutArchive`` in ``src/windows/wslcsession/DockerHTTPClient.cpp``). For a
+pipe Windows answers with the bytes that happen to wait in the pipe at that moment, so WSLc cut the copy off there: a 5 MB file
+arrived with 81,920 bytes, and WSLc failed with "unexpected EOF". When the pipe was still empty, WSLc sent no body and exited with
+0 although nothing was copied. For a file the size is right. ``ContainerCopyStreams.Input`` is therefore a
+``ContainerCopyInput``: a complete file, opened for reading only and standing at its start, so that a pipe is impossible by type.
+The copy out is unchanged and reads the standard output of the process.
 
 The container is untrusted. ``TarReader`` reads USTAR with PAX extended names, bounds every
 size and count, and refuses links, devices, ``..`` and absolute names. ``ContainerCopyNames``
@@ -1790,11 +1799,44 @@ folder that is held and its name, and a folder that is exchanged meanwhile ends 
 storage. The plan also adds up the UTF-8 bytes of every name that it keeps and refuses a source whose
 names take more than 64 MiB together (``ContainerUploadLimits.MaxTotalNameBytes``,
 ``ContainerUploadRefusal.NamesTooLong``), because a plan holds all its names in memory.
-``ContainerUploadWriter`` tells the uploader the path of each file that has data just before its
-header is written, and tells it again when the file and its padding are out. When a copy is canceled,
-refused or fails in between, ``ContainerUploadResult.IncompleteEntry`` holds that path: the extractor
-in the container replaces a file when it reads its header and keeps what arrived, so the container
-can hold a cut-off file where a complete one was, and the result says that it may be incomplete.
+``ContainerUploadWriter`` writes the TAR of the plan, and reads each file once, when it is written: a file that is not
+the one of the plan, that changed its size or that can't be read ends the copy before WSLc starts. ``ContainerUploadArchive``
+writes it into a new file ``copy-<32 hex digits>.tar`` in the private run files folder (``ChannelStoragePaths.RunFilesDirectory``,
+where the environment files of Run live, too). The folder and the file follow the rules of
+``PrivateRunEnvironmentFiles`` (``EnsurePrivateDirectory`` and ``PrivateFileSecurity``): owned by the current user, a protected
+access list with that one rule, no link. The file is made with ``CREATE_NEW`` and ``FILE_FLAG_DELETE_ON_CLOSE``, so that Windows
+deletes it when the last handle to it closes, in every outcome and also when PodWin ends without a chance to clean up. What a
+power failure leaves is deleted at the next start (``PrivateRunEnvironmentFiles.DeleteLeftovers``), as it is, without the
+overwrite that an environment file gets, because a TAR can be many gigabytes. PodWin keeps its handle for writing open until
+the copy has ended, so that nobody else can write to the file, and opens a second one for WSLc that can only read and is
+synchronous: the processes that hold duplicates of a handle share its read position only when the handle is a synchronous one.
+Before anything is written, the exact length of the TAR is worked out from the plan, and the drive of the folder has to keep at
+least 1 GB free after it (``ContainerUploadRefusal.NotEnoughSpace``). A full disk while the file is written is the same reason,
+and any other failure to make or write it is ``ContainerUploadRefusal.TemporaryFileFailed``.
+
+WSLc starts to read the file at its position and reads with explicit offsets from there (``InitializeFileOffset`` in
+``src/windows/common/relay.cpp`` takes the position of the handle first), and a synchronous handle takes the end of each read
+as its position. So the position of PodWin's handle follows what WSLc has read, as measured with WSLc 3.1.0, where a file of
+1.5 GB arrived whole. ``WslcCopyProcess`` reads it about every 100 ms and tells ``ContainerCopyInput.Taken``: 0 as soon as the
+process has started, each change, and once more after the process has ended or was stopped, so that the caller knows exactly
+where a canceled or failed copy ended. The position is read with
+``NtQueryInformationFile`` and not with ``SetFilePointerEx``: that call reads the position and writes it back, and a write that
+comes after a read of WSLc puts the position back to where it was. A copy has no limit for the whole of it, but WSLc has to make
+progress: a copy that does not move the position for two minutes, and one that has taken the last byte and does not end within
+two minutes, end with a ``TimeoutException``. ``ContainerCopyProcessResult.InputEndedEarly`` is true when the position at the end
+is above 0 and below the length: WSLc took a part of the file, and its exit code of 0 is no copy. A position of 0 says nothing,
+because another WSLc might read the file in another way.
+
+So the files are read while they are packed, before WSLc starts. A source that changes, a file that can't be read, a cancel while
+packing and a full disk end the copy with nothing sent (the result says "PodWin didn't copy this" and that nothing was sent), and
+``PartialCopyMayRemain`` is true only when ``Taken`` was told at all, that is, when the process started. The progress has two
+parts: ``ContainerCopyProgress.Preparing`` while PodWin packs the files ("Getting the files ready"), and then the bytes that WSLc
+has taken. ``ContainerUploadLayout``, which the writer fills, knows where each file lies in the TAR, and
+``ContainerUploadArchive.ProgressAt`` and ``UnfinishedAt`` turn a number of taken bytes into bytes of file data and complete
+files, and into the file that can be cut off: the one with data whose header was at least partly taken and whose end, with its
+padding, was not. For a copy that is canceled or fails after WSLc started, ``ContainerUploadResult.IncompleteEntry`` holds that
+path. The extractor in the container replaces a file when it reads its header and keeps what arrived, so the container can hold a
+cut-off file where a complete one was, and the result says that it may be incomplete. A file without data is never named.
 
 A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
 is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
@@ -1841,7 +1883,9 @@ folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that
 two exact argument lists, a fake picker that reads its choices from files under the scenario
 folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
 staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
-keep the mark of the web. The slow copies (``slow.bin`` from the container, ``/slow`` into it) hand on
+keep the mark of the web. A copy into the container packs its temporary file in ``private\`` below the scenario folder, and the
+fake reads that file the way WSLc does, from its start, piece by piece, and says after each piece how much it has taken. The slow
+copies (``slow.bin`` from the container, ``/slow`` into it) hand on
 their header and then wait after their first data, until the copy is canceled or two minutes have
 passed (``SlowCopy``), so that no step of the journey depends on how fast the PC is. The scenario covers the review (also with a
 path of about 290 characters that must wrap inside the dialog), a name that
@@ -1849,8 +1893,10 @@ exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a p
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
 review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
 into the container, where a file that is only online (the offline attribute) is counted in the review, and a
-source that changes after the review ends the copy as "PodWin didn't copy this" before the first byte or as
-"PodWin stopped the copy" after it. A cancel into the container names the file that may be cut off. The review of
+source that changes after the review, in the only file or in a later one, ends the copy as "PodWin didn't copy this" with
+nothing sent and without starting the fake ``wslc``, because PodWin reads the files while it packs them. A cancel into the
+container waits for the progress of the second part of the copy, what WSLc has taken (``Get-ContainerCopyProgressOfPattern``,
+which does not fit the "Getting the files ready" text of the first part), and names the file that may be cut off. The review of
 a copy into the container opens with its one line (``ConsentConsequence``), and **Copy** carries it as its description.
 Every review is scrolled to its end and its explanation is read there, with its last line in view; only the long
 value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a

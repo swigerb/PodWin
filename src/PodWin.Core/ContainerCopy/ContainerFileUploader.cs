@@ -20,19 +20,20 @@ internal static class ContainerUploadWriter
         WriteAsync(plan, output, progress, cloudReader: null, cancellationToken);
 
     /// <param name="cloudReader">How a file that a cloud service keeps is opened to be read. Null opens it the way Windows does.</param>
-    /// <param name="sending">
-    /// Told the path of each file that has data, just before its header goes out, and null once everything of the file went
-    /// out. When the copy ends in between, the container has the file cut off, or nothing of it: its extractor replaces a
-    /// file when it reads the header, and it keeps what arrived when the stream stops.
+    /// <param name="layout">
+    /// Told where each file lies in the TAR while it is written. It is what turns the bytes that WSLc took of the TAR into
+    /// files and into the file that it can have cut off: the extractor of the container replaces a file when it reads its
+    /// header and keeps what arrived, so a copy that stops in the middle of a file leaves it cut off.
     /// </param>
     internal static async Task WriteAsync(
         ContainerUploadPlan plan, Stream output, IProgress<ContainerCopyProgress>? progress, CloudReader? cloudReader,
-        CancellationToken cancellationToken, Action<string?>? sending = null)
+        CancellationToken cancellationToken, ContainerUploadLayout? layout = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(output);
         var buffer = new byte[81_920];
         long bytes = 0;
+        long position = 0;
         var files = 0;
         var lastReport = Stopwatch.GetTimestamp();
 
@@ -41,18 +42,17 @@ internal static class ContainerUploadWriter
             cancellationToken.ThrowIfCancellationRequested();
             if (entry.IsFolder)
             {
-                await output.WriteAsync(
-                    TarHeaderWriter.Entry(entry.Name, true, 0, entry.ModifiedUnixSeconds), cancellationToken).ConfigureAwait(false);
+                var folderHeader = TarHeaderWriter.Entry(entry.Name, true, 0, entry.ModifiedUnixSeconds);
+                await output.WriteAsync(folderHeader, cancellationToken).ConfigureAwait(false);
+                position += folderHeader.Length;
                 continue;
             }
 
             using var handle = OpenPlanned(plan.PathOf(entry), entry, cloudReader, out var info);
-            // The file is open and checked before its header is written, so nothing is sent for a file that changed.
-            // A file without data can't be cut off, so only a file with data is told.
-            if (entry.Size > 0)
-                sending?.Invoke(entry.Name);
-            await output.WriteAsync(
-                TarHeaderWriter.Entry(entry.Name, false, entry.Size, info.ModifiedUnixSeconds), cancellationToken).ConfigureAwait(false);
+            var header = TarHeaderWriter.Entry(entry.Name, false, entry.Size, info.ModifiedUnixSeconds);
+            layout?.AddFile(entry.Name, position, position + header.Length, entry.Size);
+            await output.WriteAsync(header, cancellationToken).ConfigureAwait(false);
+            position += header.Length;
             await using var source = new FileStream(handle, FileAccess.Read, 81_920, isAsync: false);
             var remaining = entry.Size;
             while (remaining > 0)
@@ -65,10 +65,11 @@ internal static class ContainerUploadWriter
                 await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
                 remaining -= count;
                 bytes += count;
+                position += count;
                 if (Stopwatch.GetTimestamp() - lastReport >= progressInterval)
                 {
                     lastReport = Stopwatch.GetTimestamp();
-                    progress?.Report(new ContainerCopyProgress(bytes, files, plan.TotalBytes));
+                    progress?.Report(new ContainerCopyProgress(bytes, files, plan.TotalBytes, Preparing: true));
                 }
             }
 
@@ -78,13 +79,14 @@ internal static class ContainerUploadWriter
             var padding = TarHeaderWriter.PaddingFor(entry.Size);
             if (padding > 0)
                 await output.WriteAsync(new byte[padding], cancellationToken).ConfigureAwait(false);
-            if (entry.Size > 0)
-                sending?.Invoke(null);
+            position += padding;
             files++;
         }
 
-        await output.WriteAsync(TarHeaderWriter.EndMarker(), cancellationToken).ConfigureAwait(false);
-        progress?.Report(new ContainerCopyProgress(bytes, files, plan.TotalBytes));
+        var end = TarHeaderWriter.EndMarker();
+        await output.WriteAsync(end, cancellationToken).ConfigureAwait(false);
+        layout?.Complete(position + end.Length);
+        progress?.Report(new ContainerCopyProgress(bytes, files, plan.TotalBytes, Preparing: true));
     }
 
     private static Microsoft.Win32.SafeHandles.SafeFileHandle OpenPlanned(
@@ -109,14 +111,14 @@ internal static class ContainerUploadWriter
         return handle;
     }
 
-    // Only a failure to read the source is a refusal. A failure to write is the process's, and the caller decides.
+    // Only a failure to read the source is a refusal. A failure to write is the file's, and the caller decides.
     private static async ValueTask<int> ReadAsync(FileStream source, Memory<byte> buffer, CancellationToken cancellationToken)
     {
         try
         {
             return await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceUnreadable);
         }
@@ -131,11 +133,15 @@ public sealed record ContainerUploadRequest(
     ContainerUploadPlan Plan,
     RuntimeCapabilityContext Capabilities);
 
-/// <param name="PartialCopyMayRemain">The container may already hold some of the files: the copy started and did not complete.</param>
+/// <param name="PartialCopyMayRemain">
+/// The container may already hold some of the files: WSLc started, so it can have taken a part of the TAR, and the copy did not
+/// complete. A copy that ended before WSLc started, while PodWin packed the files, sent nothing.
+/// </param>
 /// <param name="IncompleteEntry">
-/// The path of the file whose data may not have reached the container whole, from the top-level name down, or null. The
-/// container's extractor replaces a file as soon as it reads its header and keeps what arrived of it, so a copy that
-/// stops in the middle of a file can leave a cut-off file under the name of a complete one.
+/// The path of the file whose data may not have reached the container whole, from the top-level name down, or null. It is
+/// worked out from the bytes of the TAR that WSLc had taken. The container's extractor replaces a file as soon as it reads its
+/// header and keeps what arrived of it, so a copy that stops in the middle of a file can leave a cut-off file under the name
+/// of a complete one.
 /// </param>
 public sealed record ContainerUploadResult(
     ContainerCopyStatus Status,
@@ -148,13 +154,26 @@ public sealed record ContainerUploadResult(
 
 /// <summary>
 /// Copies one file or folder from this PC into a folder of a container. The plan was made once, and the review showed
-/// it. Files with the same names in the container are replaced, because WSLc can't ask.
+/// it. PodWin first packs the plan into a private temporary file, because WSLc has to read a file (see
+/// <see cref="ContainerCopyInput"/>), and only then starts WSLc. A source that changes, a file that can't be read, a cancel
+/// and a full disk end the copy while it packs, and then nothing was sent. Files with the same names in the container are
+/// replaced, because WSLc can't ask.
 /// </summary>
+/// <param name="privateFolder">
+/// The folder for the temporary file, made private to the current user when it is not there. Null uses a folder of the
+/// temporary files of Windows.
+/// </param>
+/// <param name="disk">What the copy asks of the disk. Null is the real disk.</param>
 [SupportedOSPlatform("windows")]
 public sealed class ContainerFileUploader(
-    IContainerCopyProcess process, PodWinStorageGuard? storage = null, ContainerUploadLimits? limits = null)
+    IContainerCopyProcess process, PodWinStorageGuard? storage = null, ContainerUploadLimits? limits = null,
+    string? privateFolder = null, ContainerCopyDisk? disk = null)
 {
     private readonly PodWinStorageGuard storageGuard = storage ?? PodWinStorageGuard.None;
+    private readonly ContainerCopyDisk copyDisk = disk ?? ContainerCopyDisk.Real;
+    private readonly string archiveFolder = string.IsNullOrWhiteSpace(privateFolder)
+        ? Path.Combine(Path.GetTempPath(), "PodWin.CopyFiles")
+        : privateFolder;
 
     /// <summary>Walks the source once. Throws <see cref="ContainerUploadRefusedException"/> with the reason when it can't be copied.</summary>
     public Task<ContainerUploadPlan> PlanAsync(string sourcePath, CancellationToken cancellationToken) =>
@@ -176,21 +195,45 @@ public sealed class ContainerFileUploader(
         if (System.Text.Encoding.UTF8.GetByteCount(folder) + 1 + plan.LongestNameBytes > ContainerCopyCommandBuilder.MaxLinuxPathBytes)
             return new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.NameNotRepresentable);
 
+        ContainerUploadArchive archive;
+        try
+        {
+            archive = await ContainerUploadArchive.CreateAsync(
+                plan, archiveFolder, copyDisk, progress, cloudReader: null, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return new ContainerUploadResult(ContainerCopyStatus.Canceled);
+        }
+        catch (ContainerUploadRefusedException exception)
+        {
+            return new ContainerUploadResult(ContainerCopyStatus.Refused, exception.Reason);
+        }
+
+        using (archive)
+            return await SendAsync(archive, arguments, plan, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ContainerUploadResult> SendAsync(
+        ContainerUploadArchive archive, IReadOnlyList<string> arguments, ContainerUploadPlan plan,
+        IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Files can be in the container once WSLc has started, and WSLc says how much of the file it has taken.
         var started = false;
-        string? unfinished = null;
+        long taken = 0;
         try
         {
             var result = await process.RunAsync(
                 arguments,
-                new ContainerCopyStreams(WriteInput: (stream, token) =>
-                    // Files can only be in the container once a byte was handed to WSLc. A source that changes before
-                    // the first header is written has sent nothing.
-                    ContainerUploadWriter.WriteAsync(
-                        plan, new FirstWriteStream(stream, () => started = true), progress, cloudReader: null, token,
-                        entry => unfinished = entry)),
+                new ContainerCopyStreams(Input: new ContainerCopyInput(archive.Handle, archive.Length, bytes =>
+                {
+                    started = true;
+                    taken = bytes;
+                    progress?.Report(archive.ProgressAt(bytes));
+                })),
                 cancellationToken).ConfigureAwait(false);
 
-            // WSLc that stopped reading early did not take the whole TAR, whatever its exit code says.
+            // WSLc that took only a part of the file did not take the whole TAR, whatever its exit code says.
             if (result.ExitCode == 0 && !result.InputEndedEarly)
                 return new ContainerUploadResult(ContainerCopyStatus.Completed, null, plan.FileCount, plan.FolderCount, plan.TotalBytes);
             var status = result.Failure switch
@@ -202,25 +245,19 @@ public sealed class ContainerFileUploader(
             // The engine answers a folder or a container that is not there before it takes any file.
             var failed = started && status == ContainerCopyStatus.Failed;
             return new ContainerUploadResult(
-                status, PartialCopyMayRemain: failed, IncompleteEntry: failed ? unfinished : null);
+                status, PartialCopyMayRemain: failed, IncompleteEntry: failed ? archive.UnfinishedAt(taken) : null);
         }
         catch (OperationCanceledException)
         {
             return new ContainerUploadResult(
-                ContainerCopyStatus.Canceled, PartialCopyMayRemain: started, IncompleteEntry: started ? unfinished : null);
-        }
-        catch (ContainerUploadRefusedException exception)
-        {
-            return new ContainerUploadResult(
-                ContainerCopyStatus.Refused, exception.Reason, PartialCopyMayRemain: started,
-                IncompleteEntry: started ? unfinished : null);
+                ContainerCopyStatus.Canceled, PartialCopyMayRemain: started, IncompleteEntry: started ? archive.UnfinishedAt(taken) : null);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or TimeoutException or
                 System.ComponentModel.Win32Exception)
         {
             return new ContainerUploadResult(
-                ContainerCopyStatus.Failed, PartialCopyMayRemain: started, IncompleteEntry: started ? unfinished : null);
+                ContainerCopyStatus.Failed, PartialCopyMayRemain: started, IncompleteEntry: started ? archive.UnfinishedAt(taken) : null);
         }
     }
 }
@@ -246,13 +283,14 @@ public interface IContainerFileCopier
         ContainerUploadRequest request, IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken);
 }
 
+/// <param name="privateFolder">The folder for the temporary file of a copy into a container. See <see cref="ContainerFileUploader"/>.</param>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsContainerFileCopier(
-    IContainerCopyProcess process, ContainerCopyDisk? disk = null, PodWinStorageGuard? storage = null)
+    IContainerCopyProcess process, ContainerCopyDisk? disk = null, PodWinStorageGuard? storage = null, string? privateFolder = null)
     : IContainerFileCopier
 {
     private readonly ContainerFileDownloader downloader = new(process, disk, storage);
-    private readonly ContainerFileUploader uploader = new(process, storage);
+    private readonly ContainerFileUploader uploader = new(process, storage, privateFolder: privateFolder, disk: disk);
 
     public Task<ContainerDownloadResult> DownloadAsync(
         ContainerDownloadRequest request,

@@ -68,6 +68,12 @@ public sealed class ContainerCopyTextTests
         // The names of all the entries have a limit of their own, and the text says that one and not the count of entries.
         Assert.Equal("The names of its files and folders add up to more than 64 MB.",
             ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.NamesTooLong));
+        // The temporary file of a copy into a container needs room, and PodWin keeps the same free space as for a copy out.
+        Assert.Equal(
+            "PodWin first packs the files into a temporary file on this PC, and there isn't enough free space for it. PodWin keeps at least 1 GB free.",
+            ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.NotEnoughSpace));
+        Assert.Equal("PodWin couldn't write its temporary file on this PC.",
+            ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.TemporaryFileFailed));
     }
 
     [Fact]
@@ -233,6 +239,26 @@ public sealed class ContainerCopyTextTests
         Assert.DoesNotContain("temporary", failed.Detail, StringComparison.Ordinal);
     }
 
+    // PodWin packs a file before WSLc starts, so a drive without room or a file that can't be written is a refusal before anything was sent.
+    [Theory]
+    [InlineData(ContainerUploadRefusal.NotEnoughSpace,
+        "PodWin first packs the files into a temporary file on this PC, and there isn't enough free space for it. PodWin keeps at least 1 GB free.")]
+    [InlineData(ContainerUploadRefusal.TemporaryFileFailed, "PodWin couldn't write its temporary file on this PC.")]
+    public void AFileThatPodWinCouldNotPackIsRefusedAndNothingWasSent(ContainerUploadRefusal refusal, string reason)
+    {
+        using var folder = new CopyTestFolder();
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        var plan = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None);
+
+        var report = ContainerCopyText.ToResult(
+            english, container, "/srv/app", plan, new ContainerUploadResult(ContainerCopyStatus.Refused, refusal));
+
+        Assert.Equal("PodWin didn't copy this", report.Title);
+        Assert.Equal(reason + " Nothing was sent to the container.", report.Detail);
+        Assert.Equal(OperationResult.NeedsAttention, report.Result);
+    }
+
     [Fact]
     public void AnUploadResultSaysWhatReachedTheContainerAndWhatMayHave()
     {
@@ -337,6 +363,15 @@ public sealed class ContainerCopyTextTests
         Assert.Equal("Starting…", ContainerCopyText.Progress(english, null));
         Assert.Equal("1.00 KB of 2.00 MB", ContainerCopyText.Progress(english, new ContainerCopyProgress(1024, 1, 2 << 20)));
         Assert.Equal("Files so far: 4. Size so far: 3.00 KB.", ContainerCopyText.Progress(english, new ContainerCopyProgress(3072, 4)));
+    }
+
+    // A copy into a container first packs its files, and then WSLc takes the packed file. The two parts say which one it is.
+    [Fact]
+    public void ProgressSaysThatTheFilesAreGettingReadyWhileTheyArePacked()
+    {
+        Assert.Equal("Getting the files ready: 1.00 KB of 2.00 MB",
+            ContainerCopyText.Progress(english, new ContainerCopyProgress(1024, 1, 2 << 20, Preparing: true)));
+        Assert.Equal("1.00 KB of 2.00 MB", ContainerCopyText.Progress(english, new ContainerCopyProgress(1024, 1, 2 << 20)));
     }
 
     [Theory]

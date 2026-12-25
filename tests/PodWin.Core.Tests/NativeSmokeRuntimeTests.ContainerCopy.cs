@@ -45,6 +45,13 @@ public sealed partial class NativeSmokeRuntimeTests
 
         public string Source(string name) => Path.Combine(Root, "src", name);
 
+        /// <summary>The temporary files of copies into the container that are still there: none once a copy has ended in any way.</summary>
+        public string[] TemporaryFiles()
+        {
+            var folder = Path.Combine(Root, "private");
+            return Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+        }
+
         public ContainerDownloadRequest Download(
             string target, string linuxPath, long maxBytes = 1L << 30, string? containerId = null) => new(
             new RuntimeSession(70, "PodWin"), containerId ?? NativeSmokeRuntime.CopyContainerId, linuxPath, Target(target),
@@ -310,7 +317,8 @@ public sealed partial class NativeSmokeRuntimeTests
         public void Report(ContainerCopyProgress value)
         {
             bytes.Enqueue(value.Bytes);
-            if (value.Bytes > 0)
+            // A copy into the container packs its files first and reports that, too. It is not what WSLc took.
+            if (!value.Preparing && value.Bytes > 0)
                 firstData.TrySetResult();
         }
 
@@ -435,9 +443,10 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         using var scenario = new CopyScenario();
         using var cancellation = new CancellationTokenSource();
+        // The packing is reported first, and cancels nothing here: only what WSLc took is "in the middle of the copy".
         var progress = new Progress<ContainerCopyProgress>(report =>
         {
-            if (report.Bytes > 0)
+            if (!report.Preparing && report.Bytes > 0)
                 cancellation.Cancel();
         });
 
@@ -446,8 +455,31 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
         Assert.True(result.PartialCopyMayRemain);
+        Assert.Equal("big.bin", result.IncompleteEntry);
         Assert.Equal(1, scenario.Count("copy:to-canceled"));
         Assert.Equal(0, scenario.Count("copy:to-end"));
+        Assert.Empty(scenario.TemporaryFiles());
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ACopyToTheContainerReportsThePackingFirstAndThenWhatWslcTookAndLeavesNoTemporaryFile()
+    {
+        using var scenario = new CopyScenario();
+        var reports = new List<ContainerCopyProgress>();
+
+        var result = await scenario.Copier.UploadAsync(
+            await scenario.UploadAsync("big.bin", "/srv/inbox"), new SynchronousProgress(reports.Add), default);
+
+        Assert.Equal((ContainerCopyStatus.Completed, 1, 4L << 20), (result.Status, result.Files, result.Bytes));
+        var firstTaken = reports.FindIndex(report => !report.Preparing);
+        Assert.True(firstTaken > 0);
+        Assert.All(reports[..firstTaken], report => Assert.True(report.Preparing));
+        Assert.All(reports[firstTaken..], report => Assert.False(report.Preparing));
+        Assert.Equal(new ContainerCopyProgress(4L << 20, 1, 4L << 20, Preparing: true), reports[firstTaken - 1]);
+        Assert.Equal(new ContainerCopyProgress(0, 0, 4L << 20), reports[firstTaken]);
+        Assert.Equal(new ContainerCopyProgress(4L << 20, 1, 4L << 20), reports[^1]);
+        Assert.Empty(scenario.TemporaryFiles());
     }
 
     [Fact]
@@ -469,8 +501,10 @@ public sealed partial class NativeSmokeRuntimeTests
         var later = await scenario.Copier.UploadAsync(treePlan, null, default);
 
         Assert.Equal((ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), (later.Status, later.Refusal));
-        // The folders and the first file were sent before the file that changed was reached.
-        Assert.True(later.PartialCopyMayRemain);
+        // The files are packed before WSLc starts, and the file that changed ended the packing, so nothing was sent at all.
+        Assert.False(later.PartialCopyMayRemain);
+        Assert.Equal(0, scenario.Count("copy:to"));
+        Assert.Empty(scenario.TemporaryFiles());
         var junction = scenario.Source("jlink");
         PrivateSessionStorageTests.CreateJunction(junction, scenario.Source("tree"));
         try

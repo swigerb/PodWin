@@ -584,8 +584,9 @@ public sealed class ContainerCopyPropertyTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task CopyInThatIsCanceledStalledOrCutEndsInTimeAndSaysWhetherFilesMayBeThere()
+    public async Task CopyInThatIsCanceledStalledOrCutEndsInTimeAndSaysWhetherAndWhichFilesMayBeThere()
     {
+        var tally = new Dictionary<string, int>();
         for (var run = 0; run < iterations / 2; run++)
         {
             var seed = baseSeed + 50_000 + run;
@@ -595,25 +596,59 @@ public sealed class ContainerCopyPropertyTests(ITestOutputHelper output)
                 source.Write(item.Name["src/".Length..].Replace('/', '\\'), item.Data);
             var plan = ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None);
             using var cancel = new CancellationTokenSource();
+            var length = ContainerUploadArchive.LengthOf(plan);
+            var taken = random.NextInt64(0, length + 1);
+            // The ways that WSLc ends a copy: the person cancels after it took some bytes, it stops taking and the copy is
+            // canceled later, or it fails after it took some.
             var scenario = random.Next(3);
-            var afterBytes = random.Next(0, 4000);
-            var sink = new CountingSink(scenario == 1, scenario == 0 ? cancel : null, afterBytes);
-            if (scenario == 1)
-                cancel.CancelAfter(random.Next(50, 400));
-            var process = new FakeCopyProcess { InputFactory = () => sink, ExitCode = scenario == 2 ? 1 : 0, InputEndsEarly = scenario == 2 };
-            var upload = new ContainerFileUploader(process).UploadAsync(
+            var process = new FakeCopyProcess { TakeBytes = taken };
+            switch (scenario)
+            {
+                case 0:
+                    process.WaitsForCancel = true;
+                    process.AfterTaking = () => cancel.CancelAsync();
+                    break;
+                case 1:
+                    process.WaitsForCancel = true;
+                    cancel.CancelAfter(random.Next(50, 400));
+                    break;
+                default:
+                    process.ExitCode = 1;
+                    break;
+            }
+
+            var upload = new ContainerFileUploader(process, privateFolder: source.PrivateFolder).UploadAsync(
                 new ContainerUploadRequest(CopyTestSession.Session, CopyTestSession.ContainerId, "/home", plan, CopyTestSession.Capabilities),
                 null, cancel.Token);
-            var facts = $"seed={seed} scenario={scenario} afterBytes={afterBytes} written={sink.Written}";
+            var facts = $"seed={seed} scenario={scenario} taken={taken}/{length}";
             var result = await EndsInTime(upload, facts);
-            facts += $" status={result.Status} partial={result.PartialCopyMayRemain}";
-            // A cancel that comes with the last write may be too late; anything else stops the copy. Once bytes reached
-            // the other side, the result must never say that nothing was sent.
-            if (result.Status == ContainerCopyStatus.Completed)
-                Assert.True(scenario == 0, facts);
-            else
-                Assert.False(sink.Written > 0 && !result.PartialCopyMayRemain, facts);
+            facts += $" status={result.Status} partial={result.PartialCopyMayRemain} entry={result.IncompleteEntry}";
+
+            // WSLc started, so once it ended in any way but "the folder is not there" files may be in the container, and the
+            // file that may be cut off is the one whose header was started and whose end was not, by an independent count.
+            Assert.Equal(scenario == 2 ? ContainerCopyStatus.Failed : ContainerCopyStatus.Canceled, result.Status);
+            Assert.True(result.PartialCopyMayRemain, facts);
+            Assert.True(result.IncompleteEntry == ExpectedUnfinished(plan, taken), facts);
+            Assert.Empty(source.TemporaryFiles);
+            tally[$"{scenario}/{result.Status}"] = tally.GetValueOrDefault($"{scenario}/{result.Status}") + 1;
         }
+        output.WriteLine($"seed {baseSeed}, {iterations / 2} runs: " + string.Join(", ", tally.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}")));
+    }
+
+    // The file of the plan whose header was at least partly taken and whose data and padding were not all taken, found by adding
+    // up the sizes of the entries in order, and not by the layout that the archive recorded.
+    private static string? ExpectedUnfinished(ContainerUploadPlan plan, long taken)
+    {
+        long position = 0;
+        foreach (var entry in plan.Entries)
+        {
+            var header = TarHeaderWriter.Entry(entry.Name, entry.IsFolder, entry.IsFolder ? 0 : entry.Size, entry.ModifiedUnixSeconds).Length;
+            var end = position + header + (entry.IsFolder ? 0 : entry.Size + TarHeaderWriter.PaddingFor(entry.Size));
+            if (!entry.IsFolder && entry.Size > 0 && position < taken && taken < end)
+                return entry.Name;
+            position = end;
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -657,22 +692,22 @@ public sealed class ContainerCopyPropertyTests(ITestOutputHelper output)
         var child = new ScriptedProcess($"[IO.File]::WriteAllText('{ready}','1'); Start-Sleep -Seconds 120");
         using var cancel = new CancellationTokenSource();
         var started = Stopwatch.StartNew();
-        var copy = new ContainerFileUploader(child).UploadAsync(
+        var copy = new ContainerFileUploader(child, privateFolder: source.PrivateFolder).UploadAsync(
             new ContainerUploadRequest(CopyTestSession.Session, CopyTestSession.ContainerId, "/home", plan, CopyTestSession.Capabilities),
             null, cancel.Token);
 
         await WaitForFileAsync(ready);
-        // PodWin writes into a pipe that nobody reads, so it is stuck in the middle of the file when the cancel comes.
+        // The child holds the packed file and never reads it, so the copy is stuck at its start when the cancel comes.
         await Task.Delay(300);
         await cancel.CancelAsync();
         var result = await copy;
 
         output.WriteLine($"ended {started.ElapsedMilliseconds} ms after the start, status {result.Status}, partial {result.PartialCopyMayRemain}");
-        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
-        Assert.True(result.PartialCopyMayRemain);
-        Assert.Equal("src/big.bin", result.IncompleteEntry);
+        // WSLc had started, so files may be there, and it took nothing, so no file is named.
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true), result);
         Assert.True(started.Elapsed < TimeSpan.FromSeconds(60));
         await AssertGoneAsync(child.ProcessId);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     private static async Task<T> EndsInTime<T>(Task<T> task, string facts)
@@ -1222,41 +1257,5 @@ public sealed class ContainerCopyPropertyTests(ITestOutputHelper output)
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset1, int count) => throw new NotSupportedException();
-    }
-
-    // Takes what the upload writes. It cancels after some bytes, or it stops taking anything, like a full pipe.
-    private sealed class CountingSink(bool stall, CancellationTokenSource? cancel, long afterBytes) : Stream
-    {
-        public long Written { get; private set; }
-
-        public override bool CanRead => false;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => Written;
-        public override long Position { get => Written; set => throw new NotSupportedException(); }
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (stall)
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            Written += buffer.Length;
-            if (cancel is not null && Written >= afterBytes)
-                cancel.Cancel();
-        }
-
-        public override void Flush()
-        {
-        }
-
-        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
     }
 }

@@ -138,7 +138,7 @@ public sealed class ContainerUploadCloudTests
             return;
         }
         Assert.EndsWith(" " + sentence, review.Explanation, StringComparison.Ordinal);
-        Assert.StartsWith("PodWin sends exactly this file or folder", review.Explanation, StringComparison.Ordinal);
+        Assert.StartsWith("PodWin packs exactly this file or folder into a private temporary file", review.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -43,9 +43,14 @@ internal sealed class CopyTestFolder : IDisposable
     }
 }
 
-/// <summary>Stands in for <c>wslc</c>. It feeds a TAR to the output callback or collects what the input callback writes.</summary>
+/// <summary>
+/// Stands in for <c>wslc</c>. It feeds a TAR to the output callback, or reads the file that it is given as its input the way
+/// WSLc does and says how much it has taken. A test says how much it takes, and can act in the middle of the copy.
+/// </summary>
 internal sealed class FakeCopyProcess : IContainerCopyProcess
 {
+    private const int pieceBytes = 65_536;
+
     public List<IReadOnlyList<string>> Calls { get; } = [];
 
     public Func<Stream> Output { get; set; } = () => new MemoryStream();
@@ -54,13 +59,23 @@ internal sealed class FakeCopyProcess : IContainerCopyProcess
 
     public ContainerCopyProcessFailure Failure { get; set; }
 
+    /// <summary>The process says that it stopped reading before the end of the file, as the real one does when it took a part of it.</summary>
     public bool InputEndsEarly { get; set; }
 
-    /// <summary>What the input callback writes to, when a test needs more than a memory stream, for example one that cancels.</summary>
-    public Func<Stream>? InputFactory { get; set; }
+    /// <summary>How many bytes of its input the process takes before it stops. Null takes all of it.</summary>
+    public long? TakeBytes { get; set; }
 
-    /// <summary>What the input callback wrote, when it wrote to a memory stream.</summary>
+    /// <summary>Runs after the process has taken what it takes, for a test that must act in the middle of the copy, for example cancel.</summary>
+    public Func<Task>? AfterTaking { get; set; }
+
+    /// <summary>The process does not end by itself after it has taken its bytes. It ends with the cancel, like a process that is stuck.</summary>
+    public bool WaitsForCancel { get; set; }
+
+    /// <summary>What the process took of its input, as the bytes of the TAR.</summary>
     public byte[] Input { get; private set; } = [];
+
+    /// <summary>The numbers that the process told as the bytes that it had taken, in order.</summary>
+    public List<long> Taken { get; } = [];
 
     /// <summary>Runs on the process's thread after the streams are done, for a test that must act in the middle.</summary>
     public Func<Task>? AfterStreams { get; set; }
@@ -75,17 +90,49 @@ internal sealed class FakeCopyProcess : IContainerCopyProcess
             await read(output, cancellationToken);
         }
 
-        if (streams.WriteInput is { } write)
-        {
-            await using var input = InputFactory?.Invoke() ?? new MemoryStream();
-            await write(input, cancellationToken);
-            if (input is MemoryStream memory)
-                Input = memory.ToArray();
-        }
+        if (streams.Input is { } input)
+            await TakeAsync(input, cancellationToken);
 
         if (AfterStreams is { } after)
             await after();
         return new ContainerCopyProcessResult(ExitCode, Failure, InputEndsEarly);
+    }
+
+    // Reads the file from its start, piece by piece, and tells after each piece how much it has taken. The real process tells
+    // it once more after it has ended or was stopped, and so does this one.
+    private async Task TakeAsync(ContainerCopyInput input, CancellationToken cancellationToken)
+    {
+        var length = Math.Min(TakeBytes ?? input.Length, input.Length);
+        var bytes = new byte[length];
+        long taken = 0;
+        Tell(input, 0);
+        try
+        {
+            while (taken < length)
+            {
+                var count = RandomAccess.Read(input.File, bytes.AsSpan((int)taken, (int)Math.Min(pieceBytes, length - taken)), taken);
+                if (count == 0)
+                    break;
+                taken += count;
+                Tell(input, taken);
+            }
+
+            Input = bytes[..(int)taken];
+            if (AfterTaking is { } after)
+                await after();
+            if (WaitsForCancel)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        finally
+        {
+            Tell(input, taken);
+        }
+    }
+
+    private void Tell(ContainerCopyInput input, long taken)
+    {
+        Taken.Add(taken);
+        input.Taken(taken);
     }
 }
 
@@ -173,6 +220,12 @@ internal sealed class StallingStream(byte[] first, Action? delivered = null) : S
     public override void SetLength(long value) => throw new NotSupportedException();
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>Reports to a callback on the thread of the caller, so that a test sees each report before the copy goes on.</summary>
+internal sealed class SynchronousProgress(Action<ContainerCopyProgress> report) : IProgress<ContainerCopyProgress>
+{
+    public void Report(ContainerCopyProgress value) => report(value);
 }
 
 /// <summary>A stream that is full after some bytes, the way a disk is.</summary>
