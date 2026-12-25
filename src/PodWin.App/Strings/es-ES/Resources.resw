@@ -7518,7 +7518,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>No se pueden eliminar imágenes sin usar porque no es posible crear una vista previa exacta de su uso.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Eliminar forzadamente</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Eliminar imágenes sin usar</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Ninguna imagen sin usar coincide con la vista previa exacta.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Esto solo elimina imágenes sin etiqueta que ningún contenedor usa, y no hay ninguna. Para eliminar una imagen con etiqueta, use el menú … de su fila.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: eliminada.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: error al eliminar.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: no se intentó.</value></data>

@@ -7517,7 +7517,7 @@ ID: {1}
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>正確な使用状況のプレビューを作成できないため、未使用のイメージを削除できません。</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>強制的に削除</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>未使用のイメージを削除</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>正確なプレビューに一致する未使用のイメージがありません。</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>削除されるのは、どのコンテナーにも使われていないタグなしのイメージだけで、該当するものはありません。タグ付きのイメージは、その行の … メニューから削除してください。</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: 削除済み。</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: 削除に失敗しました。</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: 実行されませんでした。</value></data>

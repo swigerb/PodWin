@@ -5029,7 +5029,7 @@ Metadaten:
     <value>Ungenutzte Images entfernen</value>
   </data>
   <data name="ImagesPruneNothingToRemove" xml:space="preserve">
-    <value>Kein ungenutztes Image entspricht der genauen Vorschau.</value>
+    <value>Das entfernt nur Images ohne Tag, die kein Container verwendet, und davon gibt es keine. Ein Image mit Tag entfernen Sie über das Menü … in seiner Zeile.</value>
   </data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve">
     <value>{0}: entfernt.</value>

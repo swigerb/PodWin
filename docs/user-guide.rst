@@ -605,6 +605,9 @@ mean unused. **Usage unknown** is not zero. The **About image usage counts** but
 how usage is determined and keeps the qualifier available to keyboard and screen-reader
 users.
 
+**Remove unused images…** removes only untagged images that no container uses, and first asks
+you with a list of them. To remove a tagged image, choose **Remove…** in its row menu.
+
 Choose an image and then **Image details** to review its configuration, digests, layers,
 and the containers that use it. The **Overview** separates labels and values and shows the
 full ID with a copy action, localized creation time, and readable disk size. **Layers** are

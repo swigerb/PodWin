@@ -2171,7 +2171,7 @@ Metadata:
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>Unused-image pruning is unavailable because an exact usage preview cannot be created.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Remove with force</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Remove unused images</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>No unused image matched the exact preview.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>This removes only untagged images that no container uses, and there are none. Remove a tagged image with the … menu in its row.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: removed.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: removal failed.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: not attempted.</value></data>

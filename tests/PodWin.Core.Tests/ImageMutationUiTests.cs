@@ -1101,7 +1101,8 @@ public sealed class ImageMutationUiTests
         Assert.Equal(0, confirms);
         Assert.Equal(0, executions);
         Assert.Equal(new(OutcomeSeverity.Informational, "Nothing to remove",
-            "No unused image matched the exact preview.", false), model.Outcome.Current);
+            "This removes only untagged images that no container uses, and there are none. " +
+            "Remove a tagged image with the … menu in its row.", false), model.Outcome.Current);
     }
 
     [Fact]
