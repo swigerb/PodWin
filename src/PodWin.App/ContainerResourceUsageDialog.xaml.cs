@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -31,6 +32,7 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
         InitializeComponent();
         DialogBody.Loaded += (_, _) => contentLoaded.Loaded();
         viewport = new(this, DialogBody, DialogHeader, null, null);
+        TableWidth.FollowHeading(UsageColumns, SnapshotList, LiveList);
         foreach (var seconds in intervalSeconds)
             IntervalBox.Items.Add(viewModel.LiveIntervalText(seconds));
         IntervalBox.SelectedIndex = Math.Max(0, Array.IndexOf(intervalSeconds, viewModel.LiveIntervalSeconds));

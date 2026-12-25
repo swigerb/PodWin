@@ -69,6 +69,9 @@
     <Thickness x:Key="PodWinListRowPadding">4,10</Thickness>
     <!-- The line under a heading or row is the bottom edge of its grid, so it reaches both edges of the table. -->
     <Thickness x:Key="PodWinTableLineThickness">0,0,0,1</Thickness>
+    <!-- The body of a dialog has a space between its parts. A heading takes that space back, so its first row starts at its line. -->
+    <Thickness x:Key="PodWinTableHeaderOverSmallSpaceMargin">0,0,0,-8</Thickness>
+    <Thickness x:Key="PodWinTableHeaderOverMediumSpaceMargin">0,0,0,-12</Thickness>
     <!-- A property row stands 4 DIP above its line and 3 DIP above the next row (the layout spacing), so the 8 DIP between rows stays. -->
     <Thickness x:Key="PodWinPropertyRowPadding">0,0,0,4</Thickness>
     <x:Double x:Key="PodWinPropertyRowSpacing">3</x:Double>

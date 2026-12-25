@@ -93,7 +93,8 @@
                        Style="{StaticResource PodWinCaptionStyle}"
                        TextWrapping="Wrap" />
         </StackPanel>
-        <Grid x:Name="EventColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}">
+        <Grid x:Name="EventColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
+              Margin="{StaticResource PodWinTableHeaderOverSmallSpaceMargin}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{StaticResource PodWinSessionEventsTimeColumnWidth}" />
                 <ColumnDefinition Width="{StaticResource PodWinSessionEventsTypeColumnWidth}" />

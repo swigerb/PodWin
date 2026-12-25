@@ -622,6 +622,31 @@ public sealed class XamlSharedStyleContractTests
         Assert.Equal("{StaticResource PodWinSpaceMedium}", EffectiveValue(header, "ColumnSpacing"));
     }
 
+    // A dialog measures its content at the widest size that it may take and shows it at the size that the content needs. In the
+    // session events of a real session the 64 digits of an ID had kept their column 18 DIP too wide, and the name "Target" stood
+    // beside it. The rows of a table in a dialog therefore take the width of the heading.
+    [Theory]
+    [InlineData("ContainerResourceUsageDialog", "UsageColumns", "SnapshotList, LiveList", "PodWinSpaceMedium", 12)]
+    [InlineData("SessionEventsDialog", "EventColumns", "EventList", "PodWinSpaceSmall", 8)]
+    public void ATableInADialogKeepsItsRowsAsWideAsItsHeadingAndCloseToIt(
+        string dialog, string heading, string lists, string bodySpacing, int space)
+    {
+        var document = LoadAppXaml(dialog + ".xaml");
+        var code = File.ReadAllText(Path.Combine(SourceTree.Root(), "src", "PodWin.App", dialog + ".xaml.cs"));
+        Assert.Contains($"TableWidth.FollowHeading({heading}, {lists});", code, StringComparison.Ordinal);
+        Assert.Equal(
+            lists.Split(", "),
+            document.Descendants(presentationNs + "ListView").Select(list => (string?)list.Attribute(xamlNs + "Name")));
+
+        // The body puts a space between its parts. The heading takes exactly that space back.
+        var body = NamedElement(document, "DialogBody");
+        Assert.Equal($"{{StaticResource {bodySpacing}}}", (string?)body.Attribute("RowSpacing"));
+        var margin = ((string)NamedElement(document, heading).Attribute("Margin")!)["{StaticResource ".Length..^1];
+        var resources = SharedResources();
+        Assert.Equal($"0,0,0,-{space}", SharedToken(resources, margin));
+        Assert.Equal($"{space}", SharedToken(resources, bodySpacing));
+    }
+
     [Fact]
     public void TheTableStylesGiveTheLinesAndTheSharedLook()
     {
