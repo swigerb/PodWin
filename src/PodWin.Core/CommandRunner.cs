@@ -62,6 +62,7 @@ public sealed class CommandRunner(string executable, TimeSpan timeout, int outpu
         finally
         {
             await StopBestEffortAsync(process, stdout, stderr, exit).ConfigureAwait(false);
+            await ProcessCleanup.CloseOutputsAsync(process).ConfigureAwait(false);
         }
     }
 
