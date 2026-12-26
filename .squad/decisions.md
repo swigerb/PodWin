@@ -1172,6 +1172,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Still off on every PC.** Add tag, Open shell, compacting a disk and approved destinations have never passed on a real PC, x64 included. This decision doesn't change them.
 - **Version.** This ships as 2.0.1. 2.0.0 is published on GitHub, and a published version doesn't change. The Microsoft Store never got 2.0.0, so it goes from 1.6.0 to 2.0.1. The tag and the release of 2.0.1 stay with the owner.
 
+### 2026-12-26: 2.0.1 is published a second time, with two small changes
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working on 2.0.1
+**Status:** Accepted. Replaces the "Version" bullet of the entry of 2026-12-25 for 2.0.1.
+
+- **Owner decisions (verbatim).** On 2026-12-25: "Yes, tag and publish. We need to get it out to the app store as well." On 2026-12-26: "The two small changes for the next version, can we bundle them into this version instead and update the GitHub release since no one has downloaded it, and I've not distributed to the store yet?"
+- **What was done.** The session deleted the release and the tag `v2.0.1` on `11b05aee`, after a backup of the six files, and created both again on `104126fd` (#356). This covers `v2.0.1` only. It is no general delegation of tags or releases.
+- **Downloads before that.** GitHub counted the downloads of the release checks and one more of all six files by somebody unknown. The Microsoft Store never got the first files.
+- **Store folder.** The owner uploads the listing as one folder: "I want to simply upload a folder for the store listing like we do for media match and other projects." The folder holds the pictures and a CSV with only the changed fields. Partner Center keeps every field whose row is missing, so no export is needed first, and the CSV can carry the short description too. The folder for 2.0.1 was built by hand. The release check still builds its own folder from an export.
+
 ## Governance
 
 - All meaningful changes require team consensus
