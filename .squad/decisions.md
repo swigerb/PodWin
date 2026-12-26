@@ -1182,6 +1182,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Downloads before that.** GitHub counted the downloads of the release checks and one more of all six files by somebody unknown. The Microsoft Store never got the first files.
 - **Store folder.** The owner uploads the listing as one folder: "I want to simply upload a folder for the store listing like we do for media match and other projects." The folder holds the pictures and a CSV with only the changed fields. Partner Center keeps every field whose row is missing, so no export is needed first, and the CSV can carry the short description too. The folder for 2.0.1 was built by hand. The release check still builds its own folder from an export.
 
+### 2026-12-26: The release check builds the folder for Partner Center
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working on 2.0.1
+**Status:** Accepted. Replaces the last two sentences of the entry above and the rules for the listing import of 2026-12-17.
+
+- **Owner decision.** Asked whether PodWin's release should build the Store folder by itself from now on, the owner answered "yes".
+- **What changes.** `tools\New-StoreFolder.ps1` builds the folder from the files of the checkout, and the release check runs it after publication. The 30 pictures are in `store-submission\screenshots` now. The generator that worked from an export of Partner Center is gone, and so is the export.
+- **Record of the imports.** On 2026-12-17 the owner asked to "record the CSV we used for import". From now on the tag of a version is that record, because the script makes the same CSV from the same files. The tag `v2.0.1` doesn't have the script, so the CSV of 2.0.1 is in `store-submission\listing-imports`.
+- **`runFullTrust` text.** The field in Partner Center cuts off after 500 characters and doesn't say so. The text has 471 characters now, and the script refuses a longer one.
+
 ## Governance
 
 - All meaningful changes require team consensus

@@ -13,11 +13,9 @@ No run ID, hash or filename list to type, and no local build, WACK installation
 or signing certificate. The checker never tags, pushes, publishes, submits,
 posts comments or touches WSL.
 
-Press **O** to open File Explorer. For a published release, the standalone
-launcher always opens **its own folder**, for example
-``C:\PodWinRelease\2.0.1``. Open ``START-HERE.txt`` there. Rerunning the
-check updates that guide without resetting checklists or screenshots.
-Any other key closes the window.
+Press **O** to open File Explorer. For a published release, this opens the
+folder for Partner Center. ``STEPS.txt`` in it says what to do. Any other key
+closes the window.
 
 **Before you start:** Use Git for Windows, PowerShell 7.4 or later and a
 current GitHub CLI signed in as the repository owner. Use a clean Windows
@@ -31,30 +29,24 @@ If you prefer a terminal, the equivalent command from that checkout is:
 
    pwsh -NoProfile -File .\tools\Invoke-StoreReleaseCheck.ps1
 
-**Recreate the standalone launcher.** No build or script edits are needed.
-Use the tracked ``tools\Check-StoreRelease.cmd`` and
-``tools\Invoke-StoreReleaseCheck.ps1`` from the same revision. To use a
-newer checker with a previously published release, keep the clean ``main``
-checkout at the tagged commit in a folder named ``PodWin``. From the
-repository containing the updated tools, copy the pair **beside**, not
-inside, that folder. For example, for an existing 2.0.1 release checkout:
+**Standalone launcher.** The launcher in the checkout keeps the folder for
+Partner Center in LocalAppData. A copy of it beside the checkout keeps that
+folder beside itself, for example in ``C:\PodWinRelease\<version>``. Use a
+separate private folder per version, with a clean ``main`` checkout at the
+release commit in a folder named ``PodWin``. Copy the launcher and the checker
+**beside** it, not inside:
 
 .. code-block:: powershell
 
-   $folder = 'C:\PodWinRelease\2.0.1'
+   $folder = 'C:\PodWinRelease\<version>'
    git -C "$folder\PodWin" status --short --branch
    git -C "$folder\PodWin" rev-parse HEAD
    # Check the branch, clean status and exact release commit before copying.
-   Copy-Item .\tools\Check-StoreRelease.cmd, .\tools\Invoke-StoreReleaseCheck.ps1 -Destination $folder
+   Copy-Item "$folder\PodWin\tools\Check-StoreRelease.cmd", "$folder\PodWin\tools\Invoke-StoreReleaseCheck.ps1" -Destination $folder
    & "$folder\Check-StoreRelease.cmd"
 
-The standalone launcher selects its adjacent ``PodWin`` checkout. Use a
-separate private folder per version. The in-repository launcher uses the parent
-of ``tools`` and keeps the handoff outside the checkout in the displayed
-LocalAppData folder. Both use the release checkout's validation scripts,
-listing sources and notes. Use one launcher throughout a submission. If
-switching from a dated folder, bring over any completed reports for the same
-packages and save a fresh export beside ``START-HERE.txt``.
+Use one launcher throughout a submission, so that the completed reports stay in
+one place.
 
 **Stop on any error.** Before tagging, the checker requires identical source
 trees on live ``dev`` and ``main`` and the reviewed versions of all three
@@ -80,53 +72,33 @@ What you do next
    notes. Review the logs and optional findings. If everything agrees, choose
    **Publish release** on GitHub yourself. Never publish to clear an error.
 3. **Published.** Double-click again. The checker downloads a separate public
-   copy of the upload and compares it with the verified release. Press **O**
-   and open ``START-HERE.txt`` for full paths you can paste into file dialogs.
-   The guide is also in
-   ``public\PARTNER-CENTER.txt`` beside ``public\RELEASE-NOTES.md``, the
-   verified GitHub notes including WACK results. These are local reference
-   files, not extra GitHub assets or uploads. The localized **What's new**
-   text comes from the listing import, not the GitHub release notes.
-   Open ``Phase-A`` beside ``START-HERE.txt`` for the x64 and ARM64 checklists.
-   The matching packages are in ``assets`` beside the private ``Evidence``
-   folder opened at draft review.
-   Keep ``Phase-B`` for the certified Store installations. Complete
-   **Phase A** of `physical validation <physical-release-validation.rst>`_
-   on both PCs before submission. Give each watcher the matching MSIX, report
-   template, expected Windows and WSLc versions and the procedure. Every
-   result starts at **Not run**. Keep the fresh baseline, consent and cleanup
-   checks. An earlier preflight does not count.
-4. **Partner Center.** In `Partner Center <https://partner.microsoft.com/dashboard>`_,
-   open **Apps and games > PodWin** (Store ID ``9P48Q1CXZ8KH``). Under
-   **Product release**, choose **Start update** or resume the existing
-   submission, then select **Packages**.
-   Upload only ``public\PodWin.msixupload``. After processing, check the identity,
-   version and architectures. Add any missing listings for English (US),
-   German, Spanish (Spain), French and Japanese. Save **Export listing** as
-   ``export.csv`` beside ``START-HERE.txt`` at the displayed path.
-   Do not resave it in Excel.
-5. **Import all five listings once.** To refresh screenshots, first follow
-   `Prepare localized screenshots`_ below. Run ``Check-StoreRelease.cmd``
-   and press **O**. Choose **Store listings > Import listings > Import folder**.
-   Select **ListingImport** beside ``START-HERE.txt`` and click **Select folder**.
-   This updates listing text and replaces Desktop screenshots 01-06 and
-   their captions in **all five languages**, including English. Do not rename
-   the folder or select the CSV, the release root or ``Screenshots``.
-   If you changed other listing fields after exporting, export again and
-   rerun first. For a text-only release without caption files, follow
-   ``START-HERE.txt``: use **Import .csv** only if the text differs.
-6. **Review.** Check **View errors** if needed. Preview each language's
-   Description, What's new, features, six images in order and captions.
-   Confirm all five listings say **Complete**. A fresh export contains
-   image URLs, not the image bytes. If captions and text match, check the
-   previews before deciding whether to replace the images again.
-   After acceptance and privacy review, copy the exact accepted CSV to
-   ``store-submission\listing-imports\<version>\`` in a clean ``dev`` checkout.
-   Verify and record its SHA-256 from ``issue-317.txt`` in the reviewed commit.
-   Stop on private content or a mismatch.
-7. **Certification.** Review the `Store listing <store-listing.md>`_, pricing,
-   availability, age ratings, privacy URL, screenshots, certification notes
-   and ``runFullTrust`` justification. Submit manually and record the outcome.
+   copy of the upload, compares it with the verified release and builds the
+   folder for Partner Center, ``PodWin-<version>.0-store``:
+
+   * ``STEPS.txt`` has the order of the steps, with full paths.
+   * ``PodWin.msixupload`` is the only file for **Packages**.
+   * ``PodWin-<version>-store-listing`` is for **Import folder**. It has the
+     texts, six pictures and captions of all five languages.
+   * ``runFullTrust.txt`` and ``notes-for-certification.txt`` are the two texts
+     that the import can't carry.
+
+   The checklists for the x64 and ARM64 PCs are beside that folder, in
+   ``Phase-A`` and ``Phase-B``. Running the check again builds the folder again
+   and keeps the checklists. Complete **Phase A** of
+   `physical validation <physical-release-validation.rst>`_ on both PCs before
+   submission. The packages for it are in ``assets`` beside the private
+   ``Evidence`` folder opened at draft review. Give each watcher the matching
+   MSIX, report template, expected Windows and WSLc versions and the procedure.
+   Every result starts at **Not run**. Keep the fresh baseline, consent and
+   cleanup checks. An earlier preflight does not count.
+4. **Partner Center.** Follow ``STEPS.txt``. The import replaces the texts,
+   pictures and captions in all five languages. Partner Center keeps every field
+   whose row is missing in the CSV, so no export is needed first. After the
+   upload, check the identity, version and architectures. After the import, check
+   **View errors** and preview each language: Description, What's new, features,
+   six pictures in order and captions. All five listings must say **Complete**.
+5. **Certification.** Check pricing, availability, age ratings and the privacy
+   URL. Submit manually and record the outcome.
    Once live, complete **Phase B** on both architectures from the Microsoft
    Store. Check installed identity, version, architecture, update, Reset,
    uninstall and retention, not the unsigned hash.
@@ -135,50 +107,40 @@ Keep the release folder and ``%LOCALAPPDATA%\PodWin-Release`` private.
 Run the draft check within GitHub's 14-day retention window. Keep this
 checkout at the tagged commit. After publication the checker can recheck
 the saved WACK ZIP against its verified record even after expiry. Each check
-uses temporary verification files. Prior generated imports and changed
-instructions are retained by hash in ``History`` beside ``Evidence``, not
-offered as current imports. Never commit the export, packages or raw reports.
+uses temporary verification files. Never commit packages or raw reports.
 
-Review ``issue-317.txt`` before posting. Add the independent approval,
-separate physical reports, accepted CSV commit and hash, submission and
-certification results, failures, skips and retries to
-`issue 317 <https://github.com/swigerb/PodWin/issues/317>`_. Leave unproven
-items open.
+``release-record.txt`` beside the checklists has the links and hashes of the
+release. Review it before you post it in the issue for the checks of this
+version. Add the independent approval, separate physical reports, submission and
+certification results, failures, skips and retries. Leave unproven items open.
 
 Prepare localized screenshots
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Do this once per release on a build PC, not on every check. Use the release's
-app sources and approved language resources. Close PodWin first. The capture
-tool uses the native interface with fictional data, not a Store install or
-real WSLc. ``PodWinChannel=Store`` makes the pictures show the Store app. From the
-repository root, set the output folder to the one beside
-``START-HERE.txt``. For example:
+The folder for Partner Center takes the pictures in
+``store-submission\screenshots\<locale>`` as they are at the tag. Make new ones on
+``dev`` before the release when a pictured page looks different. Close PodWin first.
+The capture tool uses the native interface with fictional data, not a Store
+install or real WSLc. ``PodWinChannel=Store`` makes the pictures show the Store
+app. From the repository root:
 
 .. code-block:: powershell
 
-   $images = 'C:\PodWinRelease\2.0.1\Screenshots'
    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 -o artifacts\native-smoke
    if ($LASTEXITCODE) { throw 'NativeSmoke publish failed.' }
    foreach ($language in 'en-US','de-DE','es-ES','fr-FR','ja-JP') {
        powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1 `
-           -Store -Language $language -OutputDirectory $images
+           -Store -Language $language -OutputDirectory .\store-submission\screenshots
        if ($LASTEXITCODE) { throw "Capture failed for $language." }
    }
 
-Start with an empty ``Screenshots`` folder, or old captions stay. Each capture
-copies ``store-submission\screenshot-captions\<locale>.txt``
-to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. The tool refuses
-a picture that has a black edge, that shows a feature that ships off (Add tag, Open
-shell, Compact, or approved destinations), or that shows test text. The tool names
-a refused picture at the end and keeps the others. Review
-the six PNGs and captions per language for accuracy, legibility, and privacy.
-Keep each numbered filename on its own line followed by one caption of
-1-200 characters. Once any caption file is present, the checker requires
-all five sets. It stages only the 30 PNGs and one UTF-8 CSV in ``ListingImport``.
-Keep other files out of that folder. See Microsoft's
-`folder import instructions <https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/import-and-export-store-listings>`_
-and the `screenshot plan <store-listing.md>`_.
+The tool refuses a picture that has a black edge, that shows a feature that ships
+off (Add tag, Open shell, Compact, or approved destinations), or that shows test
+text. The tool names a refused picture at the end and keeps the others. Review
+the six PNGs per language for accuracy, legibility, and privacy, then commit them.
+The captions are in ``store-submission\screenshot-captions\<locale>.txt``: each
+numbered filename on its own line, followed by one caption of 1-200 characters.
+See the `screenshot plan <store-listing.md>`_.
 
 What the workflow does
 ----------------------
@@ -286,4 +248,4 @@ Related procedures
 
 Only the release asset ``PodWin.msixupload`` goes to Partner Center. See
 the `submission reference <store-submission-runbook.rst>`_ for the
-reserved publisher, listing import and certification requirements.
+reserved publisher, listing folder and certification requirements.

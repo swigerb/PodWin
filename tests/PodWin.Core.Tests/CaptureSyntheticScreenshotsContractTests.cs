@@ -14,18 +14,16 @@ public sealed class CaptureSyntheticScreenshotsContractTests
     private static string[] Quoted(string text) =>
         [.. Regex.Matches(text, "'([^']+)'").Select(match => match.Groups[1].Value)];
 
-    // The owner's release check, the capture script and every caption file name the six pictures of the listing. A rename that
-    // misses one of them makes the check refuse the pictures, or pairs a caption with the wrong picture.
+    // The Store folder takes the pictures that the caption files name, in their order. A rename that misses one of the files
+    // leaves an old picture in the listing, or pairs a caption with the wrong one.
     [Fact]
-    public void TheSixListingPicturesHaveTheSameNamesInTheScriptTheReleaseCheckAndEveryCaptionFile()
+    public void TheSixListingPicturesHaveTheSameNamesInTheScriptAndEveryCaptionFile()
     {
         var fromScript = Quoted(Regex.Match(Script, @"\$listingShots = @\((?<names>[^)]*)\)").Groups["names"].Value)
             .Select(name => name + ".png").ToArray();
         Assert.Equal(6, fromScript.Length);
         Assert.Equal("01-containers-light.png", fromScript[0]);
 
-        var check = SourceTree.Read(@"tools\Invoke-StoreReleaseCheck.ps1").ReplaceLineEndings("\n");
-        Assert.Equal(fromScript, Quoted(Regex.Match(check, @"\$shots = (?<names>[^\n]*,\n[^\n]*)").Groups["names"].Value));
         foreach (var locale in locales)
         {
             var captions = SourceTree.Read($@"store-submission\screenshot-captions\{locale}.txt").ReplaceLineEndings("\n")

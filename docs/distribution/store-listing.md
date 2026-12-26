@@ -46,7 +46,7 @@ available in the submitted listing.
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
-| Restricted capability justification | One block for every restricted capability declared by the package manifest | Use the `runFullTrust` justification below |
+| Restricted capability justification | Up to 500 characters; one block for every restricted capability declared by the package manifest | Use the `runFullTrust` justification below |
 | Notes for certification | Plain text | Use the certification notes below |
 | Screenshots | 1 required; up to 10 desktop screenshots; 4 or more recommended | Use the screenshot plan below |
 | GitHub repository | No Partner Center field | The public repository can be linked from the website, not the listing description |
@@ -245,10 +245,11 @@ https://podwin.app/privacy
 ### Restricted capability justification (runFullTrust)
 
 ```text
-PodWin is a desktop (Win32) app that must run as full trust to launch the Microsoft wslc CLI and use the WSLc SDK for local container sessions. The same package includes a second full-trust executable, PodWin.McpServer.exe, exposed as the podwin-mcp.exe execution alias. The user's MCP client launches that sidecar, which connects to PodWin through a current-user local named pipe. No elevation is requested for normal use. The sidecar must match PodWin's Windows account and elevation; a mismatch is refused before MCP data is sent.
+PodWin is a Windows desktop (Win32) app. It needs full trust to start Microsoft's wslc command-line tool and to use the WSLc SDK, which run Linux containers on the user's PC. The package has a second full-trust program, PodWin.McpServer.exe (alias podwin-mcp.exe). The user's AI coding tool starts it, and it connects to PodWin through a local named pipe. PodWin refuses it if its Windows account or elevation differs. PodWin needs no administrator rights for normal use.
 ```
 
-**Character count:** 533.
+**Character count:** 471. **Limit:** 500 characters. Partner Center cuts off the
+rest and doesn't say so.
 
 ### Notes for certification
 
@@ -314,8 +315,8 @@ files; the compatibility note is in Settings > About PodWin > Release notes.
 - After uploading `PodWin.msixupload`, record its exact SHA-256 hash in the
   release evidence. SHA-256 of the submitted package, not a directory or source
   archive, is required.
-- Capture and upload the six current screenshots listed in the Screenshot and
-  asset plan.
+- Check that the six pictures in the Screenshot and asset plan still show the
+  current app.
 - Complete final Store-feature qualification. Wait to submit if any listed
   owned-session, image, network, MCP, log, shortcut or UI feature fails.
 - The owner clicks Submit. No agent or automated process submits the package.
@@ -338,13 +339,11 @@ files; the compatibility note is in Settings > About PodWin > Release notes.
   4. live-usage-dark.png
   5. networks-light.png
   6. agentsandboxes-dark.png
-- Each listing language needs at least one Desktop screenshot. To refresh all
-  five languages, including English, use **Import listings > Import folder**.
-  Follow [Prepare localized screenshots](release-runbook.rst#prepare-localized-screenshots)
-  to create six numbered PNGs and `CAPTIONS.txt` per language. Review the
-  captions (at most 200 characters each), then run `Check-StoreRelease.cmd`.
-  Select `ListingImport` once. Check the images and captions in slots 01-06
-  and confirm each listing is Complete. A text-only CSV cannot upload PNGs.
+- Each of the five languages has its six pictures in `store-submission\screenshots`
+  and their captions, at most 200 characters each, in
+  `store-submission\screenshot-captions`. The folder for Partner Center takes them
+  from there. To make new pictures, follow
+  [Prepare localized screenshots](release-runbook.rst#prepare-localized-screenshots).
 - The Store logo upload is optional for desktop. Package logos come from the
   package manifest.
 - Optional 16:9 promotional art is 1920 × 1080 or 3840 × 2160 with no text.
@@ -451,7 +450,7 @@ This document assigns no regional age rating.
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
-| Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
+| Restricted capability justification (runFullTrust) | 471 | 500; one per declared restricted capability |
 | Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review

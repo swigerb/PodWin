@@ -33,9 +33,9 @@ capture compatible with a 1366x768 display at 100% scale.
 .PARAMETER Language
 With -Store, check the displayed language and save just the six listing
 screenshots in upload order in a language subfolder: Containers, Pull image,
-Run, live usage, Networks and Agent sandboxes. Include the localized
-CAPTIONS.txt for the release checker without replacing local edits. A picture
-that fails is named at the end and the others are kept.
+Run, live usage, Networks and Agent sandboxes. A picture that fails is named at
+the end and the others are kept. The pictures of the listing are in
+store-submission\screenshots.
 .PARAMETER Candidates
 Also saves the other pages that a picture could show, and the Run form at other
 scroll positions, in a candidates subfolder, so that one run answers which looks best.
@@ -135,7 +135,7 @@ if ($Store) {
     if ($Language) {
         . (Join-Path $PSScriptRoot 'Test-Startup.KeyboardPalette.ps1')
         $OutputDirectory = Join-Path $OutputDirectory $Language
-        # The six pictures of the Store listing in upload order. Invoke-StoreReleaseCheck.ps1 expects these names.
+        # The six pictures of the Store listing in upload order. The caption files have the same names.
         $listingShots = @('01-containers-light', '02-pull-image-light', '03-run-container-light',
             '04-live-usage-dark', '05-networks-light', '06-agentsandboxes-dark')
     }
@@ -1287,13 +1287,6 @@ try {
     }
     else { Invoke-DocsPictures }
 
-    if ($Language) {
-        $phase = "prepare captions for $Language"
-        $captions = Join-Path $OutputDirectory 'CAPTIONS.txt'
-        if (!(Test-Path -LiteralPath $captions -PathType Leaf)) {
-            [IO.File]::Copy((Join-Path $PSScriptRoot "..\store-submission\screenshot-captions\$Language.txt"), $captions)
-        }
-    }
     if ($problems.Count -gt 0) {
         $failed = $true
         [Console]::Error.WriteLine("These pictures were not made: $($problems -join ' | ')")
