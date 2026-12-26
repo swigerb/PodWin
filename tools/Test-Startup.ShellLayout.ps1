@@ -348,6 +348,42 @@ function Show-Element($Element) {
     $Element.SetFocus()
 }
 
+# UI Automation refuses the focus for an element that can't take it with an InvalidOperationException, and says no more.
+function Test-UiFocusRefused([System.Exception] $Exception) {
+    $current = $Exception
+    while ($current) {
+        if ($current -is [System.InvalidOperationException]) { return $true }
+        $current = $current.InnerException
+    }
+    $false
+}
+
+# A list that shows its rows again, for example because its filter changed, replaces the buttons in them. A button that was
+# found just before that can't take the focus any more. So the button is looked up again, as a person would look again. One that
+# never takes the focus still fails, and its last refusal goes to the log.
+function Show-ButtonThatTakesFocus([scriptblock] $Find, [string] $Description) {
+    $refused = [pscustomobject]@{ Reason = $null }
+    try {
+        return Wait-ForUi {
+            $element = & $Find
+            if (-not $element) { return }
+            try {
+                if (-not $element.Current.IsEnabled) { return }
+                Show-Element $element
+                return $element
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception) -and -not (Test-UiFocusRefused $_.Exception)) { throw }
+                $refused.Reason = $_.Exception.GetBaseException().Message
+            }
+        } "$Description taking the focus"
+    }
+    catch {
+        if ($refused.Reason) { [Console]::Error.WriteLine("FocusRefused; Id=$Description; Reason=$($refused.Reason)") }
+        throw
+    }
+}
+
 function Scroll-ElementIntoView($Element, [string] $Description) {
     if ($null -eq $Element) { throw "$Description could not be realized before scrolling." }
     $supported = @($Element.GetSupportedPatterns())
@@ -594,7 +630,7 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
         Write-Host "Popup $Id bounds=$($button.Current.BoundingRectangle); owner=$($window.Current.BoundingRectangle)"
     }
     else {
-        Show-Element $button
+        $button = Show-ButtonThatTakesFocus $lookup $Id
         if ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink) {
             # Reacquire and retry the owning ScrollViewer while the expanded About section settles. HyperlinkButton
             # does not expose ScrollItemPattern, so one SetFocus call can leave it clipped after an expander animation.

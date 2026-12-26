@@ -1069,9 +1069,10 @@ try {
         param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
         $node.Name -in @('Invoke-Button', 'Wait-ForStableBounds', 'Show-Element', 'Test-VisibleBounds', 'Test-BoundsInViewport',
-            'Test-RectInside', 'Assert-VisibleBounds', 'Wait-ForUi', 'Test-UiElementUnavailable')
+            'Test-RectInside', 'Assert-VisibleBounds', 'Wait-ForUi', 'Test-UiElementUnavailable', 'Test-UiFocusRefused',
+            'Show-ButtonThatTakesFocus')
     }, $true))
-    Assert ($buttonFunctions.Count -eq 9) 'Invoke-Button oracle helpers are present exactly once'
+    Assert ($buttonFunctions.Count -eq 11) 'Invoke-Button oracle helpers are present exactly once'
     . ([scriptblock]::Create(($buttonFunctions.Extent.Text -join "`n").Replace($elementConstraint, '$Element')))
     $invokeText = ($buttonFunctions | Where-Object Name -eq 'Invoke-Button').Extent.Text
     $stableText = ($buttonFunctions | Where-Object Name -eq 'Wait-ForStableBounds').Extent.Text

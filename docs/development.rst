@@ -95,8 +95,8 @@ one Arm64 device (build 28000, WSLc 3.1.0). CLI
 read capabilities are independently available on those reviewed hosts.
 Other SDK OS builds from 26100 run with an informational notice and remain unverified.
 Arm64 verification covers only that device and its tested operations: image pull and removal,
-Run, Start, Stop, Restart, Delete, inspect, logs, stats, events and Agent Sandbox. It does
-not cover Load archive, the human sandbox trial or anything that is new in 2.0.
+Run, Start, Stop, Restart, Delete, inspect, logs, resource usage, session events and Agent
+Sandbox. It does not cover Load archive, the human sandbox trial or anything that is new in 2.0.
 This models reviewed API coverage, not completed SDK integration, runtime health,
 GPU hardware qualification, or consent to start a VM or mutate resources.
 Owner-only qualification is still required before treating other

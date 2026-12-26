@@ -3412,7 +3412,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Systemanforderungen</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Das Store-Paket erfordert Windows 11 24H2 (Build 26100) oder höher auf x64- oder ARM64-PCs. PodWin läuft auf x64 und ARM64. Die praktische Überprüfung umfasst x64 und ein ARM64-Gerät (Windows Build 28000, WSLc 3.1.0; Image abrufen und entfernen, Ausführen, Starten, Beenden, Neustart, Löschen, Details ansehen, Protokolle, Ressourcenverbrauch, Sitzungsereignisse und Agent Sandbox). Neuere Windows-Builds laufen mit einem Informationshinweis. „Archiv laden“ und „In Sandbox testen“ sind auf x64 und ARM64 verfügbar.</value>
+    <value>Das Store-Paket erfordert Windows 11 24H2 (Build 26100) oder höher auf x64- oder ARM64-PCs. PodWin läuft auf x64 und ARM64. Die praktische Überprüfung umfasst x64 und ein ARM64-Gerät (Windows Build 28000, WSLc 3.1.0; Image abrufen und entfernen, Ausführen, Starten, Beenden, Neustart, Löschen, Inspektion, Protokolle, Ressourcenverbrauch, Sitzungsereignisse und Agent Sandbox). Neuere Windows-Builds laufen mit einem Informationshinweis. „Archiv laden“ und „In Sandbox testen“ sind auf x64 und ARM64 verfügbar.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Laufzeit-Aktivierung</value>
