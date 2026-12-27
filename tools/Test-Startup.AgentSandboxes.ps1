@@ -774,20 +774,55 @@ function Get-ConsentPrimaryFacts([string] $Title) {
     }
 }
 
+# What decides the read-to-end gate, for the log of a pass and of a failure. App is what the gate itself saw in one layout pass
+# when it last looked (NativeSmoke only). The rest is what UI Automation shows now.
+function Get-ConsentReadFacts {
+    try {
+        $facts = [System.Collections.Generic.List[string]]::new()
+        foreach ($id in 'ConsentContentScroll', 'ContentScrollViewer') {
+            $viewer = By-Id $id
+            $pattern = $null
+            if (-not $viewer) { $facts.Add("$id=<missing>"); continue }
+            if ($id -ceq 'ConsentContentScroll') { $facts.Add("App=[$($viewer.Current.ItemStatus)]") }
+            if (-not $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) {
+                $facts.Add("$id=<no scroll pattern>")
+                continue
+            }
+            $facts.Add("$id=[Bounds=$($viewer.Current.BoundingRectangle); Scrollable=$($pattern.Current.VerticallyScrollable); ViewSize=$($pattern.Current.VerticalViewSize); Percent=$($pattern.Current.VerticalScrollPercent)]")
+        }
+        $explanation = By-Id 'ConsentExplanation'
+        $facts.Add("ConsentExplanation=[$(if ($explanation) { $explanation.Current.BoundingRectangle } else { '<missing>' })]")
+        $button = By-Id 'PrimaryButton'
+        $facts.Add("PrimaryEnabled=$(if ($button) { $button.Current.IsEnabled } else { '<missing>' })")
+        $facts.Add("Hint=$([bool] (By-Id 'ConsentReadToEnd'))")
+        $facts -join '; '
+    }
+    catch {
+        "unavailable ($($_.Exception.Message))"
+    }
+}
+
 # A Create dialog that lists hosts keeps its primary button off until the end of its text was in view. The hint above the list
 # says why. When the text fits there is nothing to read, so the button is on at once and there is no hint. A dialog that is
 # known to be longer than the window (at the smallest window) must be gated: -RequireGated does not accept the branch that fits.
 function Wait-ConsentReadGate([string] $Label, [string] $Primary, [switch] $RequireGated) {
     $hint = (Get-ResourceValue 'ConsentReadToEndHint') -f $Primary
-    $state = Wait-ForUi {
-        $button = By-Id 'PrimaryButton'
-        if (-not $button) { return }
-        $shown = By-Id 'ConsentReadToEnd'
-        if (Get-ConsentScroll) {
-            if (-not $button.Current.IsEnabled -and $shown -and $shown.Current.Name -ceq $hint) { return 'gated' }
-        }
-        elseif ($button.Current.IsEnabled -and -not $shown) { return 'fits' }
-    } "$Label read-to-end state"
+    $state = try {
+        Wait-ForUi {
+            $button = By-Id 'PrimaryButton'
+            if (-not $button) { return }
+            $shown = By-Id 'ConsentReadToEnd'
+            if (Get-ConsentScroll) {
+                if (-not $button.Current.IsEnabled -and $shown -and $shown.Current.Name -ceq $hint) { return 'gated' }
+            }
+            elseif ($button.Current.IsEnabled -and -not $shown) { return 'fits' }
+        } "$Label read-to-end state"
+    }
+    catch {
+        [Console]::Error.WriteLine("ConsentReadGateFailed; Title=$Label; $(Get-ConsentReadFacts)")
+        throw
+    }
+    Write-Host "MEASURED: $Label read-to-end state=$state; $(Get-ConsentReadFacts)"
     if ($RequireGated -and $state -cne 'gated') {
         throw "$Label fit without scrolling at the smallest window, so its read-to-end gate was never shown. The gated branch is required there."
     }
