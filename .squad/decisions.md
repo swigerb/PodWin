@@ -1205,6 +1205,18 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Skills.** Claude's copies come from `.squad/templates/skills/`. The `git-workflow` template there still described branches from `main`; it now equals `.github/skills/git-workflow/SKILL.md`. Change both together, then run `squad client sync`.
 - **Next upgrade.** After restoring the customized files, run `squad client sync` so that `.claude/skills/` is built from PodWin's versions.
 
+### 2026-12-27: WSLc's own error text is shown and logged with Serilog
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that plans 2.0.2
+**Status:** Accepted. Replaces the stricter log rule of the 2.0.1 audit (#363).
+
+- **Owner decision (verbatim).** "WSLc's own error text is very important. The whole point of this is to surface WSLc error messages and log properly using Serilog, so please update and make changes accordingly."
+- **Shown and logged.** The operation and step, WSLc's message, the code, the exception type and stack, the image reference and the container name. WSLc's text may name a path or a port. #357 shows it, #360 logs it, and #358 is its viewer.
+- **Never logged.** Registry credentials, environment values and files, hidden Run fields, Run arguments, inspect data, container output, and MCP pipe names. They are removed before any sink. "With secrets removed" is how the plan reads the decision. It matches the rule in `.github/copilot-instructions.md`, which stays as it is.
+- **Local only.** No telemetry, upload or network sink. `diagnostics.log` keeps its fixed events.
+- **Checks on real PCs.** The owner does them later, by hand or with an agent on the PC. The steps, the expected results and a prompt are in #380 for 2.0.2 and in #377 for 2.1.0. No other issue waits for them. Approving the prompt covers exactly the changes that it lists, on that PC.
+- **Less waiting for the owner (verbatim).** "We need to reduce the need for "me" in this loop process of development and automate as much as possible."
+
 ## Governance
 
 - All meaningful changes require team consensus
