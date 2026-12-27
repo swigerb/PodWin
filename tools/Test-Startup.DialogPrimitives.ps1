@@ -592,6 +592,7 @@ function Assert-DialogElementInside(
 
 function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids = @(), [string[]] $Buttons = @('CloseButton'),
     [switch] $CheckTheme) {
+    $phaseBefore = $script:phase
     $script:phase = "dialog geometry: $Label ($Theme)"
     $script:lastRect = [System.Windows.Rect]::Empty
     $parts = Wait-ForUi {
@@ -716,6 +717,8 @@ function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids
         if ($script:highContrast) { Write-Host "SKIPPED (high contrast): $Label [$Theme] dialog background luminance check" }
         else { Measure-DialogBackground $outsideScrollingLeaves $Theme $Label }
     }
+    # Only a failure in here belongs to this phase. Left in place, it named this dialog for whatever failed next.
+    $script:phase = $phaseBefore
 }
 
 # The window goes to a state and waits until its bounds hold still inside the work area. Expanded grows it to the target,

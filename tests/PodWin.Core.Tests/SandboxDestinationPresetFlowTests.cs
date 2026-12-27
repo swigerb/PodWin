@@ -632,7 +632,9 @@ public sealed class SandboxDestinationPresetFlowTests
 
     [Theory]
     [InlineData(0, 100, 100, true)]
+    [InlineData(0, 100, 100.4, true)]
     [InlineData(0, 100, 101, true)]
+    [InlineData(0, 100, 101.01, false)]
     [InlineData(0, 100, 102, false)]
     [InlineData(1, 100, 101, true)]
     [InlineData(50, 100, 200, false)]
