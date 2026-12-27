@@ -499,7 +499,9 @@ its own icon and word.
 * Each row separates the container and image, a labeled state pill and runtime status,
   ports, and actions. The state dot is a secondary cue; the localized state text carries
   the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
-  Overview shows structured details, and Inspect shows a redacted inspect view.
+  Overview shows structured details, and Inspect shows a redacted inspect view. Overview shows
+  **Exit code** only for a container that has exited. A container that runs, is paused, restarts
+  or was only created has no such row, and **Not reported** means that PodWin can't tell.
   Environment values stay hidden until you reveal them, and closing the dialog discards
   the inspect data. The ellipsis (**More**) button offers **Copy full container ID**,
   **View container logs**, **Copy from container…** and **Copy to container…**. The last two
