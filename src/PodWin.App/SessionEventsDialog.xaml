@@ -54,24 +54,12 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                                       AutomationProperties.AutomationId="SessionEventsStatus"
-                                       controls:LiveText.Announces="Polite"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       TextWrapping="Wrap" />
-                            <!-- Silent: the count grows with every event that is dropped. -->
-                            <TextBlock Text="{x:Bind ViewModel.PausedDroppedSummary, Mode=OneWay}"
-                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="SessionEventsPausedDropped"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind ViewModel.CapSummary}"
-                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.ShowsCapNotice), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="SessionEventsCapNotice"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="SessionEventsStatus"
+                                   controls:LiveText.Announces="Polite"
+                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                   TextWrapping="Wrap" />
                         <Button x:Name="PauseButton" Grid.Column="1" Click="Pause_Click"
                                 VerticalAlignment="Center"
                                 Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.CanPause), Mode=OneWay}"
@@ -93,6 +81,17 @@
                              AutomationProperties.AutomationId="SessionEventsStreamWarning"
                              AutomationProperties.Name="{x:Bind ViewModel.Status, Mode=OneWay}"
                              AutomationProperties.LiveSetting="Polite" />
+                    <!-- Silent: the count grows with every event that is dropped. They stay when a warning takes the place of the status. -->
+                    <TextBlock Text="{x:Bind ViewModel.PausedDroppedSummary, Mode=OneWay}"
+                               Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
+                               AutomationProperties.AutomationId="SessionEventsPausedDropped"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.CapSummary}"
+                               Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.ShowsCapNotice), Mode=OneWay}"
+                               AutomationProperties.AutomationId="SessionEventsCapNotice"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind ViewModel.EmptyMessage, Mode=OneWay}"
                                Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasNoEvents), Mode=OneWay}"
                                AutomationProperties.AutomationId="SessionEventsEmptyMessage"

@@ -446,6 +446,10 @@ public sealed class SessionEventsPauseTests
         Assert.Contains("ViewModel.PausedDroppedSummary", (string?)dropped.Attribute("Text"));
         // The fact stays beside the status. Only the reason is behind Details.
         Assert.DoesNotContain(dropped.Ancestors(), element => element.Name.LocalName == "Expander");
+        // The warning of a broken stream takes the place of the status line. The notes must not go with it.
+        var cap = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(automationId) == "SessionEventsCapNotice");
+        Assert.All(new[] { dropped, cap }, note => Assert.DoesNotContain(note.Ancestors(), element =>
+            ((string?)element.Attribute("Visibility"))?.Contains("IsStreamWarningVisible", StringComparison.Ordinal) == true));
         var reason = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute(automationId) == "SessionEventsPausedDroppedDetails");
         Assert.Contains("ViewModel.PausedDroppedNote", (string?)reason.Attribute("Text"));

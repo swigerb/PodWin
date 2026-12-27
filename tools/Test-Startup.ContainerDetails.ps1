@@ -348,7 +348,7 @@ function Assert-ContainerHealthDetails([string] $Trace) {
         # Only a container that has exited has an exit code. The row stands right above the user, so the user in view proves that a
         # missing row is not only out of sight.
         $null = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_User' } "the user of $containerName"
-        if ($healthContainer.ExitCode) {
+        if ($healthContainer.ContainsKey('ExitCode')) {
             $exitCodeValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_ExitCode' } "the exit code of $containerName"
             $exitCodeText = Read-ElementText $exitCodeValue
             if ($exitCodeText -cne $healthContainer.ExitCode) {
