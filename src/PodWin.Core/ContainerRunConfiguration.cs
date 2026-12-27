@@ -141,7 +141,9 @@ public enum RunConfigurationErrorCode
     /// <summary>Windows doesn't let PodWin bind the host port: it is reserved, or another program holds it. The error's subject is the port.</summary>
     PortHostPortReserved,
     /// <summary>The value has U+001A (Ctrl+Z), which ends a file that WSLc reads in text mode.</summary>
-    EnvironmentValueControlZ
+    EnvironmentValueControlZ,
+    /// <summary>A container of the session, running or stopped, already has the name.</summary>
+    NameInUse
 }
 
 public sealed record RunConfigurationError(
