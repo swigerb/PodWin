@@ -129,7 +129,8 @@ internal sealed class SdkSessionOwnerFactory(
             RequireCapability(RuntimeOperation.PullImage, channelCapabilities);
             try
             {
-                var operation = session.PullImageAsync(new PullImageOptions(request.Reference));
+                var operation = log.Begin(
+                    WslcSdkWork.PullImage, () => session.PullImageAsync(new PullImageOptions(request.Reference)));
                 try
                 {
                     operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
@@ -159,7 +160,7 @@ internal sealed class SdkSessionOwnerFactory(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!stillCurrent())
                     return ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
-                var operation = session.LoadImageAsync(stagedPath);
+                var operation = log.Begin(WslcSdkWork.LoadImage, () => session.LoadImageAsync(stagedPath));
                 dispatched = true;
                 try
                 {

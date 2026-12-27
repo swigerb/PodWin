@@ -33,6 +33,8 @@ public sealed class WslcErrorTextTests
         "cannot mount /temp in session 0f8fad5b-d9cb-469f-a165-70867728950e: HRESULT=0x80070005")]
     [InlineData("app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing",
         "app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing")]
+    [InlineData("manifest for registry.example/team/token-service:1.2 not found", "manifest for registry.example/team/token-service:1.2 not found")]
+    [InlineData("pull docker://localhost:5000/app@sha256:0123456789ab failed", "pull docker://localhost:5000/app@sha256:0123456789ab failed")]
     [InlineData(@"open C:\Users\Public\x: denied", @"open C:\Users\Public\x: denied")]
     public void TheReasonStays(string text, string expected) => Assert.Equal(expected, WslcErrorText.For(Spec()).Clean(text));
 
@@ -50,6 +52,11 @@ public sealed class WslcErrorTextTests
     [InlineData("{\"password\":\"a b\",\"user\":\"x\"}", "{\"password\":[hidden],\"user\":\"x\"}")]
     [InlineData("identity-token=abc; retry", "identity-token=[hidden]; retry")]
     [InlineData("bad value FOO_BAR=\"x y\" given", "bad value FOO_BAR=[hidden] given")]
+    [InlineData("{\"auths\":{\"r\":{\"auth\":\"dXNlcjpwdw==\"}}}", "{\"auths\":{\"r\":{\"auth\":[hidden]}}}")]
+    [InlineData("X-Registry-Auth: abcdef", "X-Registry-Auth: [hidden]")]
+    [InlineData("{\"password\":\"ab\\\"cd ef\"}", "{\"password\":[hidden]}")]
+    [InlineData("body {\\\"password\\\":\\\"ab cd\\\"} end", "body {\\\"password\\\":[hidden]} end")]
+    [InlineData("postgres://u:p@ss/w@host/db down", "postgres://[hidden]@host/db down")]
     [InlineData("jwt eyJhbGciOi.eyJzdWIi.c2ln end", "jwt [hidden] end")]
     [InlineData("-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY----- bad", "[hidden] bad")]
     [InlineData("denied for ghp_0123456789abcdefABCDEF0123456789abcd", "denied for [hidden]")]
@@ -58,6 +65,8 @@ public sealed class WslcErrorTextTests
     [InlineData("no such file: /mnt/c/Users/Dana Lee/My project", "no such file: /mnt/c/Users/[user]/My project")]
     [InlineData("no such file: C:/Users/dana.lee/x", "no such file: C:/Users/[user]/x")]
     [InlineData(@"folder C:\Users\Dana Lee does not exist", @"folder C:\Users\[user] does not exist")]
+    [InlineData(@"open C:\Users\Public Smith\x", @"open C:\Users\[user]\x")]
+    [InlineData(@"C:\Users\dana already exists, code 0x80070005", @"C:\Users\[user] already exists, code 0x80070005")]
     [InlineData(@"open 'C:\Users\Dana Lee' failed", @"open 'C:\Users\[user]' failed")]
     [InlineData(@"open ""C:\Users\Dana Lee"" failed", @"open ""C:\Users\[user]"" failed")]
     [InlineData(@"missing: \\server\Users\dana", @"missing: \\server\Users\[user]")]
@@ -73,6 +82,22 @@ public sealed class WslcErrorTextTests
         Assert.Equal(expected, WslcErrorText.General.Clean(clean));
     }
 
+    // Go and JSON escape a value, and a tool can print it without its spaces or only one line of it.
+    [Theory]
+    [InlineData("echo a \"b\"", "exec: \"echo a \\\"b\\\"\": not found", "exec: \"[hidden]\": not found")]
+    [InlineData("pa\"ss\\word", "bad \"pa\\\"ss\\\\word\"", "bad \"[hidden]\"")]
+    [InlineData("a<b>&c d", "bad \"a\\u003cb\\u003e\\u0026c d\"", "bad \"[hidden]\"")]
+    [InlineData("a \"b\" c", "{\\\"m\\\":\\\"a \\\\\\\"b\\\\\\\" c\\\"}", "{\\\"m\\\":\\\"[hidden]\\\"}")]
+    [InlineData("hunter two  ", "bad line: hunter two: x", "bad line: [hidden]: x")]
+    [InlineData("line one abc\nline two def", "bad: line one abc", "bad: [hidden]")]
+    [InlineData("line one abc\nline two def", "bad: line one abc\r\nline two def.", "bad: [hidden] [hidden].")]
+    [InlineData("--key=hunter2", "unknown value hunter2", "unknown value [hidden]")]
+    [InlineData("8080", "Bind for 127.0.0.1:8080 failed, mode 8080, id ab8080cd", "Bind for 127.0.0.1:8080 failed, mode [hidden], id ab8080cd")]
+    [InlineData("xyz", "invalid value:xyz", "invalid value:[hidden]")]
+    public void AValueOfTheRunGoesInEveryFormInWhichItCanBeRepeated(string value, string text, string expected) =>
+        Assert.Equal(expected, WslcErrorText.For(new OrdinaryNativeCreateSpec(
+            "alpine", "run-360", [], ImmutableArray<OrdinaryRunPort>.Empty) { Environment = [new("E", new(value), false)] }).Clean(text));
+
     [Theory]
     [InlineData(@"CONTOSO\dana has no access to D:\Profiles\Dana\x", @"CONTOSO\[user] has no access to D:\Profiles\[user]\x")]
     [InlineData(@"container dana uses /dana and C:\danafiles", @"container dana uses /dana and C:\danafiles")]
@@ -84,6 +109,24 @@ public sealed class WslcErrorTextTests
     [InlineData("")]
     [InlineData(" \r\n\0")]
     public void NoTextIsNothing(string? text) => Assert.Null(WslcErrorText.General.Clean(text));
+
+    [Fact]
+    public void AValueThatIsLongerThanTheTextThatIsReadLeavesNothingBehind()
+    {
+        var value = string.Join(' ', Enumerable.Range(0, 4000).Select(number => $"sec{number:0000}"));
+        var spec = Spec() with { Environment = [new("LONG", new(value), true)] };
+        Assert.Equal("bad value: [hidden] end", WslcErrorText.For(spec).Clean($"bad value: {value} end"));
+    }
+
+    // Each of these made a search slow enough to lose the whole text.
+    [Theory]
+    [InlineData("a")]
+    [InlineData("a-")]
+    [InlineData("token")]
+    [InlineData("a.b@")]
+    [InlineData("\\Users\\a ")]
+    public void ALongTextWithoutBreaksIsStillRead(string part) =>
+        Assert.NotEqual(WslcErrorText.Dropped, WslcErrorText.General.Clean(string.Concat(Enumerable.Repeat(part, 16384 / part.Length))));
 
     [Fact]
     public void ALongTextIsCutAfterThePrivatePartsAreGone()

@@ -3502,7 +3502,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Datenschutz</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Lokale Diagnosen enthalten nur feste Betriebsnamen, Zeitstempel und numerische Fehlercodes. Bis zu drei 256 KiB Dateien werden beibehalten; nichts wird hochgeladen.</value>
+    <value>Die Protokolle enthalten die Fehlermeldungen von WSLc mit echten Ordnerpfaden, IDs und Namen, aber ohne Kennwörter, Umgebungswerte, Argumente der Ausführung oder Ihren Windows-Benutzernamen. Dateien werden bis zu 14 Tage aufbewahrt; nichts wird hochgeladen.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin sendet keine Telemetrie oder speichert Containerprotokolle. Containerausgabe kann Geheimnisse enthalten; überprüfen Sie sie vor dem Teilen.</value>

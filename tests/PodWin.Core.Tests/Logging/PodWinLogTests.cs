@@ -156,6 +156,42 @@ public sealed class PodWinLogTests : IDisposable
     }
 
     [Fact]
+    public void EveryCauseOfABackgroundTaskIsThereAndADeepChainKeepsItsMessages()
+    {
+        using var log = PodWinLog.Create(null, host);
+        log.Operations.UnobservedTask(new AggregateException(new IOException("first thing"), new IOException("second thing")));
+        Exception chain = new IOException("deepest");
+        for (var depth = 0; depth < 8; depth++)
+            chain = new InvalidOperationException($"level {depth}", chain);
+        log.Operations.Unhandled(DiagnosticEvent.UiCrash, chain);
+
+        var facts = log.Recent.Snapshot().Select(item => item.Properties["Exception"].ToString()).ToArray();
+        Assert.Contains("first thing", facts[0], StringComparison.Ordinal);
+        Assert.Contains("second thing", facts[0], StringComparison.Ordinal);
+        Assert.Contains("level 7", facts[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WorkThatCannotStartIsLoggedAndThrowsTheSameException()
+    {
+        using var log = PodWinLog.Create(null, host);
+        var error = new IOException("the session is gone");
+        Assert.Same(error, Assert.Throws<IOException>(() => log.Operations.Begin<int>(WslcSdkWork.PullImage, () => throw error)));
+        Assert.Equal(7, log.Operations.Begin(WslcSdkWork.PullImage, () => 7));
+        Assert.EndsWith("WSLc said: \"the session is gone\"", Assert.Single(Messages(log)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("registry.example/team/token-service:1.2", "registry.example/team/token-service:1.2")]
+    [InlineData("user:pw@registry.example/app", "(nothing)")]
+    public void TheNameOfAnImageIsThereAsItIsUnlessItHoldsASignIn(string image, string expected)
+    {
+        using var log = PodWinLog.Create(null, host);
+        log.Operations.RunRequested(OrdinaryRunRoute.Sdk, image, "run-360");
+        Assert.Contains($"Image=\"{expected}\"", Assert.Single(Messages(log)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnExceptionLeavesItsTypesCodesMessagesAndMethodNames()
     {
         using var log = PodWinLog.Create(null, host);

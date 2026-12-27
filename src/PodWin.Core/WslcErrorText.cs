@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core;
@@ -14,9 +15,10 @@ namespace PodWin.Core;
 public sealed partial class WslcErrorText
 {
     public const int MaxLength = 1000;
-    // A longer text is not an error message. It is cut before the search, so the search stays short.
+    // A longer text is not an error message. It is cut before the search for patterns, so that search stays short.
     private const int maxInput = 16 * 1024;
     private const int shortValue = 4;
+    private const int portDigits = 5;
 
     /// <summary>What takes the place of a text that couldn't be made safe.</summary>
     public const string Dropped = "(PodWin left out this text because it couldn't make it safe)";
@@ -45,7 +47,8 @@ public sealed partial class WslcErrorText
         // The longest first, so a value that is a part of another one doesn't leave the rest of it behind.
         this.known =
         [
-            .. known.Where(item => !string.IsNullOrWhiteSpace(item.Value)).Distinct().OrderByDescending(item => item.Value.Length)
+            .. known.SelectMany(item => Spellings(item.Value).Select(value => (Value: value, item.Label)))
+                .Where(item => !string.IsNullOrWhiteSpace(item.Value)).DistinctBy(item => item.Value).OrderByDescending(item => item.Value.Length)
                 .Select(item => (Exactly(item.Value), item.Label)),
             .. string.IsNullOrWhiteSpace(userName) ? [] : ImmutableArray.Create((UserNamed(userName), "[user]"))
         ];
@@ -72,12 +75,18 @@ public sealed partial class WslcErrorText
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
-        var cut = text.Length > maxInput;
-        var clean = cut ? text[..maxInput] : text;
+        var clean = text;
+        var cut = false;
         try
         {
-            foreach (var (pattern, with) in known.AddRange(general))
-                clean = pattern.Replace(clean, with);
+            // The known values go first and from the whole text: a cut inside of a value would leave its start behind.
+            foreach (var rules in new[] { known, general })
+            {
+                foreach (var (pattern, with) in rules)
+                    clean = pattern.Replace(clean, with);
+                cut |= clean.Length > maxInput;
+                clean = clean[..Math.Min(clean.Length, maxInput)];
+            }
         }
         catch (RegexMatchTimeoutException)
         {
@@ -96,10 +105,34 @@ public sealed partial class WslcErrorText
             .. OrEmpty(command).Select(argument => (argument, "[argument]"))
         ], Environment.UserName);
 
-    // A value such as "1" is taken out where it stands alone, not inside a port, a version or an address.
+    // A short value such as "1" or "8080" is taken out where it stands alone, not inside a word, a version, an ID or the port of
+    // an address.
     private static Regex Exactly(string value) => new(
-        value.Length < shortValue ? $@"(?<![\w.:/-]){Regex.Escape(value)}(?![\w:/-]|\.\w)" : Regex.Escape(value),
+        value.Length < shortValue || (value.Length <= portDigits && value.All(char.IsAsciiDigit))
+            ? $@"(?<![\w./-]|[\d\]]:|localhost:){Regex.Escape(value)}(?![\w/-]|\.\w|:\d)"
+            : Regex.Escape(value),
         options, TimeSpan.FromMilliseconds(timeout));
+
+    // WSLc can repeat a value as it is, without the spaces around it, one line of it, only what comes after a "=", or escaped as
+    // Go and JSON do, also when one message is inside another.
+    private static IEnumerable<string> Spellings(string value)
+    {
+        List<string> plain = [value, value.Trim()];
+        plain.AddRange(value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Length >= shortValue));
+        if (value.IndexOf('=', StringComparison.Ordinal) is > 0 and var equals && value.Length - equals > shortValue)
+            plain.Add(value[(equals + 1)..].Trim());
+        foreach (var spelling in plain.Distinct(StringComparer.Ordinal))
+        {
+            yield return spelling;
+            foreach (var encoder in new[] { JavaScriptEncoder.UnsafeRelaxedJsonEscaping, JavaScriptEncoder.Default })
+            {
+                var escaped = encoder.Encode(spelling);
+                yield return escaped;
+                yield return encoder.Encode(escaped);
+            }
+        }
+    }
 
     private static ImmutableArray<T> OrEmpty<T>(ImmutableArray<T> items) => items.IsDefault ? [] : items;
 
@@ -128,7 +161,7 @@ public sealed partial class WslcErrorText
     [GeneratedRegex(@"-----BEGIN [^-]*-----.*?(?:-----END [^-]*-----|\z)", options | RegexOptions.Singleline, timeout)]
     private static partial Regex PrivateKey();
 
-    [GeneratedRegex(@"(?<start>\b[a-z][a-z0-9+.-]*://)[^/\s""']*@", options, timeout)]
+    [GeneratedRegex(@"(?<start>\b[a-z][a-z0-9+.-]{0,20}://)(?:[^/\s""':@]+:[^\s""']*|[^/\s""']*)@(?!sha(?:256|512):)", options, timeout)]
     private static partial Regex UrlSignIn();
 
     [GeneratedRegex(@"(?<=://[^\s""'?]*)\?[^\s""']+", options, timeout)]
@@ -143,13 +176,15 @@ public sealed partial class WslcErrorText
     [GeneratedRegex(@"\beyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)*", RegexOptions.CultureInvariant, timeout)]
     private static partial Regex WebToken();
 
+    // A name with a word such as "token" and its value, also in JSON and in JSON that is inside a text. The tag of an image such as
+    // "team/token-service:1.2" is not a secret.
     [GeneratedRegex(
-        @"(?<name>[A-Za-z0-9_-]*(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[A-Za-z0-9_-]*[""']?\s*[:=]\s*)(?:""[^""\r\n]*""|'[^'\r\n]*'|[^\s,;]+)",
+        @"(?<![a-z0-9_-])(?!(?<=/)[a-z0-9_-]+:[a-z0-9_])(?<name>(?:[a-z0-9_-]{0,128}?(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[a-z0-9_-]{0,64}|x-registry-(?:auth|config)|(?<="")auth(?=\\*""))(?:\\*[""'])?\s*[:=]\s*)(?:\[hidden\]|\\+""(?:(?!\\+"").)*(?:\\+""|\z)|""(?:\\.|[^""\\\r\n])*(?:""|\z)|'(?:\\.|[^'\\\r\n])*(?:'|\z)|[^\s,;]+)",
         options, timeout)]
     private static partial Regex NamedSecret();
 
     // An environment variable that WSLc repeats: NAME=value, up to the end of the value.
-    [GeneratedRegex(@"\b(?!HRESULT=)(?<name>[A-Z_][A-Z0-9_]*)=(?:""[^""\r\n]*""|'[^'\r\n]*'|[^\s,;""']+)", RegexOptions.CultureInvariant, timeout)]
+    [GeneratedRegex(@"\b(?!HRESULT=)(?<name>[A-Z_][A-Z0-9_]*)=(?:\[hidden\]|""[^""\r\n]*""|'[^'\r\n]*'|[^\s,;""']+)", RegexOptions.CultureInvariant, timeout)]
     private static partial Regex Assignment();
 
     // Keys with a known start need no name in front of them to be recognized.
@@ -162,7 +197,7 @@ public sealed partial class WslcErrorText
 
     // The name of a user's folder, also as WSL mounts it. A name with spaces goes on to the next separator, or without one to a
     // mark that can't be in a name or to a verb.
-    [GeneratedRegex(@"(?<start>(?:\b[a-z]:[\\/]+|/[a-z]/|\\)Users[\\/]+)(?!(?:Public|Default)\b)(?:[^\\/:*?""<>|\r\n]*[^\\/:*?""<>|\s](?=[\\/])|[^\\/:*?""<>|\r\n,;]+?(?=[""<>|\r\n,;:]|'(?!\w)|\s+(?:does|do|is|are|was|were|has|had|cannot|can't|could|not)\b|\.?\s*\z|\.\s))",
+    [GeneratedRegex(@"(?<start>(?:\b[a-z]:[\\/]+|/[a-z]/|\\)Users[\\/]+)(?!(?:Public|Default)(?:[\\/""',;:]|\s*\z))(?:[^\\/:*?""<>|\r\n]*[^\\/:*?""<>|\s](?=[\\/])|[^\\/:*?""<>|\r\n,;]+?(?=[*?""<>|\r\n,;:]|'(?!\w)|\s+(?:does|do|is|are|was|were|has|had|cannot|can't|could|not|already|and|or|in|on|at|to|from|with|for|by|as|because|failed|must|will|when|while)\b|\.?\s*\z|\.\s))",
         options, timeout)]
     private static partial Regex UserFolder();
 
@@ -170,6 +205,6 @@ public sealed partial class WslcErrorText
     [GeneratedRegex(@"\bS-1-(?:5-21|12-1)(?:-[0-9]+)+", options, timeout)]
     private static partial Regex AccountId();
 
-    [GeneratedRegex(@"\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b", RegexOptions.CultureInvariant, timeout)]
+    [GeneratedRegex(@"\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,}\b", RegexOptions.CultureInvariant, timeout)]
     private static partial Regex Email();
 }

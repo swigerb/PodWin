@@ -100,8 +100,9 @@ internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : 
 
     private static string NameOrNothing(string name) =>
         name.Length is > 0 and <= maxNameLength &&
-        name.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '/' or ':' or '@')
-            ? WslcErrorText.General.Clean(name) ?? OperationLog.NoText
+        name.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '/' or ':' or '@') &&
+        name.Split("@sha256:").All(part => !part.Contains('@', StringComparison.Ordinal))
+            ? name
             : OperationLog.NoText;
 
     // A category is a type name of code. Anything that doesn't look like one is not written.

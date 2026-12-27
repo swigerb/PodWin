@@ -59,6 +59,21 @@ public sealed partial class OperationLog(ILogger<OperationLog> logger)
         }
     }
 
+    /// <summary>Starts work that <see cref="WatchAsync"/> follows, and logs a failure to start it. The exception goes on unchanged.</summary>
+    public T Begin<T>(WslcSdkWork work, Func<T> start)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        try
+        {
+            return start();
+        }
+        catch (Exception exception)
+        {
+            SdkOperationFailed(work, exception);
+            throw;
+        }
+    }
+
     /// <inheritdoc cref="Watch(WslcSdkWork, Action)"/>
     public async Task WatchAsync(WslcSdkWork work, Task task)
     {

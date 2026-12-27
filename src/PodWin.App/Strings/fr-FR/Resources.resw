@@ -3538,7 +3538,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Confidentialité</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Les diagnostics locaux contiennent uniquement des noms d'opérations fixes, des horodatages et des codes d'erreur numériques. Jusqu'à trois fichiers de 256 Kio sont conservés ; rien n'est envoyé.</value>
+    <value>Les journaux contiennent les messages d'erreur de WSLc avec les vrais chemins de dossiers, identifiants et noms, mais sans mots de passe, valeurs d'environnement, arguments d'exécution ni votre nom d'utilisateur Windows. Les fichiers sont conservés 14 jours au maximum ; rien n'est envoyé.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin n'envoie pas de télémétrie et ne conserve pas les journaux de conteneur. La sortie du conteneur peut contenir des secrets ; examinez-la avant de la partager.</value>

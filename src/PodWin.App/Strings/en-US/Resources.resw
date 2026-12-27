@@ -1388,7 +1388,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Privacy</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded.</value>
+    <value>The logs hold WSLc's error messages with real folder paths, IDs and names, but without passwords, environment values, Run arguments or your Windows user name. Files are kept for up to 14 days; nothing is uploaded.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing.</value>

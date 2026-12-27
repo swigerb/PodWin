@@ -14,8 +14,10 @@ internal static class SafeExceptionFacts
 {
     internal const int MaxFrames = 40;
     internal const int MaxDepth = 5;
+    internal const int MaxInner = 5;
+    private const int maxSearchDepth = 50;
 
-    internal static StructureValue From(Exception exception) => From(exception, 1, CanHoldMessages(exception, 1));
+    internal static StructureValue From(Exception exception) => From(exception, 1, CanHoldMessages(exception, 0));
 
     private static StructureValue From(Exception exception, int depth, bool withMessage)
     {
@@ -28,7 +30,12 @@ internal static class SafeExceptionFacts
         // The message of an AggregateException only repeats the inner ones.
         if (withMessage && exception is not AggregateException && WslcErrorText.General.Clean(exception.Message) is { } message)
             facts.Add(new("Message", new ScalarValue(message)));
-        if (exception.InnerException is { } inner && depth < MaxDepth)
+        if (depth < MaxDepth && exception is AggregateException { InnerExceptions: { Count: > 1 } several })
+        {
+            facts.Add(new("Count", new ScalarValue(several.Count)));
+            facts.Add(new("Inner", new SequenceValue(several.Take(MaxInner).Select(item => From(item, depth + 1, withMessage)))));
+        }
+        else if (depth < MaxDepth && exception.InnerException is { } inner)
             facts.Add(new("Inner", From(inner, depth + 1, withMessage)));
         return new StructureValue(facts);
     }
@@ -39,8 +46,8 @@ internal static class SafeExceptionFacts
     private static bool CanHoldMessages(Exception exception, int depth) =>
         exception is not (WslcCommandException or OrdinaryRunNativeException or JsonException or FormatException) &&
         (exception is AggregateException { InnerExceptions: var all }
-            ? depth < MaxDepth && all.All(inner => CanHoldMessages(inner, depth + 1))
-            : exception.InnerException is not { } cause || (depth < MaxDepth && CanHoldMessages(cause, depth + 1)));
+            ? depth < maxSearchDepth && all.All(inner => CanHoldMessages(inner, depth + 1))
+            : exception.InnerException is not { } cause || (depth < maxSearchDepth && CanHoldMessages(cause, depth + 1)));
 
     // The frames are read without file information, so no path of the PC that built PodWin or runs it is there to leak.
     private static IEnumerable<string> Frames(Exception exception) =>

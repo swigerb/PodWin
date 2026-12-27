@@ -3537,7 +3537,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>プライバシー</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>ローカル診断には、定義済みの操作名、タイムスタンプ、数値のエラー コードのみが含まれます。256 KiB のファイルを最大 3 個保持します。アップロードは行いません。</value>
+    <value>ログには、WSLc のエラー メッセージが実際のフォルダー パス、ID、名前とともに含まれますが、パスワード、環境変数の値、実行時の引数、Windows ユーザー名は含まれません。ファイルの保持期間は最長 14 日です。アップロードは行いません。</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin はテレメトリを送信せず、コンテナーのログも保持しません。コンテナーの出力には機密情報が含まれる可能性があります。共有する前に内容を確認してください。</value>
