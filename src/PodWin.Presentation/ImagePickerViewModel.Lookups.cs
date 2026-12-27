@@ -514,8 +514,10 @@ public sealed partial class ImagePickerViewModel
     {
         registry.Status = text;
         registry.IsError = error;
+        registry.ReferenceAtError = error ? pull.Reference : "";
         SyncLive();
-        Announce(text);
+        // One announcement for both: a second one could cut off the advice in the first.
+        Announce(KeepsEarlierChoice ? text + " " + ChosenLine(ReviewReference) : text);
     }
 
     // Said once per event. The person pressing the button again is a new event, so the same words are said again.
@@ -612,6 +614,7 @@ public sealed partial class ImagePickerViewModel
         if (current is not { } registry)
         {
             Live = ImagePickerLiveView.None;
+            UpdateEarlierChoice();
             return;
         }
         var blocked = IsBlockedServer(registry.Server);
@@ -659,6 +662,7 @@ public sealed partial class ImagePickerViewModel
                 ? strings.GetString("ImagePickerTagsEnd")
                 : ""
         };
+        UpdateEarlierChoice();
         syncing = true;
         try
         {

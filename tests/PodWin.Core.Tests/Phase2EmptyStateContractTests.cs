@@ -44,6 +44,45 @@ public sealed class Phase2EmptyStateContractTests
     }
 
     [Fact]
+    public void EveryFlyoutActionWrapsItsTextAndTheTwoButtonsOfARowKeepOneHeight()
+    {
+        XNamespace names = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var window = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "AppSource", "MainWindow.xaml"));
+        XElement Named(string name) => Assert.Single(window.Descendants(), e => (string?)e.Attribute(names + "Name") == name);
+        var primary = Named("PrimaryActions").Elements().Where(e => e.Name.LocalName == "Button").ToArray();
+        var secondary = Named("SecondaryActions").Elements().Where(e => e.Name.LocalName == "Button").ToArray();
+
+        Assert.Equal((9, 2), (primary.Length, secondary.Length));
+        Assert.All(primary.Concat(secondary), button => Assert.Equal(
+            "{StaticResource PodWinWrappedButtonContentTemplate}", (string?)button.Attribute("ContentTemplate")));
+        Assert.All(primary, button => Assert.Equal("Stretch", (string?)button.Attribute("VerticalAlignment")));
+    }
+
+    [Fact]
+    public void TheRefreshOfAnEmptyImagesPageReadsOnceAndGivesTheFocusToTheRefreshButton()
+    {
+        var page = ShellSource("ImagesPage.xaml.cs");
+
+        Assert.Contains("caseEmptyStateActionKind.Refresh:RefreshFromEmptyState();break;",
+            Compact(MethodBody(page, "private void EmptyStateAction_Click(object sender, RoutedEventArgs e)")), StringComparison.Ordinal);
+        Assert.Equal("awaitExecuteAsync();FocusRestorer.Return(emptyStateReadFocus,RefreshButton);",
+            Compact(MethodBody(page, "private async void RefreshFromEmptyState()")));
+    }
+
+    [Fact]
+    public void StartANewListStandsAboveThePillsAndWrapsItsText()
+    {
+        var dialog = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "AppSource", "ImagePullDialog.xaml"));
+        XNamespace names = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var order = dialog.Descendants().Select(e => (string?)e.Attribute(names + "Name") ?? "")
+            .Where(name => name is "FilterBox" or "ListsNotice" or "PillList").ToArray();
+        Assert.Equal(["FilterBox", "ListsNotice", "PillList"], order);
+        var button = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "ImagePickerStartNewList");
+        Assert.Equal("{StaticResource PodWinWrappedButtonContentTemplate}", (string?)button.Attribute("ContentTemplate"));
+    }
+
+    [Fact]
     public void ApplyFlyoutAccentNeverAccentsMoreThanOneButton()
     {
         var body = MethodBody(SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"),

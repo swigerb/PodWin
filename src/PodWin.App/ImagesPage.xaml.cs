@@ -22,6 +22,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     private readonly HumanSandboxTrialResultState trialResult = new();
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
+    private readonly FocusRestoration emptyStateReadFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
     private readonly InventoryRows rows;
     private readonly RefreshPlaceKeeper refreshPlace;
@@ -115,6 +116,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         isShown = false;
         pullFocus.Cancel();
         ViewModel.Pull.PropertyChanged -= Pull_PropertyChanged;
+        emptyStateReadFocus.Cancel();
         ViewModel.PropertyChanged -= Images_PropertyChanged;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
@@ -206,6 +208,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
         EmptyStateActionKind.ClearFilters => "ImagesClearFilters",
+        EmptyStateActionKind.Refresh => "ImagesEmptyStateRefresh",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
         _ => ""
     };
@@ -222,7 +225,17 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
                 if (XamlRoot is not null)
                     ImagesSearch.Focus(FocusState.Programmatic);
                 break;
+            case EmptyStateActionKind.Refresh:
+                RefreshFromEmptyState();
+                break;
         }
+    }
+
+    // The read hides the button of the empty state while it has the focus, so the focus goes to the other button that reads the list.
+    private async void RefreshFromEmptyState()
+    {
+        await ExecuteAsync();
+        FocusRestorer.Return(emptyStateReadFocus, RefreshButton);
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();

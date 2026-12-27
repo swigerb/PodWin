@@ -164,6 +164,33 @@
                              AutomationProperties.AutomationId="ImagePickerFilter"
                              Text="{x:Bind Picker.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              PreviewKeyDown="Filter_PreviewKeyDown" />
+                    <!-- The notice is a bordered text, not an InfoBar: an InfoBar says its own words when it opens, and this dialog says
+                         each event once, through its own announcement. It stands above the pills, so that its button is in view when the dialog
+                         opens at 200% text. -->
+                    <Border x:Name="ListsNotice" Style="{StaticResource PodWinValueWellStyle}"
+                            AutomationProperties.AutomationId="ImagePickerListsNotice"
+                            Visibility="{x:Bind Picker.HasListsNotice, Mode=OneWay}">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top"
+                                          Style="{StaticResource PodWinCautionStatusGlyphStyle}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Grid.Column="1" x:Uid="ImagePickerListsNoticeTitle" TextWrapping="Wrap"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            </Grid>
+                            <TextBlock AutomationProperties.AutomationId="ImagePickerListsNoticeText"
+                                       Text="{x:Bind Picker.ListsNotice, Mode=OneWay}" TextWrapping="Wrap" />
+                            <Button x:Uid="ImagePickerStartNewList" HorizontalAlignment="Left"
+                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                    AutomationProperties.AutomationId="ImagePickerStartNewList"
+                                    Visibility="{x:Bind Picker.CanStartNewList, Mode=OneWay}"
+                                    Click="StartNewList_Click" />
+                        </StackPanel>
+                    </Border>
                     <!-- The pills are one group: Tab reaches it once, on the chosen pill, and the arrow keys move inside it. The group has its
                          name here, on the list, because the list has an automation peer and a Grid has none, so a name on a Grid is not
                          heard. -->
@@ -191,31 +218,6 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <!-- The notice is a bordered text, not an InfoBar: an InfoBar says its own words when it opens, and this dialog says
-                         each event once, through its own announcement. -->
-                    <Border x:Name="ListsNotice" Style="{StaticResource PodWinValueWellStyle}"
-                            AutomationProperties.AutomationId="ImagePickerListsNotice"
-                            Visibility="{x:Bind Picker.HasListsNotice, Mode=OneWay}">
-                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                            <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top"
-                                          Style="{StaticResource PodWinCautionStatusGlyphStyle}"
-                                          AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="1" x:Uid="ImagePickerListsNoticeTitle" TextWrapping="Wrap"
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            </Grid>
-                            <TextBlock AutomationProperties.AutomationId="ImagePickerListsNoticeText"
-                                       Text="{x:Bind Picker.ListsNotice, Mode=OneWay}" TextWrapping="Wrap" />
-                            <Button x:Uid="ImagePickerStartNewList" HorizontalAlignment="Left"
-                                    AutomationProperties.AutomationId="ImagePickerStartNewList"
-                                    Visibility="{x:Bind Picker.CanStartNewList, Mode=OneWay}"
-                                    Click="StartNewList_Click" />
-                        </StackPanel>
-                    </Border>
                     <TextBlock AutomationProperties.AutomationId="ImagePickerCatalogMessage"
                                Text="{x:Bind Picker.CatalogMessage, Mode=OneWay}" TextWrapping="Wrap"
                                Visibility="{x:Bind Picker.HasCatalogMessage, Mode=OneWay}" />
@@ -407,8 +409,13 @@
                                 Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
                                 Click="LiveCancel_Click" />
                     </controls:WrapRow>
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
-                                Visibility="{x:Bind Picker.Live.HasStatus, Mode=OneWay}">
+                    <!-- A grid and not a horizontal panel: a panel gives the text unlimited width, so it would never wrap. -->
+                    <Grid x:Name="LiveStatusRow" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                          Visibility="{x:Bind Picker.Live.HasStatus, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <ProgressRing Width="16" Height="16" VerticalAlignment="Top"
                                       IsActive="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
                                       Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
@@ -417,10 +424,10 @@
                                   VerticalAlignment="Top"
                                   Visibility="{x:Bind Picker.Live.IsError, Mode=OneWay}"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="LiveStatusText" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="1" x:Name="LiveStatusText" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImagePickerLiveStatus"
                                    Text="{x:Bind Picker.Live.Status, Mode=OneWay}" />
-                    </StackPanel>
+                    </Grid>
                     <TextBlock AutomationProperties.AutomationId="ImagePickerAllowance" TextWrapping="Wrap"
                                Style="{StaticResource PodWinCaptionStyle}"
                                Text="{x:Bind Picker.Live.AllowanceText, Mode=OneWay}"

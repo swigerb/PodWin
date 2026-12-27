@@ -1,4 +1,27 @@
-﻿function Test-TextFitDecision(
+﻿# The text of a button has to be drawn whole. The name and the bounds of a button are whole even when its text is cut off, so the
+# text element in the button is measured, and each of its lines has to lie inside the button.
+function Assert-ButtonTextFits($Button, [string] $Label) {
+    $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    for ($child = $walker.GetFirstChild($Button); $child; $child = $walker.GetNextSibling($child)) {
+        $pattern = $null
+        if ($child.Current.ControlType -ne [System.Windows.Automation.ControlType]::Text -or
+            -not $child.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) { continue }
+        Assert-TextElementFits $child $Label
+        $bounds = $Button.Current.BoundingRectangle
+        foreach ($line in @($pattern.DocumentRange.GetBoundingRectangles())) {
+            # A line that wraps can end with a space that is drawn past the text, so the sides have the tolerance of Test-TextFitDecision.
+            if ($line.Left -lt $bounds.Left - 8 -or $line.Right -gt $bounds.Right + 8 -or
+                $line.Top -lt $bounds.Top - 1 -or $line.Bottom -gt $bounds.Bottom + 1) {
+                throw "The text of $Label has a line at $line, outside the button $bounds."
+            }
+        }
+        Write-Host "PASS: the text of $Label is drawn whole."
+        return
+    }
+    throw "The text of $Label is not exposed to UI Automation, so nothing shows that it is drawn whole."
+}
+
+function Test-TextFitDecision(
    [double] $ElementLeft = 0,
    [double] $ElementTop = 0,
    [double] $ElementRight = 0,

@@ -2,9 +2,10 @@
     $ownedBase = Get-ResourceValue 'SessionStatusOwnedName'
     $connectedBase = (Get-ResourceValue 'SessionStatusConnected') -f $ownedBase
     Open-SessionFlyout
+    Assert-SessionFlyoutButtonTexts 'before the image picker session'
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image picker create'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'image picker created and connected session' $connectedBase
@@ -79,7 +80,7 @@ function Close-ImagePickerDialog {
 }
 
 function Select-ImagePickerSource([string] $ResourceKey) {
-    $name = Get-ResourceValue $ResourceKey
+    $name = Get-ExpectedUiText (Get-ResourceValue $ResourceKey)
     $combo = Wait-ForUi { $element = By-Id 'ImagePullSource'; if ($element -and $element.Current.IsEnabled) { $element } } 'the From choice'
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name $name } "the $name choice in From").
@@ -174,8 +175,78 @@ function Wait-ImagePickerText([string] $Id, [string] $Expected, [string] $Descri
 }
 
 function Wait-ImagePickerChosen([string] $Reference) {
-    $line = (Get-ResourceValue 'ImagePickerChosenLine') -f $Reference
+    $line = (Get-ExpectedUiText (Get-ResourceValue 'ImagePickerChosenLine')) -f $Reference
     Wait-ImagePickerText 'ImagePickerChosen' $line "the line above the buttons naming $Reference"
+}
+
+# After a search that failed, the line says that the reference is the earlier choice. Review pull stays on for exactly that one.
+function Wait-ImagePickerStillChosen([string] $Reference) {
+    $line = (Get-ExpectedUiText (Get-ResourceValue 'ImagePickerStillChosenLine')) -f $Reference
+    Wait-ImagePickerText 'ImagePickerChosen' $line "the line above the buttons calling $Reference the earlier choice"
+}
+
+# A text of the scrolling area is whole: all of its lines are drawn inside it, and it is inside the scrolling area once it is scrolled
+# there. Its accessible name is whole even when the drawing is cut off, so the name proves nothing here.
+function Assert-ImagePickerTextWhole([string] $Id, [string] $Label) {
+    $script:imagePickerWholeText = $null
+    $null = Wait-ForUi {
+        $element = By-Id $Id
+        $scroll = By-Id 'ImagePickerScroll'
+        if ($element -and $scroll) {
+            Scroll-ElementIntoView $element $Label
+            Start-Sleep -Milliseconds 200
+            if (Test-VisibleBounds $element $scroll.Current.BoundingRectangle -UseRoundingTolerance) {
+                $script:imagePickerWholeText = $element
+                $true
+            }
+        }
+    } "$Label wholly inside the scrolling area"
+    $element = $script:imagePickerWholeText
+    Assert-TextElementFits $element $Label
+    # A text that did not wrap is wider than the area that shows it, so its drawn lines, and not only its element, have to be inside.
+    $scroll = By-Id 'ImagePickerScroll'
+    $viewport = $scroll.Current.BoundingRectangle
+    $range = $element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+    foreach ($line in @($range.GetBoundingRectangles())) {
+        if ($line.Left -lt $viewport.Left - 8 -or $line.Right -gt $viewport.Right + 8 -or
+            $line.Top -lt $viewport.Top - 1 -or $line.Bottom -gt $viewport.Bottom + 1) {
+            throw "$Label has a line at $line, outside the scrolling area $viewport."
+        }
+    }
+    Write-Host "PASS: $Label is drawn whole inside the scrolling area."
+}
+
+# Start a new list is whole in the view that the dialog opens with, before anything scrolls, and so is its text. Only in the smallest
+# window at larger text is the view lower than the notice; there the notice scrolls until the button is whole. UI Automation
+# reports only the part of a button that shows, so a button that ends exactly at the edge of the view counts as cut off.
+function Assert-ImagePickerStartNewListWhole {
+    $scrolls = ($MinimumSize -or $PseudoLocale) -and (Get-NativeScale).Text -gt 1
+    $script:imagePickerNoticePercent = 0
+    $button = Wait-ForUi {
+        $found = By-Id 'ImagePickerStartNewList'
+        $scroll = By-Id 'ImagePickerScroll'
+        if (-not $found -or -not $scroll) { return }
+        $view = $scroll.Current.BoundingRectangle
+        $bounds = $found.Current.BoundingRectangle
+        if (-not $found.Current.IsOffscreen -and -not $bounds.IsEmpty -and
+            $bounds.Top -gt $view.Top + 1 -and $bounds.Bottom -lt $view.Bottom - 1 -and
+            $bounds.Left -ge $view.Left -and $bounds.Right -le $view.Right) { return $found }
+        if ($scrolls -and $script:imagePickerNoticePercent -lt 100) {
+            $script:imagePickerNoticePercent += 2
+            $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll, $script:imagePickerNoticePercent)
+        }
+    } "Start a new list whole in the notice$(if (-not $scrolls) { ', without scrolling' })"
+    Assert-ButtonTextFits $button 'Start a new list'
+    Write-Host "PASS: Start a new list is whole at $script:imagePickerNoticePercent% of the scrolling area."
+}
+
+# The next steps start from the top of the dialog, as a person finds it.
+function Reset-ImagePickerScroll {
+    if ($script:imagePickerNoticePercent -eq 0) { return }
+    $scroll = By-Id 'ImagePickerScroll'
+    $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 }
 
 function Wait-ImagePickerReason([string] $Reason) {
@@ -439,9 +510,49 @@ function Assert-ImagePickerOneWholeRow([string] $Label, [string] $ListId = 'Imag
     Write-Host "PASS: the $Label list shows at least one whole row inside $viewport."
 }
 
+# The texts of the dialog that a longer language cuts off first: the message of a search that failed offline. The rest of the journey
+# compares English text, so a run in another language or in the pseudo-locale does this part only.
+function Assert-ImagePickerTextFitJourney {
+    $nginx = 'docker.io/library/nginx:alpine'
+    $script:phase = 'create and connect the owned session'
+    Connect-ImagePickerOwnedSession
+    Select-Navigation 'NavigateImages' 'Images navigation for the image picker'
+
+    $script:phase = 'an offline search after an image was chosen'
+    Open-ImagePickerDialog
+    Assert-ImagePickerStartNewListWhole
+    Save-DetailsScreenshot 'image-picker-text-fit-lists-notice'
+    Reset-ImagePickerScroll
+    Set-ImagePickerFilter 'nginx'
+    Wait-ImagePickerRows @('nginx-alpine') 'only the nginx row for the filter'
+    Choose-ImagePickerRow 'nginx-alpine'
+    Wait-ImagePickerChosen $nginx
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    Wait-ImagePickerChosen $nginx
+    Set-ImagePickerLiveQuery 'offline'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice'
+    Invoke-Button 'ImagePickerAllow'
+    $registry = Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceMcr')
+    Wait-ImagePickerLiveStatus ((Get-ExpectedUiText (Get-ResourceValue 'ImagePickerFailOffline')) -f $registry) 'the offline answer'
+    Wait-ImagePickerStillChosen $nginx
+    Assert-ImagePickerReviewState $true 'for the earlier choice after a search that failed'
+    Assert-ImagePickerTextWhole 'ImagePickerLiveStatus' 'the offline message'
+    Save-DetailsScreenshot 'image-picker-text-fit-offline'
+    $trace = Get-ImagePickerTrace
+    if (-not $trace -or $trace -notmatch ',lookup:mcr:search:offline:1$') {
+        throw "The one search was not the last call: '$trace'."
+    }
+    Close-ImagePickerDialog
+    Write-Host 'PASS: the offline message is whole and the line above the buttons keeps the earlier choice.'
+}
+
 function Assert-ImagePickerJourney {
-    if ($Language) { throw '-ImagePicker compares the English text of the dialog; run it without -Language.' }
     Initialize-KeyboardInput
+    if ($Language -or $PseudoLocale) {
+        Assert-ImagePickerTextFitJourney
+        return
+    }
     $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\Assets\Catalog\safe-starters.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $items = @($catalog.items)
     $nginx = @($items | Where-Object { $_.id -ceq 'nginx-alpine' })[0]
@@ -481,7 +592,8 @@ function Assert-ImagePickerJourney {
     }
     if ((By-Id 'ImagePickerPill_pinned') -or (By-Id 'ImagePickerPill_recent')) { throw 'Pinned or Recent showed without an entry.' }
     $null = Wait-ForUi { Find-ImagePickerListsNotice } 'the notice about the damaged lists file'
-    $null = Wait-ForUi { By-Id 'ImagePickerStartNewList' } 'Start a new list in the notice'
+    Assert-ImagePickerStartNewListWhole
+    Reset-ImagePickerScroll
     $damagedPin = Wait-ForUi { By-Id "ImagePickerPin_$($nginx.id)" } 'the nginx pin button'
     if ($damagedPin.Current.IsEnabled) { throw 'A pin button was on while the lists file could not be written.' }
     $nginxName = @(
@@ -514,8 +626,8 @@ function Assert-ImagePickerJourney {
     Assert-FocusedId 'ImagePickerPill_category_languages-tools' 'the focus following the Right arrow to the next pill'
     Select-ImagePickerPill 'all'
     Wait-ImagePickerRows $allIds 'every starter again for the All pill'
-    # The pills are one tab stop, and the group has its name. Tab from the filter box reaches the chosen pill. The notice about the
-    # damaged file sits between the pills and the list, and Start a new list is a tab stop in it, so the next Tab goes there, and the
+    # The notice about the damaged file sits between the filter box and the pills, and Start a new list is a tab stop in it, so Tab from
+    # the filter box goes there. The pills are one tab stop, and the group has its name: the next Tab reaches the chosen pill, and the
     # one after it goes past the other pills to the first row.
     $pillGroup = Wait-ForUi { By-Id 'ImagePickerPills' } 'the group of category pills'
     if ($pillGroup.Current.Name -cne (Get-ResourceValue 'ImagePickerPills.AutomationProperties.Name')) {
@@ -523,11 +635,11 @@ function Assert-ImagePickerJourney {
     }
     (By-Id 'ImagePickerFilter').SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerPill_all' 'Tab from the filter box reaching the chosen pill'
+    Assert-FocusedId 'ImagePickerStartNewList' 'Tab from the filter box reaching Start a new list in the notice'
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerStartNewList' 'the next Tab passing the other pills and reaching Start a new list in the notice'
+    Assert-FocusedId 'ImagePickerPill_all' 'the next Tab reaching the chosen pill'
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerRow_' 'the Tab after that reaching the first row' -Prefix
+    Assert-FocusedId 'ImagePickerRow_' 'the Tab after that passing the other pills and reaching the first row' -Prefix
     Assert-ImagePickerNoDispatch $observeTrace 'the filter and the pills'
 
     $script:phase = 'choose with the keyboard and review'
@@ -671,6 +783,11 @@ function Assert-ImagePickerJourney {
         $liveTrace += ",lookup:mcr:search:$($case.Text):1"
         Assert-ImagePickerNoDispatch $liveTrace "the search for '$($case.Text)'"
     }
+    # The search that failed changes nothing about the tag that was chosen before it, and the line says so.
+    Wait-ImagePickerStillChosen 'mcr.microsoft.com/dotnet/aspnet:10.0'
+    Assert-ImagePickerReviewState $true 'for the earlier choice after a search that failed'
+    Assert-ImagePickerTextWhole 'ImagePickerLiveStatus' 'the offline message'
+    Assert-ImagePickerLayout 'offline message'
     Save-DetailsScreenshot 'image-picker-registry-error'
     Set-ImagePickerLiveQuery 'limit'
     Invoke-Button 'ImagePickerLiveSearch'
