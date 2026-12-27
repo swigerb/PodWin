@@ -1,5 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using PodWin.Core;
 using Serilog.Core;
 using Serilog.Events;
@@ -8,7 +10,19 @@ using Serilog.Parsing;
 namespace PodWin.Presentation.Logging;
 
 /// <summary>The facts about this PodWin that every event carries. None of them identifies the PC or the person.</summary>
-public sealed record PodWinLogHost(string Version, string Architecture, int WindowsBuild);
+public sealed record PodWinLogHost(string Version, string Architecture, int WindowsBuild)
+{
+    /// <summary>The facts about the running process, with the version of the program that the type is from.</summary>
+    public static PodWinLogHost Of(Type program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var version = program.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return new(
+            version?.Split('+')[0] ?? "unknown",
+            RuntimeInformation.ProcessArchitecture.ToString(),
+            Environment.OSVersion.Version.Build);
+    }
+}
 
 /// <summary>
 /// Stands in front of every sink and passes on a new event that is built only from safe parts: a sentence from

@@ -30,7 +30,7 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
     }
 
     public IReadOnlyList<OrdinaryNativeImage> ListImages() =>
-        InvokeNative<IReadOnlyList<OrdinaryNativeImage>>(() =>
+        SdkRunCall.Invoke<IReadOnlyList<OrdinaryNativeImage>>(() =>
         [
             // The executor records ListImages failures as Refused/Unclassified.
             // Re-labeling that S2 result is outside this adapter slice.
@@ -38,7 +38,7 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
                 new OrdinaryNativeImage(
                     image.Name,
                     Convert.ToHexString(image.Sha256.ToArray()).ToLowerInvariant()))
-        ]);
+        ], OrdinaryRunFailureCodes.OnStart);
 
     /// <summary>Opens a container that the command line route created, so the SDK can start and watch it.</summary>
     public IOrdinaryRunNativeContainer Open(string containerId)
@@ -46,42 +46,25 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
         ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
 
         // An opened container always has a first process, which the SDK attaches by itself.
-        return InvokeNative<IOrdinaryRunNativeContainer>(() =>
-            new SdkOrdinaryRunNativeContainer(
-                session.OpenContainer(containerId, ProcessOutputMode.Discard), hasInitProcess: true));
+        return SdkRunCall.Invoke(
+            () => new SdkOrdinaryRunNativeContainer(
+                session.OpenContainer(containerId, ProcessOutputMode.Discard), hasInitProcess: true),
+            OrdinaryRunFailureCodes.OnStart);
     }
 
     public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
 
-        return InvokeNative(() =>
-        {
-            var settings = SdkOrdinaryContainerSettings.Build(spec);
-            // Settings without a first process make a container without one, and the SDK has no exit code to give for it.
-            return new SdkOrdinaryRunNativeContainer(
-                session.CreateContainer(settings), hasInitProcess: settings.InitProcess is not null);
-        });
+        // The two steps fail apart: a failure to build the settings can't have created anything, and a failed create may have.
+        var settings = SdkRunCall.Invoke(
+            () => SdkOrdinaryContainerSettings.Build(spec), static _ => OrdinaryContainerRunFailure.SettingsRefused);
+        // Settings without a first process make a container without one, and the SDK has no exit code to give for it.
+        return SdkRunCall.Invoke(
+            () => new SdkOrdinaryRunNativeContainer(
+                session.CreateContainer(settings), hasInitProcess: settings.InitProcess is not null),
+            OrdinaryRunFailureCodes.OnCreate);
     }
-
-    private static T InvokeNative<T>(Func<T> operation)
-    {
-        try
-        {
-            return operation();
-        }
-        catch (OrdinaryRunNativeException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            throw NativeException(exception);
-        }
-    }
-
-    private static OrdinaryRunNativeException NativeException(Exception exception) =>
-        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception);
 }
 
 internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContainer
@@ -95,33 +78,24 @@ internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContaine
         this.hasInitProcess = hasInitProcess;
     }
 
-    public string Id => InvokeNative(() => container.Id);
+    public string Id => SdkRunCall.Invoke(() => container.Id, OrdinaryRunFailureCodes.OnStart);
 
-    public void Start() => InvokeNative(container.Start);
+    public void Start() => SdkRunCall.Invoke(container.Start, OrdinaryRunFailureCodes.OnStart);
 
     public OrdinaryNativeObservation Observe() =>
-        InvokeNative(() => SdkOrdinaryContainerObservation.From(
-            container.State, hasInitProcess, () => container.InitProcess.ExitCode));
+        SdkRunCall.Invoke(() => SdkOrdinaryContainerObservation.From(
+            container.State, hasInitProcess, () => container.InitProcess.ExitCode), OrdinaryRunFailureCodes.OnStart);
 
-    public void Dispose() => InvokeNative(container.Dispose);
+    public void Dispose() => SdkRunCall.Invoke(container.Dispose, OrdinaryRunFailureCodes.OnStart);
+}
 
-    private static void InvokeNative(Action operation)
-    {
-        try
-        {
-            operation();
-        }
-        catch (OrdinaryRunNativeException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            throw NativeException(exception);
-        }
-    }
-
-    private static T InvokeNative<T>(Func<T> operation)
+/// <summary>
+/// Runs one SDK call. Its failure becomes a fixed reason and a number. The exception of the SDK stays its cause, and its text goes
+/// on only through <see cref="WslcErrorText"/>.
+/// </summary>
+internal static class SdkRunCall
+{
+    public static T Invoke<T>(Func<T> operation, Func<int, OrdinaryContainerRunFailure> classify)
     {
         try
         {
@@ -133,10 +107,16 @@ internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContaine
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            throw NativeException(exception);
+            throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult, exception);
         }
     }
 
-    private static OrdinaryRunNativeException NativeException(Exception exception) =>
-        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception);
+    public static void Invoke(Action operation, Func<int, OrdinaryContainerRunFailure> classify) =>
+        Invoke<object?>(
+            () =>
+            {
+                operation();
+                return null;
+            },
+            classify);
 }

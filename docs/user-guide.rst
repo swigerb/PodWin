@@ -1,5 +1,5 @@
 ﻿PodWin user guide
-=================
+==================
 
 PodWin is a Windows 11 app for running and managing Linux containers with WSLc, the
 container feature in Windows Subsystem for Linux (WSL). It can also give a local AI coding
@@ -70,7 +70,7 @@ contents, or start a VM. The notice at the top of the window shows the result:
   change the policy. Contact your administrator, then select **Check again**. `Managed by
   your organization`_ shows what PodWin read.
 * **Any other failure:** Select **Retry discovery** (Alt+D). `Troubleshooting
-  <troubleshooting.rst>`_ explains each message.
+  <troubleshooting.rst>`__ explains each message.
 * **Container features aren't available on this PC:** PodWin can't recognize the processor.
   **Learn about supported PCs** opens `Limits`_ in this guide.
 
@@ -118,7 +118,7 @@ To remove your PodWin session's data:
    still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
    A restart clears the list, because WSLc keeps it in memory.
 3. If your session is still listed after the restart, keep the folder and `ask for help
-   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+   <https://podwin.app/privacy#support>`__. Keeping it costs only disk space.
 4. After your session is absent, remove only the
    ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.
 
@@ -565,7 +565,7 @@ finite read.
 * If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
   screen, and an **Old values** bar says that they are old. PodWin does not try again by itself: a
   failed reading also makes it lose track of whether the session is running. The status line says
-  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`_).
+  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`__).
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
   minimize the window, a reading fails, you change or lose the session, or you give no input for
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
@@ -1087,11 +1087,27 @@ one is also written next to **Review**, which stays off until the form is valid.
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
 Every result is reported honestly: running, exited quickly (with its exit code when PodWin
-can read it), not created, refused because a shared folder changed or a published port is no
+can read it), not created, possibly created, refused because a shared folder changed or a published port is no
 longer free, created but not started (the container ID is shown and the container is left in
 place), or outcome unknown when PodWin lost contact with the operation. If the Containers
 list could not be read after the run, the result says so and offers **Refresh inventory**.
 Check **Containers** before you try again.
+
+A failed Run also says what is known about a container:
+
+* **The name is taken:** A stopped container keeps its name, so the form refuses a name that a
+  container in the current list already has. If the list was out of date, the result says that
+  the name is in use and that nothing was created.
+* **No container with this name:** Nothing was found after the run. Images can still show the
+  image as in use, because other containers use it.
+* **Container may have been created:** WSLc reported an error, but a new container with the
+  name appeared. PodWin can't prove that it came from this run.
+* **Exit code 0:** The command finished without an error. An image that starts a shell, such
+  as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
+  command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
+
+When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
+can't name the cause, the result shows WSLc's error code, if there is one.
 
 Container logs
 --------------
@@ -1927,7 +1943,7 @@ If PodWin can't verify an item, you can remove its folder yourself:
    still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
    A restart clears the list, because WSLc keeps it in memory.
 3. If the ID is still listed after the restart, keep the folder and `ask for help
-   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+   <https://podwin.app/privacy#support>`__. Keeping it costs only disk space.
 4. After that exact ID is absent, remove only the exact
    ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder. If the folder is a
    link, don't follow it. Never remove the whole ``.podwin`` directory.
@@ -1962,7 +1978,7 @@ opening PodWin yourself, and nothing more.
 Windows stores this choice, so Settings shows what Windows reports. If the switch is off in
 Windows, turn it on in **Windows Settings > Apps > Startup** or in **Task Manager > Startup
 apps**, because PodWin can't override it. `Troubleshooting
-<troubleshooting.rst#start-at-sign-in>`_ explains each state.
+<troubleshooting.rst#start-at-sign-in>`__ explains each state.
 
 Compatibility
 -------------

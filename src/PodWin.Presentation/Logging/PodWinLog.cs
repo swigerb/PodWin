@@ -71,6 +71,14 @@ public sealed class PodWinLog : IDisposable
         return new PodWinLog(configuration.CreateLogger(), recent, host);
     }
 
+    // Main returns before the cleanup thread is done, and a crash ends the process from any thread, so the log of the app closes
+    // with the process and not with a scope.
+    public void CloseWithProcess() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+    {
+        Operations.Stopping(Environment.ExitCode);
+        Dispose();
+    };
+
     public void Dispose()
     {
         factory.Dispose();

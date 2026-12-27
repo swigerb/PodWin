@@ -42,6 +42,15 @@ public sealed class PodWinLogTests : IDisposable
     }
 
     [Fact]
+    public void TheFactsAreFromTheProgramAndTheProcess()
+    {
+        var facts = PodWinLogHost.Of(typeof(PodWinLog));
+        Assert.Matches(@"^\d+\.\d+\.\d+[^+]*$", facts.Version);
+        Assert.Equal(System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), facts.Architecture);
+        Assert.Equal(Environment.OSVersion.Version.Build, facts.WindowsBuild);
+    }
+
+    [Fact]
     public void FilesAreForADayHaveASizeLimitAndAreKeptForFourteenDays()
     {
         Assert.Equal(TimeSpan.FromDays(14), PodWinLog.Retention);

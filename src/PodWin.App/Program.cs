@@ -168,21 +168,10 @@ internal static class Program
         }
     }
 
-    // Main returns before the cleanup thread is done, and a crash ends the process from any thread, so the log closes with the
-    // process and not with a scope.
     private static PodWinLog CreateLog(string directory)
     {
-        var version = System.Reflection.CustomAttributeExtensions
-            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)?.InformationalVersion;
-        var log = PodWinLog.Create(directory, new PodWinLogHost(
-            version?.Split('+')[0] ?? "unknown",
-            RuntimeInformation.ProcessArchitecture.ToString(),
-            Environment.OSVersion.Version.Build));
-        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
-        {
-            log.Operations.Stopping(Environment.ExitCode);
-            log.Dispose();
-        };
+        var log = PodWinLog.Create(directory, PodWinLogHost.Of(typeof(Program)));
+        log.CloseWithProcess();
         log.Operations.Started();
         return log;
     }

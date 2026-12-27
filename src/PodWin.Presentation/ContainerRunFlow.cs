@@ -8,7 +8,18 @@ public sealed record ContainerRunFlowResult(
     ContainerRunFlowStatus Status,
     OrdinaryContainerRunResult? Result,
     PublishedPortLink? Link,
-    ContainerRunPostRun PostRun);
+    ContainerRunPostRun PostRun)
+{
+    /// <summary>What the list says about the container of a Run that did not end cleanly.</summary>
+    public ContainerRunTrace Trace { get; init; } = ContainerRunTrace.NotNeeded;
+
+    /// <summary>Compares a later read of the list with the one from before the Run. Only set when the read after the Run failed.</summary>
+    public Func<IReadOnlyList<ContainerSummary>, ContainerRunTrace>? CompareLater { get; init; }
+
+    /// <summary>The same result with what a later read of the list says.</summary>
+    public ContainerRunFlowResult WithLaterRead(IReadOnlyList<ContainerSummary>? containers) =>
+        CompareLater is null || containers is null ? this : this with { Trace = CompareLater(containers) };
+}
 
 public sealed record ContainerRunFlowPorts(
     Func<bool> IsOwnerReady,
@@ -83,11 +94,17 @@ public sealed class ContainerRunFlow
         if (!ports.IsOwnerReady())
             return Complete(OrdinaryContainerRunFailure.SessionUnavailable);
         var dispatched = false;
+        IReadOnlyList<ContainerSummary>? before = null;
         OrdinaryContainerRunResult? result;
         try
         {
             result = await model.ExecuteConfirmedAsync(
-                ports.ReadInventory,
+                async (session, token) =>
+                {
+                    var inventory = await ports.ReadInventory(session, token).ConfigureAwait(false);
+                    before = inventory.Containers;
+                    return inventory;
+                },
                 (plan, token) =>
                 {
                     if (!ReferenceEquals(plan, confirmed))
@@ -109,13 +126,18 @@ public sealed class ContainerRunFlow
         if (cancellationToken.IsCancellationRequested)
             return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.Skipped);
 
+        IReadOnlyList<ContainerSummary> after;
         try
         {
-            await ports.RefreshContainers(cancellationToken).ConfigureAwait(false);
+            after = (await ports.RefreshContainers(cancellationToken).ConfigureAwait(false)).Containers;
         }
         catch (Exception)
         {
-            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.RefreshFailed);
+            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.RefreshFailed)
+            {
+                Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after: null),
+                CompareLater = later => ContainerRunTrace.Of(result, reviewed.Name, before, later)
+            };
         }
         PublishedPortLink? link = null;
         if (result.Outcome == OrdinaryContainerRunOutcome.Running &&
@@ -132,7 +154,10 @@ public sealed class ContainerRunFlow
             {
             }
         }
-        return new(ContainerRunFlowStatus.Completed, result, link, ContainerRunPostRun.Refreshed);
+        return new(ContainerRunFlowStatus.Completed, result, link, ContainerRunPostRun.Refreshed)
+        {
+            Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after)
+        };
     }
     private static ContainerRunFlowResult Complete(OrdinaryContainerRunFailure failure) =>
         Complete(OrdinaryContainerRunOutcome.Refused, failure);

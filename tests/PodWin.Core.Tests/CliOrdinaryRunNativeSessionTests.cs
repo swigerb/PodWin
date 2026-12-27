@@ -127,7 +127,28 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
         var error = Assert.Throws<OrdinaryRunNativeException>(() => Session(runner).Create(Spec()));
 
         Assert.Equal(OrdinaryContainerRunFailure.Unclassified, error.Failure);
-        Assert.Equal(unchecked((int)0x80004005), error.HResult);
+        Assert.Equal(OrdinaryRunFailureCodes.NoCode, error.HResult);
+        Assert.DoesNotContain(secret, error.ToString(), StringComparison.Ordinal);
+        AssertNoFileLeft();
+    }
+
+    // WSLc translates the label of the line and never the name of the code.
+    [Theory]
+    [InlineData("Error code: ERROR_ALREADY_EXISTS", OrdinaryContainerRunFailure.NameConflict, 0x800700B7L)]
+    [InlineData("Fehlercode: ERROR_ALREADY_EXISTS", OrdinaryContainerRunFailure.NameConflict, 0x800700B7L)]
+    [InlineData("Error code: WSLC_E_IMAGE_NOT_FOUND", OrdinaryContainerRunFailure.ImageMissing, 0x80040601L)]
+    [InlineData("Error code: E_ACCESSDENIED", OrdinaryContainerRunFailure.Unclassified, 0x80070005L)]
+    [InlineData("ERROR_ALREADY_EXISTS " + secret, OrdinaryContainerRunFailure.Unclassified, 0L)]
+    [InlineData("Error code: 0x8004060b", OrdinaryContainerRunFailure.Unclassified, 0x8004060BL)]
+    [InlineData("Error code: RPC_E_DISCONNECTED", OrdinaryContainerRunFailure.SessionLost, 0x80010108L)]
+    public void AFailedCreateIsNamedOnlyFromTheCodeLineAndKeepsNoValue(string line, OrdinaryContainerRunFailure failure, long hresult)
+    {
+        var runner = new FakeRunner { Answer = _ => new CommandResult(1, secret, "message " + secret + "\r\n" + line + "\r\nhint") };
+
+        var error = Assert.Throws<OrdinaryRunNativeException>(() => Session(runner).Create(Spec()));
+
+        Assert.Equal(failure, error.Failure);
+        Assert.Equal(unchecked((int)hresult), error.HResult);
         Assert.DoesNotContain(secret, error.ToString(), StringComparison.Ordinal);
         AssertNoFileLeft();
     }

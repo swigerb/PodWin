@@ -121,7 +121,10 @@ public sealed partial class OperationLog(ILogger<OperationLog> logger)
             DiagnosticEvent.ShellNoBroker or DiagnosticEvent.ShellTerminalNotStarted or DiagnosticEvent.ShellRefused or
             DiagnosticEvent.ShellUnavailable or DiagnosticEvent.ContainerCopyFromRefused or
             DiagnosticEvent.ContainerCopyFromFailed or DiagnosticEvent.ContainerCopyToRefused or
-            DiagnosticEvent.ContainerCopyToFailed => LogLevel.Warning,
+            DiagnosticEvent.ContainerCopyToFailed or DiagnosticEvent.ContainerRunRefused or
+            DiagnosticEvent.ContainerRunImageCheckFailed or DiagnosticEvent.ContainerRunSettingsRefused or
+            DiagnosticEvent.ContainerRunCreateFailed or DiagnosticEvent.ContainerRunCreateUnknown or
+            DiagnosticEvent.ContainerRunStartFailed or DiagnosticEvent.ContainerRunStateUnknown => LogLevel.Warning,
         _ => LogLevel.Information
     };
 

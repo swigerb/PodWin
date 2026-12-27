@@ -263,11 +263,11 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("new ContainerSettings(", text);
         Assert.DoesNotContain("new ProcessSettings", text);
         Assert.Contains(
-            "public void Start() => InvokeNative(container.Start)",
+            "public void Start() => SdkRunCall.Invoke(container.Start, OrdinaryRunFailureCodes.OnStart)",
             text);
         Assert.Single(
             System.Text.RegularExpressions.Regex.Matches(
-                text, @"InvokeNative\(container\.Start\)"));
+                text, @"Invoke\(container\.Start,"));
         Assert.Single(
             System.Text.RegularExpressions.Regex.Matches(
                 text, @"session\.CreateContainer\(settings\)"));
@@ -294,11 +294,13 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
         Assert.Contains(
-            "new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception)",
+            "throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult, exception);",
             text);
-        Assert.Contains("throw NativeException(exception)", text);
+        // The settings and the create fail apart, and each number is read for the step that it came from.
+        Assert.Contains("SdkOrdinaryContainerSettings.Build(spec), static _ => OrdinaryContainerRunFailure.SettingsRefused)", text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"OrdinaryRunFailureCodes\.OnCreate"));
         Assert.Contains("catch (OrdinaryRunNativeException)", text);
-        Assert.Contains("public void Dispose() => InvokeNative(container.Dispose)", text);
+        Assert.Contains("public void Dispose() => SdkRunCall.Invoke(container.Dispose, OrdinaryRunFailureCodes.OnStart)", text);
         Assert.DoesNotContain("exception.Message", text);
         Assert.DoesNotContain("exception.ToString", text);
         Assert.DoesNotContain("Console.", text);
