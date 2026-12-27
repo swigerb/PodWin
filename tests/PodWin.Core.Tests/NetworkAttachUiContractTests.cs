@@ -147,6 +147,39 @@ public sealed class NetworkAttachUiContractTests
         Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
     }
 
+    [Theory]
+    [InlineData("Alias")]
+    public void TheHelpOfAFieldGivesWayToItsMessage(string property)
+    {
+        var help = ById(Dialog(), $"NetworkAttach{property}Help");
+
+        Assert.Equal($"NetworkAttach{property}Error", (string?)help.ElementsBeforeSelf().Last().Attribute(automationId));
+        Assert.Equal($"{{x:Bind local:NetworkAttachDialog.VisibleWithoutText(ViewModel.Messages.{property}), Mode=OneWay}}",
+            (string?)help.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
+    {
+        var link = ById(Dialog(), "NetworkAttachReviewLink");
+
+        Assert.Equal("HyperlinkButton", link.Name.LocalName);
+        Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
+        Assert.Same(ById(Dialog(), "NetworkAttachReviewHint").Parent!.Name, link.Parent!.Name);
+        Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
+        Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Contains("FormFieldFocus.GoTo(this, ReviewLink, ", Method(DialogCode(), "private void ReviewLink_Click("),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Focus", Method(DialogCode(), "private void ViewModel_PropertyChanged(")
+            .Replace("FocusedFieldMessage", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var resources = Resources(locale);
+            Assert.Contains(resources["FormReviewLink.Content"], resources["FormReviewLinkName"], StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void MessagesAreReadOutOnceAfterTypingPausesAndTheAnnouncerIsReleased()
     {
@@ -244,7 +277,7 @@ public sealed class NetworkAttachUiContractTests
                 .Where(uid => uid is "NetworksRowConnect" or "NetworksRowDisconnect" or "NetworksEndpointDisconnect"))
             .Where(uid => uid is not null).Select(uid => uid!).Distinct().ToArray();
 
-        Assert.Equal(8, uids.Length);
+        Assert.Equal(9, uids.Length);
         foreach (var locale in locales)
         {
             var resources = Resources(locale);

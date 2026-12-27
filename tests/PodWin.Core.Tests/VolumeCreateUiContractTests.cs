@@ -116,7 +116,7 @@ public sealed class VolumeCreateUiContractTests
     }
 
     [Fact]
-    public void TheTypeIsDescribedByItsExplanationAndTheGeneralMessageHasItsOwnPlace()
+    public void TheTypeIsDescribedByItsExplanation()
     {
         var doc = Dialog();
         var explanation = ById(doc, "VolumeCreateTypeExplanation");
@@ -124,8 +124,6 @@ public sealed class VolumeCreateUiContractTests
         Assert.Equal("{x:Bind ViewModel.TypeExplanation, Mode=OneWay}", (string?)explanation.Attribute("Text"));
         Assert.Contains("AutomationProperties.GetDescribedBy(TypePicker).Add(TypeExplanation);", DialogCode(),
             StringComparison.Ordinal);
-        Assert.Equal("{x:Bind ViewModel.Messages.General, Mode=OneWay}",
-            (string?)ById(doc, "VolumeCreateGeneralError").Attribute("Text"));
     }
 
     [Fact]
@@ -140,6 +138,39 @@ public sealed class VolumeCreateUiContractTests
         Assert.Equal("Polite", LiveRegionSource.Announces(hint));
         Assert.Null(hint.Attribute("AutomationProperties.LiveSetting"));
         Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
+    }
+
+    [Theory]
+    [InlineData("Name")]
+    public void TheHelpOfAFieldGivesWayToItsMessage(string property)
+    {
+        var help = ById(Dialog(), $"VolumeCreate{property}Help");
+
+        Assert.Equal($"VolumeCreate{property}Error", (string?)help.ElementsBeforeSelf().Last().Attribute(automationId));
+        Assert.Equal($"{{x:Bind local:VolumeCreateDialog.VisibleWithoutText(ViewModel.Messages.{property}), Mode=OneWay}}",
+            (string?)help.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
+    {
+        var link = ById(Dialog(), "VolumeCreateReviewLink");
+
+        Assert.Equal("HyperlinkButton", link.Name.LocalName);
+        Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
+        Assert.Same(ById(Dialog(), "VolumeCreateReviewHint").Parent!.Name, link.Parent!.Name);
+        Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
+        Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Contains("FormFieldFocus.GoTo(this, ReviewLink, ", Method(DialogCode(), "private void ReviewLink_Click("),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Focus", Method(DialogCode(), "private void ViewModel_PropertyChanged(")
+            .Replace("FocusedFieldMessage", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var resources = Resources(locale);
+            Assert.Contains(resources["FormReviewLink.Content"], resources["FormReviewLinkName"], StringComparison.Ordinal);
+        }
     }
 
     [Fact]

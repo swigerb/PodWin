@@ -535,42 +535,113 @@ function Set-NetworkCreateToggle([string] $Id, [bool] $On) {
     if ($isOn -ne $On) { $pattern.Toggle() }
 }
 
-# One value, one message: the same text beside the field and next to Review, and Review stays off.
-function Assert-NetworkCreateMessage([string] $FieldId, [string] $Value, [string] $MessageId, [string] $Message, [string] $Label) {
-    Set-NetworkCreateField $FieldId $Value
-    foreach ($id in $MessageId, 'NetworkCreateReviewHint') {
-        $null = Wait-ForUi { Test-NetworkCreateText $id $Message } "the $Label message in $id"
+# How often a form shows a text. Every element is looked at, in view or not, because a second copy that is scrolled away is
+# still a second copy.
+function Get-FormTextCount([string] $DialogId, [string] $Text) {
+    $dialog = Wait-ForUi { By-Id $DialogId } "the $DialogId form"
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text),
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Text))
+    $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition).Count
+}
+
+# A field that is refused, in any of the three forms. The reason is shown once, beside the field, and the help of the field
+# gives way to it. The line next to Review names the field, and its link goes there from anywhere in the form: the focus is
+# put on Cancel first and the form is scrolled away from the field, the link is chosen, and then the field has the focus and
+# lies wholly in view with its reason. -ReasonOnly is for a field and a reason that are too tall together for the smallest
+# window at large text: then the reason has to show. $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
+function Assert-FormFieldRefused(
+    [string] $FormPrefix, [string] $Field, [string] $Message, [string] $LabelKey, [string] $Label,
+    [switch] $ReasonOnly) {
+    $fieldId = "$FormPrefix$Field"
+    $errorId = "${fieldId}Error"
+    $hintId = "${FormPrefix}ReviewHint"
+    $linkId = "${FormPrefix}ReviewLink"
+    $scrollId = "${FormPrefix}Scroll"
+    $hint = Get-NetworkCreateText 'FormReviewHintField' @((Get-NetworkCreateText $LabelKey))
+    $linkName = Get-NetworkCreateText 'FormReviewLinkName' @((Get-NetworkCreateText $LabelKey))
+    $null = Wait-ForUi { Test-NetworkCreateText $hintId $hint } "the line next to Review that names the field of the $Label"
+    $null = Wait-ForUi {
+        $element = By-Id $errorId
+        if ($element -and $element.Current.Name -ceq $Message) { $element }
+    } "the $Label message in $errorId"
+    $count = Get-FormTextCount "${FormPrefix}Dialog" $Message
+    if ($count -ne 1) { throw "The $Label message was shown $count times in the form, not once." }
+    if (By-Id "${fieldId}Help") { throw "The help of $fieldId was still shown beside its message for the $Label." }
+
+    # The last move of the message that has just appeared is over before the form is scrolled away from it.
+    Start-Sleep -Milliseconds 600
+    $cancel = Wait-ForUi { By-Id 'CloseButton' } "Cancel in the form of the $Label"
+    $cancel.SetFocus()
+    Assert-FocusedId 'CloseButton' "the focus on Cancel before the link of the $Label"
+    $viewer = Wait-ForUi { By-Id $scrollId } "the scrolling part of the form of the $Label"
+    $scroll = $null
+    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $away = if ($scroll.Current.VerticalScrollPercent -gt 50) { 0 } else { 100 }
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $away)
     }
+    $link = Wait-ForUi {
+        $element = By-Id $linkId
+        if ($element -and $element.Current.Name -ceq $linkName) { $element }
+    } "the link to the field of the $Label"
+    Assert-VisibleBounds $link $window.Current.BoundingRectangle "the link to the field of the $Label"
+    $link.SetFocus()
+    Assert-FocusedId $linkId "the link of the $Label takes the focus"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    Assert-FocusWithin $fieldId "the field of the $Label after its link"
+    $null = Wait-ForUi {
+        try {
+            $view = (By-Id $scrollId).Current.BoundingRectangle
+            $box = By-Id $fieldId
+            $reason = By-Id $errorId
+            $box -and $reason -and ($ReasonOnly -or (Test-VisibleBounds $box $view -UseRoundingTolerance)) -and
+                (Test-VisibleBounds $reason $view -UseRoundingTolerance)
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            $false
+        }
+    } "the field of the $Label wholly in view with its reason after the link"
+}
+
+# One value, one message: the reason beside the field, its name next to Review, and Review stays off.
+function Assert-NetworkCreateMessage(
+    [string] $FieldId, [string] $Value, [string] $Message, [string] $LabelKey, [string] $Label) {
+    Set-NetworkCreateField $FieldId $Value
+    Assert-FormFieldRefused 'NetworkCreate' $FieldId.Substring('NetworkCreate'.Length) $Message $LabelKey $Label
     $null = Wait-ForUi { Test-NetworkCreateReview $false } "Review disabled for the $Label"
 }
 
 function Assert-NetworkCreateRefusals([string] $Trace) {
     $nameError = 'NetworkCreateNameError'
     Open-NetworkCreateForm
-    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'taken name'
-    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'name that WSLc keeps'
-    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'FormLabelNetworkName' 'taken name'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'FormLabelNetworkName' 'name that WSLc keeps'
+    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'FormLabelNetworkName' 'name that starts with a hyphen'
     Save-DetailsScreenshot 'network-create-refused'
     Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
     $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled for a valid name'
     $null = Wait-ForUi { -not (By-Id $nameError) -and -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear for a valid name'
 
     Expand-NetworkCreateAdvanced
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'subnet with host bits'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'FormLabelSubnet' 'subnet with host bits'
     Save-DetailsScreenshot 'network-create-invalid-subnet'
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'subnet that is no address'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'FormLabelSubnet' 'subnet that is no address'
     Set-NetworkCreateField 'NetworkCreateSubnet' '10.20.0.0/24'
-    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' 'NetworkCreateGatewayError' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'gateway outside the subnet'
+    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'FormLabelGateway' 'gateway outside the subnet'
     Set-NetworkCreateField 'NetworkCreateGateway' ''
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'IPv6 subnet without IPv6'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'FormLabelSubnet' 'IPv6 subnet without IPv6'
     Set-NetworkCreateField 'NetworkCreateSubnet' ''
-    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' 'NetworkCreateOptionsError' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'driver option without an equals sign'
+    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'FormLabelDriverOptions' 'driver option without an equals sign'
     Set-NetworkCreateField 'NetworkCreateOptions' ''
     $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled again once every field is valid'
     $null = Wait-ForUi { -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear once every field is valid'
     Close-NetworkCreateForm
     Assert-Calls 0 $Trace
-    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option beside the field and next to Review, and dispatched nothing.'
+    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option once beside the field, led to each field from the link next to Review, and dispatched nothing.'
 }
 
 # At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
@@ -580,14 +651,17 @@ function Assert-NetworkCreateFormFitsTheWindow {
     Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
     Expand-NetworkCreateAdvanced
     Set-NetworkCreateField 'NetworkCreateOptions' 'broken'
-    $message = Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)
-    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $message } 'the reason that Review is off in the Create network form'
+    Assert-FormFieldRefused 'NetworkCreate' 'Options' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) `
+        'FormLabelDriverOptions' 'driver option without an equals sign at 900 x 640' -ReasonOnly
     $bounds = $window.Current.BoundingRectangle
-    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReview', 'CloseButton') {
+    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReviewLink', 'NetworkCreateReview', 'CloseButton') {
         $element = Wait-ForUi { By-Id $id } "$id in the Create network form"
         Assert-VisibleBounds $element $bounds "the Create network form's $id"
     }
     Save-DetailsScreenshot 'network-create-form-minimum'
+    Set-NetworkCreateField 'NetworkCreateOptions' ''
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'FormLabelSubnet' 'subnet with host bits at 900 x 640'
+    Save-DetailsScreenshot 'network-create-invalid-subnet-minimum'
     Close-NetworkCreateForm
     Write-Host 'PASS: at 900 x 640 the Create network form shows why Review is off, with Review and Cancel, wholly inside the window.'
 }
@@ -997,10 +1071,8 @@ function Assert-NetworkAttachRefusals([string] $Trace) {
     $null = Wait-ForUi { Test-NetworkAttachReview $true } 'Review enabled for a container that can be chosen'
     foreach ($bad in '-bad', 'bad-', 'a b') {
         Set-NetworkCreateField 'NetworkAttachAlias' $bad
-        $invalid = Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid'
-        foreach ($id in 'NetworkAttachAliasError', $hint) {
-            $null = Wait-ForUi { Test-NetworkCreateText $id $invalid } "the alias message for '$bad' in $id"
-        }
+        Assert-FormFieldRefused 'NetworkAttach' 'Alias' (Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid') `
+            'FormLabelNetworkAlias' "alias '$bad'"
         $null = Wait-ForUi { Test-NetworkAttachReview $false } "Review disabled for the alias '$bad'"
     }
     Save-DetailsScreenshot 'network-attach-invalid-alias'
@@ -1023,6 +1095,11 @@ function Assert-NetworkAttachDialogFitsTheWindow {
         Assert-VisibleBounds $element $bounds "the Connect dialog's $id"
     }
     Save-DetailsScreenshot 'network-attach-picker-minimum'
+    Select-NetworkAttachContainer 'smoke-web'
+    Set-NetworkCreateField 'NetworkAttachAlias' '-bad'
+    Assert-FormFieldRefused 'NetworkAttach' 'Alias' (Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid') `
+        'FormLabelNetworkAlias' 'alias at 900 x 640'
+    Save-DetailsScreenshot 'network-attach-invalid-alias-minimum'
     Close-NetworkAttachPicker 'Connect'
     Write-Host 'PASS: at 900 x 640 the Connect dialog shows why Review is off, with Review and Cancel, wholly inside the window.'
 }
@@ -1170,6 +1247,7 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
         (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect to the network that the container was made on'
     Assert-Calls 0 $backTrace
+
     $script:networkAttachFinalTrace = $backTrace
     Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged, a failed refresh, and a container that left the network that it was made on and joined it again.'
 }

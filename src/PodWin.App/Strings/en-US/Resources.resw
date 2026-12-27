@@ -2602,6 +2602,16 @@ Metadata:
   <data name="NetworkAttachErrorAliasTooLong" xml:space="preserve"><value>Use at most 63 characters.</value></data>
   <data name="NetworkAttachHintChoose" xml:space="preserve"><value>Choose a container to continue.</value></data>
   <data name="NetworkAttachErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
+  <data name="FormReviewHintField" xml:space="preserve"><value>To continue, check this field: {0}</value></data>
+  <data name="FormReviewLink.Content" xml:space="preserve"><value>Go to field</value></data>
+  <data name="FormReviewLinkName" xml:space="preserve"><value>Go to field: {0}</value></data>
+  <data name="FormLabelNetworkName" xml:space="preserve"><value>Network name</value></data>
+  <data name="FormLabelSubnet" xml:space="preserve"><value>Subnet</value></data>
+  <data name="FormLabelGateway" xml:space="preserve"><value>Gateway</value></data>
+  <data name="FormLabelDriverOptions" xml:space="preserve"><value>Driver options</value></data>
+  <data name="FormLabelVolumeName" xml:space="preserve"><value>Volume name</value></data>
+  <data name="FormLabelVolumeSize" xml:space="preserve"><value>Maximum size (GB)</value></data>
+  <data name="FormLabelNetworkAlias" xml:space="preserve"><value>Network alias</value></data>
   <data name="NetworksConnectConsentTitle" xml:space="preserve"><value>Connect container {0} to network {1}?</value></data>
   <data name="NetworksDisconnectConsentTitle" xml:space="preserve"><value>Disconnect container {0} from network {1}?</value></data>
   <data name="NetworksAttachFieldNetwork" xml:space="preserve"><value>Network</value></data>

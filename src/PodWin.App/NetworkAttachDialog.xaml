@@ -67,7 +67,9 @@
                                Text="{x:Bind ViewModel.Messages.Alias, Mode=OneWay}"
                                Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithText(ViewModel.Messages.Alias), Mode=OneWay}" />
                     <TextBlock x:Uid="NetworkAttachAliasHelp" TextWrapping="Wrap"
-                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               AutomationProperties.AutomationId="NetworkAttachAliasHelp"
+                               Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithoutText(ViewModel.Messages.Alias), Mode=OneWay}" />
                 </StackPanel>
                 <TextBlock x:Name="AliasBridgeNote" x:Uid="NetworkAttachAliasBridge" TextWrapping="Wrap"
                            Style="{ThemeResource CaptionTextBlockStyle}"
@@ -75,11 +77,17 @@
                            Visibility="{x:Bind ViewModel.IsAliasNoteVisible}" />
             </StackPanel>
         </ScrollViewer>
-        <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
-        <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
-                   AutomationProperties.AutomationId="NetworkAttachReviewHint"
-                   controls:LiveText.Announces="Polite"
-                   Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
-                   Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+        <!-- Outside the scroll area, so why Review is off always shows. It names the field, and the reason is beside that. -->
+        <StackPanel Grid.Row="1" Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}">
+            <TextBlock x:Name="ReviewHint" Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AutomationId="NetworkAttachReviewHint"
+                       controls:LiveText.Announces="Polite"
+                       Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
+                       Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+            <HyperlinkButton x:Name="ReviewLink" x:Uid="FormReviewLink" Click="ReviewLink_Click"
+                             AutomationProperties.AutomationId="NetworkAttachReviewLink"
+                             AutomationProperties.Name="{x:Bind ViewModel.Review.LinkName, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.Review.HasLink, Mode=OneWay}" />
+        </StackPanel>
     </Grid>
 </ContentDialog>

@@ -17,10 +17,6 @@
         <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="VolumeCreateScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
-                <TextBlock x:Name="GeneralError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="VolumeCreateGeneralError"
-                           Text="{x:Bind ViewModel.Messages.General, Mode=OneWay}"
-                           Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.Messages.General), Mode=OneWay}" />
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBox x:Name="NameBox" x:Uid="VolumeCreateName"
                              AutomationProperties.AutomationId="VolumeCreateName"
@@ -31,7 +27,9 @@
                                Text="{x:Bind ViewModel.Messages.Name, Mode=OneWay}"
                                Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.Messages.Name), Mode=OneWay}" />
                     <TextBlock x:Uid="VolumeCreateNameHelp" TextWrapping="Wrap"
-                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               AutomationProperties.AutomationId="VolumeCreateNameHelp"
+                               Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithoutText(ViewModel.Messages.Name), Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <RadioButtons x:Name="TypePicker" x:Uid="VolumeCreateType"
@@ -61,11 +59,17 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
-        <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
-        <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
-                   AutomationProperties.AutomationId="VolumeCreateReviewHint"
-                   controls:LiveText.Announces="Polite"
-                   Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
-                   Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+        <!-- Outside the scroll area, so why Review is off always shows. It names the field, and the reason is beside that. -->
+        <StackPanel Grid.Row="1" Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}">
+            <TextBlock x:Name="ReviewHint" Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AutomationId="VolumeCreateReviewHint"
+                       controls:LiveText.Announces="Polite"
+                       Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
+                       Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+            <HyperlinkButton x:Name="ReviewLink" x:Uid="FormReviewLink" Click="ReviewLink_Click"
+                             AutomationProperties.AutomationId="VolumeCreateReviewLink"
+                             AutomationProperties.Name="{x:Bind ViewModel.Review.LinkName, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.Review.HasLink, Mode=OneWay}" />
+        </StackPanel>
     </Grid>
 </ContentDialog>

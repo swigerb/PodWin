@@ -17,10 +17,6 @@
         <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="NetworkCreateScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
-                <TextBlock x:Name="GeneralError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="NetworkCreateGeneralError"
-                           Text="{x:Bind ViewModel.Messages.General, Mode=OneWay}"
-                           Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.General), Mode=OneWay}" />
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBox x:Name="NameBox" x:Uid="NetworkCreateName"
                              AutomationProperties.AutomationId="NetworkCreateName"
@@ -31,7 +27,9 @@
                                Text="{x:Bind ViewModel.Messages.Name, Mode=OneWay}"
                                Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Name), Mode=OneWay}" />
                     <TextBlock x:Uid="NetworkCreateNameHelp" TextWrapping="Wrap"
-                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               AutomationProperties.AutomationId="NetworkCreateNameHelp"
+                               Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithoutText(ViewModel.Messages.Name), Mode=OneWay}" />
                 </StackPanel>
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBlock x:Name="DriverText" x:Uid="NetworkCreateDriver" TextWrapping="Wrap"
@@ -60,7 +58,9 @@
                                        Text="{x:Bind ViewModel.Messages.Subnet, Mode=OneWay}"
                                        Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Subnet), Mode=OneWay}" />
                             <TextBlock x:Uid="NetworkCreateSubnetHelp" TextWrapping="Wrap"
-                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateSubnetHelp"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithoutText(ViewModel.Messages.Subnet), Mode=OneWay}" />
                         </StackPanel>
                         <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                             <TextBox x:Name="GatewayBox" x:Uid="NetworkCreateGateway"
@@ -71,7 +71,9 @@
                                        Text="{x:Bind ViewModel.Messages.Gateway, Mode=OneWay}"
                                        Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Gateway), Mode=OneWay}" />
                             <TextBlock x:Uid="NetworkCreateGatewayHelp" TextWrapping="Wrap"
-                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateGatewayHelp"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithoutText(ViewModel.Messages.Gateway), Mode=OneWay}" />
                         </StackPanel>
                         <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                             <CheckBox x:Name="Ipv6Box" x:Uid="NetworkCreateIpv6"
@@ -91,17 +93,25 @@
                                        Text="{x:Bind ViewModel.Messages.Options, Mode=OneWay}"
                                        Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Options), Mode=OneWay}" />
                             <TextBlock x:Uid="NetworkCreateOptionsHelp" TextWrapping="Wrap"
-                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateOptionsHelp"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithoutText(ViewModel.Messages.Options), Mode=OneWay}" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>
             </StackPanel>
         </ScrollViewer>
-        <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
-        <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
-                   AutomationProperties.AutomationId="NetworkCreateReviewHint"
-                   controls:LiveText.Announces="Polite"
-                   Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
-                   Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+        <!-- Outside the scroll area, so why Review is off always shows. It names the field, and the reason is beside that. -->
+        <StackPanel Grid.Row="1" Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}">
+            <TextBlock x:Name="ReviewHint" Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AutomationId="NetworkCreateReviewHint"
+                       controls:LiveText.Announces="Polite"
+                       Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
+                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+            <HyperlinkButton x:Name="ReviewLink" x:Uid="FormReviewLink" Click="ReviewLink_Click"
+                             AutomationProperties.AutomationId="NetworkCreateReviewLink"
+                             AutomationProperties.Name="{x:Bind ViewModel.Review.LinkName, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.Review.HasLink, Mode=OneWay}" />
+        </StackPanel>
     </Grid>
 </ContentDialog>

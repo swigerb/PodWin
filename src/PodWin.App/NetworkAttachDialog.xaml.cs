@@ -48,6 +48,10 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
     public static Visibility VisibleWithText(string text) =>
         text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
+    // The help of a field gives way to its message, which says the same rule and how to meet it.
+    public static Visibility VisibleWithoutText(string text) =>
+        text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         if (GetTemplateChild("PrimaryButton") is Control primary)
@@ -67,6 +71,13 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
         var item = !args.InRecycleQueue && args.Item is NetworkAttachCandidate candidate ? candidate : null;
         AutomationProperties.SetName(args.ItemContainer, item?.AccessibleName ?? "");
         AutomationProperties.SetAutomationId(args.ItemContainer, item?.AutomationId ?? "");
+    }
+
+    // The link beside Review goes to the field that Review waits for. Nothing else moves the focus.
+    private void ReviewLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Review.Field == FormField.Alias)
+            FormFieldFocus.GoTo(this, ReviewLink, AliasBox, reveal, fieldMessages);
     }
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -174,8 +174,8 @@ public sealed class NativeSmokeNetworkAttachTests
             picker.Alias = bad;
             Assert.False(picker.IsReviewEnabled);
             Assert.Equal("Use 1 to 63 letters (a to z and A to Z), digits and hyphens (-). Start and end with a letter or digit.",
-                picker.ReviewHint);
-            Assert.Equal(picker.ReviewHint, picker.Messages.Alias);
+                picker.Messages.Alias);
+            Assert.Equal("To continue, check this field: Network alias", picker.ReviewHint);
         }
 
         picker.Alias = "web-1";

@@ -458,6 +458,7 @@ public sealed class NetworkAttachmentViewModelTests
 
         Assert.False(picker.IsReviewEnabled);
         Assert.Equal("Choose a container to continue.", picker.ReviewHint);
+        Assert.False(picker.Review.HasLink);
         Assert.Null(picker.ReviewContent);
 
         picker.SelectedCandidate = picker.Candidates.Single(candidate => candidate.Name == "db");
@@ -475,8 +476,8 @@ public sealed class NetworkAttachmentViewModelTests
             picker.Alias = alias;
             Assert.False(picker.IsReviewEnabled);
             Assert.Equal(invalid, picker.Messages.Alias);
-            Assert.Equal(invalid, picker.ReviewHint);
-            Assert.Equal([invalid], picker.CurrentMessages.Distinct());
+            Assert.Equal(FormField.Alias, picker.Review.Field);
+            Assert.Equal(["To continue, check this field: Network alias", invalid], picker.CurrentMessages);
         }
 
         picker.Alias = new string('a', 64);

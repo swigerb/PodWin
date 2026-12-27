@@ -881,12 +881,10 @@ function Select-VolumeCreateVhd([int] $Gigabytes) {
     $size.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue([double] $Gigabytes)
 }
 
-# One name, one message: the same text beside the field and next to Review, and Review stays off.
+# One name, one message: the reason beside the field, its name next to Review, and Review stays off.
 function Assert-VolumeCreateNameMessage([string] $Name, [string] $Message, [string] $Label) {
     Set-VolumeCreateName $Name
-    foreach ($id in 'VolumeCreateNameError', 'VolumeCreateReviewHint') {
-        $null = Wait-ForUi { Test-VolumeCreateText $id $Message } "the $Label message in $id"
-    }
+    Assert-FormFieldRefused 'VolumeCreate' 'Name' $Message 'FormLabelVolumeName' $Label
     $null = Wait-ForUi { Test-VolumeCreateReview $false } "Review disabled for the $Label"
 }
 
@@ -902,7 +900,7 @@ function Assert-VolumeCreateRefusals([string] $Trace, [int] $Reads) {
     $null = Wait-ForUi { -not (By-Id 'VolumeCreateNameError') -and -not (By-Id 'VolumeCreateReviewHint') } 'the messages to clear for a valid name'
     Close-VolumeCreateForm
     Assert-Calls $Reads $Trace
-    Write-Host 'PASS: the Create volume form refused a taken name, a name in other capitalization and a bad name beside the field and next to Review, and dispatched nothing.'
+    Write-Host 'PASS: the Create volume form refused a taken name, a name in other capitalization and a bad name once beside the field, led to the field from the link next to Review, and dispatched nothing.'
 }
 
 # At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
@@ -911,14 +909,27 @@ function Assert-VolumeCreateFormFitsTheWindow {
     Open-VolumeCreateForm
     Select-VolumeCreateVhd 10
     Set-VolumeCreateName '-bad'
-    $message = Get-VolumeCreateText 'VolumeCreateErrorNameInvalid'
-    $null = Wait-ForUi { Test-VolumeCreateText 'VolumeCreateReviewHint' $message } 'the reason that Review is off in the VHD form'
+    Assert-FormFieldRefused 'VolumeCreate' 'Name' (Get-VolumeCreateText 'VolumeCreateErrorNameInvalid') `
+        'FormLabelVolumeName' 'volume name at 900 x 640'
     $bounds = $window.Current.BoundingRectangle
-    foreach ($id in 'VolumeCreateReviewHint', 'VolumeCreateReview', 'CloseButton') {
+    foreach ($id in 'VolumeCreateReviewHint', 'VolumeCreateReviewLink', 'VolumeCreateReview', 'CloseButton') {
         $element = Wait-ForUi { By-Id $id } "$id in the Create volume form"
         Assert-VisibleBounds $element $bounds "the Create volume form's $id"
     }
     Save-DetailsScreenshot 'volume-create-form-minimum'
+    # The size is cleared like a person does it: the text goes, and the box takes the empty value when the focus leaves it.
+    Set-VolumeCreateName 'zz-vhd'
+    $size = Wait-ForUi { By-Id 'VolumeCreateSize' } 'the maximum size box at 900 x 640'
+    $sizeText = Wait-ForUi {
+        $size.FindFirst([System.Windows.Automation.TreeScope]::Subtree,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
+    } 'the text of the maximum size box'
+    $sizeText.SetFocus()
+    $sizeText.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('')
+    (Wait-ForUi { By-Id 'VolumeCreateName' } 'the name box after the size was cleared').SetFocus()
+    Assert-FormFieldRefused 'VolumeCreate' 'Size' (Get-VolumeCreateText 'VolumeCreateErrorSize') `
+        'FormLabelVolumeSize' 'empty maximum size at 900 x 640'
     Close-VolumeCreateForm
     Write-Host 'PASS: at 900 x 640 the Create volume form shows why Review is off, with Review and Cancel, wholly inside the window.'
 }

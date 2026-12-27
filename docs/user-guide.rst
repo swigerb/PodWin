@@ -1393,7 +1393,8 @@ The form asks for:
 * **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
   up to this size.
 
-When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+When **Review** is off, the reason is shown once, beside the field, in place of the field's help. The line next to the
+buttons names the field, and **Go to field** takes you there. Choose **Review**
 to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
 size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
 larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
@@ -1496,8 +1497,9 @@ so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver option
 line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
 to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
 empty, WSLc chooses
-one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
-is off, the reason is also shown next to the buttons.
+one. Each message appears right beside the field it describes, in place of the field's help, and names the line of a
+driver option. When **Review** is off, the line next to the buttons names the field that needs attention, and
+**Go to field** takes you there. It opens **Advanced settings** when the field is in that group.
 
 PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
 inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
@@ -1549,7 +1551,8 @@ it: it uses the host network, no network, or the network of another container. T
 * **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
 * **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
   letter or digit. Other containers on the network can use it as a name for this container. The default ``bridge``
-  network takes no alias, so the dialog says so there instead of showing the field.
+  network takes no alias, so the dialog says so there instead of showing the field. When an alias can't be used, the
+  reason is beside the field, and **Go to field** next to the buttons takes you there.
 
 **Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
 the container is already chosen, and the list closes before the review opens.

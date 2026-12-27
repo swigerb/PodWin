@@ -8,9 +8,6 @@ namespace PodWin.Presentation;
 public sealed record NetworkCreateMessages(
     string General = "", string Name = "", string Subnet = "", string Gateway = "", string Options = "")
 {
-    /// <summary>The first message in form order.</summary>
-    public string First => Fields.FirstOrDefault(text => text.Length > 0) ?? "";
-
     /// <summary>True when a field inside the advanced group has something to say.</summary>
     public bool HasAdvanced => Subnet.Length > 0 || Gateway.Length > 0 || Options.Length > 0;
 
@@ -90,9 +87,13 @@ public sealed partial class NetworkCreateViewModel : ObservableObject
     [ObservableProperty]
     public partial NetworkCreateMessages Messages { get; private set; } = new();
 
-    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    /// <summary>Why Review is disabled, and the field that the link beside it leads to.</summary>
     [ObservableProperty]
-    public partial string ReviewHint { get; private set; } = "";
+    [NotifyPropertyChangedFor(nameof(ReviewHint))]
+    public partial FormReviewHint Review { get; private set; } = FormReviewHint.Clear;
+
+    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    public string ReviewHint => Review.Text;
 
     public NetworkCreatePlan Plan => plan;
     public bool IsReviewEnabled => plan.IsExecutable;
@@ -129,10 +130,15 @@ public sealed partial class NetworkCreateViewModel : ObservableObject
     {
         optionLines = NetworkOptionsInput.Parse(OptionsText);
         plan = NetworkMutationPlanner.PlanCreate(inventory, Request, capabilities);
-        // A name that is still untouched has no message of its own; ReviewHint already says that it is needed.
+        // A name that is still untouched has no message of its own, and a reason about the whole form has no field.
+        // ReviewHint says those two. Every other reason is said beside its field, and ReviewHint names the field.
         var messages = BuildMessages(plan);
-        ReviewHint = messages.First;
-        Messages = messages with { Name = nameEdited ? messages.Name : "" };
+        Review = FormReviewHint.For(strings, messages.General,
+            new(FormField.Name, strings.GetString("FormLabelNetworkName"), messages.Name, nameEdited),
+            new(FormField.Subnet, strings.GetString("FormLabelSubnet"), messages.Subnet, true),
+            new(FormField.Gateway, strings.GetString("FormLabelGateway"), messages.Gateway, true),
+            new(FormField.Options, strings.GetString("FormLabelDriverOptions"), messages.Options, true));
+        Messages = messages with { General = "", Name = nameEdited ? messages.Name : "" };
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(IsReviewEnabled));
         OnPropertyChanged(nameof(ReviewContent));

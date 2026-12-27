@@ -260,8 +260,11 @@ On x64, the ``-OwnedSession`` run reports WSLc client 3.1.0 (the first version t
 then creates networks through **Create network…**, with ``zz-`` names. The form check runs again at 900 x 640
 and puts the window back. The form refuses a taken name, ``bridge``, ``-bad``, a subnet with host bits, a subnet
 that is no address, a gateway outside the subnet, an IPv6 subnet without IPv6 and a driver option without an
-equals sign, each beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that
-**Review** is off, **Review** and **Cancel** lie inside the window with the advanced settings open. Cancel is the
+equals sign, and dispatches nothing. Each reason has to be in the form once, beside its field and in place of the
+field's help. The line next to **Review** names the field, and its link, chosen with Enter after the form was scrolled away,
+has to focus the field and show it with its reason (``Assert-FormFieldRefused``, for all three forms). At 900 x 640 the
+line that says why **Review** is off, its link, **Review** and **Cancel** lie inside the window with the advanced settings
+open. Cancel is the
 focused default in each review, the review of a network with every option and of a plain network name every
 value that is sent, and Cancel dispatches nothing and leaves no result. Then it creates ``zz-net`` with a subnet,
 a gateway, **Internal only** and one driver option, and requires the success result, the exact ordered trace with
@@ -287,8 +290,8 @@ container can leave the network that it was made on. It refuses a connect to a n
 disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net``, requires the title that every
 network shares and the first line that names the network (**Network: zz-net**), and requires the reason that ``smoke-host``
 can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
-field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
-inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
+field, with the link to it next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and
+**Cancel** inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
 ``smoke-web`` with the alias ``web-1``, which says that ``zz-net`` is internal only, the Disconnect review from the
 endpoint list, which names the published port and
 does not say that this is the container's last network, and the Disconnect review of the endpoint container of
@@ -545,8 +548,9 @@ button, as it does in the other scenarios that hold an owned session; ``-OwnedSe
 The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
 the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
 puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
-beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that **Review**
-is off, **Review** and **Cancel** lie inside the window with a VHD form open. Cancel is the focused default
+once beside the field, with the link to it next to **Review**, and dispatches nothing. At 900 x 640 the line that says why
+**Review** is off, its link, **Review** and **Cancel** lie inside the window with a VHD form open, and an empty maximum size
+is refused the same way. Cancel is the focused default
 in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the session is
 ``PodWin``, and the VHD
 review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
