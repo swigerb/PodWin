@@ -689,8 +689,9 @@ line of the dialog that announces, through ``controls:LiveText.Announces`` (see 
 says that the watch is paused or watching once, a moment after you press the button. The
 button's accessible name changes only between Pause and Resume, because a
 name that counted would be read again for every event. The count is in the visible
-label (**Resume (12 new)**) and in the button's description, and a note below the
-status says how many events were dropped when more than the list holds arrived.
+label (**Resume (12 new)**) and in the button's description, and a silent note below the
+status says how many events were dropped when more than the list holds arrived. The reasons
+are behind **Details**, which opens and closes with Space or Enter.
 Source contracts and the ``-Events`` harness check these bindings and the order of the
 events. They do not prove what Narrator says. An authorized owner confirms with
 Narrator what pressing Pause or Resume says, and that events arriving while paused say
@@ -707,9 +708,9 @@ stops, and it names the reason. A failed reading stops the run, so a failure is 
 status line like any other stop. It never changes for a reading. A line takes the text that it
 finds when its dialog opens for old news, so the run that you confirmed starts after the content
 of the reopened dialog has loaded (``ContentLoadedGate``), and "Live usage is on" is a change
-that is read. The **Old values** bar has no ``LiveSetting`` and no automation peer
-(``InfoBarVoice`` is not used for it), so it stays silent while the status line speaks for the
-same event. The values, the chart texts and the row names are not live regions, and a row keeps
+that is read. The **Old values** label is plain text without a ``LiveSetting``, so it stays silent
+while the status line speaks for the same event. The longer explanations are behind **Details**,
+which opens and closes with Space or Enter. The values, the chart texts and the row names are not live regions, and a row keeps
 the same name, so Narrator does not read them again for every reading. Each chart is hidden from UI
 Automation, because the text under it gives the current, lowest, and highest value and the
 scale. Charts use theme colors and never animate, so the Windows animation setting does not
@@ -719,6 +720,12 @@ confirms with Narrator what turning live usage on, pausing, resuming, and stoppi
 that readings say nothing. The aim is one message each: the status line speaks, and the switch
 or button also announces its own state.
 The owner also records the charts in light, dark, and high contrast at 100 and 200 percent text.
+
+The Resource usage and Session events dialogs keep room for at least one whole row of their
+table. When the text above it takes too much, for example at 200 percent text in the 900 by 640
+window, the content of the dialog scrolls (``DialogRowRoom``). The ``-OwnedSession`` and
+``-Events`` journeys measure a whole row at the smallest window and open and close **Details**
+with Space.
 
 Pull image dialog verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

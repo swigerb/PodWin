@@ -2112,6 +2112,12 @@
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>最新の 100 件のイベントが表示されています。これより古いイベントは、この開いているビューから破棄されています。</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>最新の {0} 件のイベントを表示しています。</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>監視を開始</value>
   </data>
@@ -4161,10 +4167,16 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>ウィンドウが最小化されたため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>セッションが変わった、終了した、または実行中であることを確認できなくなったため、ライブ使用状況を停止しました。このダイアログを閉じ、タイトル バーのセッション ボタンでセッションに接続するか状態を確認してから、もう一度「リソース使用状況を読み取る」を選んでください。</value>
+    <value>セッションが変わった、終了した、または実行中であることを確認できなくなったため、ライブ使用状況を停止しました。セッションを確認してから、もう一度読み取ってください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve">
+    <value>続けるには、このダイアログを閉じ、タイトル バーのセッション ボタンでセッションに接続するか状態を確認してから、もう一度「リソース使用状況を読み取る」を選んでください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
-    <value>読み取りに失敗したため、ライブ使用状況を停止しました。表示中の値は古い値です。このダイアログを閉じ、タイトル バーのセッション ボタンでセッションの状態を確認してから、もう一度「リソース使用状況を読み取る」を選び、ライブ使用状況をオンにしてください。</value>
+    <value>読み取りに失敗したため、ライブ使用状況を停止しました。表示中の値は古い値です。セッションを確認してから、もう一度読み取ってください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve">
+    <value>続けるには、このダイアログを閉じ、タイトル バーのセッション ボタンでセッションの状態を確認してから、もう一度「リソース使用状況を読み取る」を選び、ライブ使用状況をオンにしてください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>入力がないまま {0} 分たったため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
@@ -4174,6 +4186,9 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
     <value>ライブ使用状況がオンの間は、間隔の変更と更新はできません。変更するにはオフにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve">
+    <value>ライブ使用状況は、このダイアログを閉じたとき、ウィンドウを最小化したとき、読み取りに失敗したとき、セッションが変わるか終了したとき、入力がないまま {0} 分たったときにも停止します。</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin は別の操作で処理中のため、今回の読み取りをスキップします。</value>
@@ -4208,7 +4223,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
     <value>古いスナップショット</value>
   </data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve">
     <value>以前の値は現在の値ではありません。更新するには、この PodWin セッションを対象に新しい確認が必要です。</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
@@ -4256,11 +4271,14 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
     <value>ライブ使用状況の間隔</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve">
     <value>古い値</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve">
     <value>これらの値は以前の読み取りのものです。更新するには、もう一度読み取ってください。</value>
+  </data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve">
+    <value>詳細</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーごとのライブ リソース使用状況</value>
@@ -5308,7 +5326,7 @@ ID: {1}
     <value>一時停止すると、イベントの表示が止まります。PodWin は読み取りを続け、新しいイベントを数えます。</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>一時停止中です。PodWin は読み取りを続け、新しいイベントを数えています。</value>
+    <value>一時停止中です。PodWin は読み取りを続けています。</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>一時停止中です。再開すると、新しいイベントが表示されます。</value>
@@ -5320,6 +5338,12 @@ ID: {1}
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>新しいイベント 1 件を破棄しました。一覧には最新の {0} 件が保持されます。</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>新しいイベント {0:N0} 件を破棄しました。</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>新しいイベント 1 件を破棄しました。</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>一時停止後の新しいイベント: {0:N0} 件。</value>

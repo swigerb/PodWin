@@ -229,6 +229,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(HasUsageDetails));
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(CaptureTime));

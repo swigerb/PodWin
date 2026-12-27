@@ -2113,6 +2113,12 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Se muestran los 100 eventos más recientes. Los eventos anteriores se descartaron de esta vista abierta.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Se muestran los {0} eventos más recientes.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Iniciar observación</value>
   </data>
@@ -4162,10 +4168,16 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>El uso en vivo se detuvo porque se minimizó la ventana. Actívelo de nuevo para continuar.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
+    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Compruebe la sesión y vuelva a leer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve">
+    <value>Para continuar, cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
-    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
+    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Compruebe la sesión y vuelva a leer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve">
+    <value>Para continuar, cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>
@@ -4175,6 +4187,9 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
     <value>El intervalo y Actualizar están desactivados mientras el uso en vivo esté activado. Desactívelo para cambiarlos.</value>
+  </data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve">
+    <value>El uso en vivo también se detiene al cerrar este cuadro de diálogo, al minimizar la ventana, si falla una lectura, cuando la sesión cambia o termina y tras {0} minutos sin actividad.</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin está ocupado con otra operación, así que omite esta lectura.</value>
@@ -4209,7 +4224,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
     <value>Instantánea obsoleta</value>
   </data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve">
     <value>Los valores anteriores no son actuales. Para actualizar se necesita una nueva confirmación para la sesión de PodWin exacta.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
@@ -4257,11 +4272,14 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
     <value>Intervalo del uso en vivo</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve">
     <value>Valores antiguos</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve">
     <value>Estos valores proceden de una lectura anterior. Vuelva a leer para actualizarlos.</value>
+  </data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve">
+    <value>Detalles</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Uso de recursos en vivo por contenedor</value>
@@ -5309,7 +5327,7 @@ Puertos: {5}</value>
     <value>Pausar deja de mostrar eventos. PodWin sigue leyendo y cuenta los nuevos.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>En pausa. PodWin sigue leyendo y cuenta los eventos nuevos.</value>
+    <value>En pausa. PodWin sigue leyendo.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>En pausa. Los eventos nuevos aparecen al reanudar.</value>
@@ -5321,6 +5339,12 @@ Puertos: {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>Se descartó 1 evento nuevo. La lista conserva los {0} eventos más recientes.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} eventos nuevos descartados.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 evento nuevo descartado.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} eventos nuevos desde la pausa.</value>

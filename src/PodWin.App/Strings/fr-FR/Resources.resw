@@ -2113,6 +2113,12 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Les 100 événements les plus récents sont affichés. Les événements plus anciens ont été supprimés de cette vue ouverte.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Détails</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Les {0} événements les plus récents sont affichés.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Démarrer l’observation</value>
   </data>
@@ -4162,10 +4168,16 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>L’utilisation en temps réel s’est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Vérifiez la session, puis relisez.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve">
+    <value>Pour continuer, fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
-    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Vérifiez la session, puis relisez.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve">
+    <value>Pour continuer, fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>L’utilisation en temps réel s’est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
@@ -4175,6 +4187,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
     <value>L’intervalle et Actualiser sont désactivés tant que l’utilisation en temps réel est activée. Désactivez-la pour les modifier.</value>
+  </data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve">
+    <value>L’utilisation en temps réel s’arrête aussi lorsque vous fermez cette boîte de dialogue, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {0} minutes sans saisie.</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin est occupé par une autre opération et ignore donc cette lecture.</value>
@@ -4209,7 +4224,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
     <value>Instantané obsolète</value>
   </data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve">
     <value>Les valeurs précédentes ne sont pas à jour. Pour actualiser, une nouvelle confirmation est nécessaire pour la session PodWin exacte.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
@@ -4257,11 +4272,14 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
     <value>Intervalle de l’utilisation en temps réel</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve">
     <value>Valeurs anciennes</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve">
     <value>Ces valeurs proviennent d’une lecture précédente. Relisez pour les mettre à jour.</value>
+  </data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve">
+    <value>Détails</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation des ressources en temps réel par conteneur</value>
@@ -5309,7 +5327,7 @@ Ports : {5}</value>
     <value>Suspendre arrête l’affichage des événements. PodWin continue de lire et compte les nouveaux.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>En pause. PodWin continue de lire et compte les nouveaux événements.</value>
+    <value>En pause. PodWin continue de lire.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>En pause. Les nouveaux événements s’affichent à la reprise.</value>
@@ -5321,6 +5339,12 @@ Ports : {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>1 nouvel événement a été ignoré. La liste contient les {0} événements les plus récents.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} nouveaux événements ignorés.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 nouvel événement ignoré.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} nouveaux événements depuis la pause.</value>

@@ -19,6 +19,7 @@ public sealed partial class ContainerResourceUsageViewModel
     private int liveIntervalSeconds = ShortLiveIntervalSeconds;
     private int? consentedIntervalSeconds;
     private string liveStatus = "";
+    private string liveStatusDetails = "";
     private bool liveStatusShown;
     private bool lastTurnSkipped;
     // WSLc refused the reading that ended the run, because the organization turned off WSL containers, and the status says
@@ -53,11 +54,26 @@ public sealed partial class ContainerResourceUsageViewModel
 
     /// <summary>
     /// The stale warning of a snapshot, which speaks. While the status line of a live run is shown it speaks for the
-    /// run, so the same fact is the silent old-values bar instead: one voice for one event.
+    /// run, so the same fact is the silent old-values label instead: one voice for one event.
     /// </summary>
     public bool IsSnapshotStale => IsStale && !liveStatusShown;
 
     public bool IsLiveValuesOld => IsStale && liveStatusShown;
+
+    /// <summary>
+    /// The longer explanations are behind Details, so that they never take the room of the table. The short facts stay
+    /// outside: what the status line says, the mark on old values, and the note of a skipped turn.
+    /// </summary>
+    public bool HasUsageDetails => IsStale || IsLive || LiveStatusDetails.Length > 0;
+
+    /// <summary>How to go on after a run that ended by itself, step by step. The status line says it in a few words.</summary>
+    public string LiveStatusDetails => liveStatusShown ? liveStatusDetails : "";
+
+    /// <summary>What else ends the run that is going. It is not a live region.</summary>
+    public string LiveLimitsNote => IsLive
+        ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveLimits"),
+            (int)LiveStatsSession.InactivityLimit.TotalMinutes)
+        : "";
 
     /// <summary>The interval is remembered for the next live run. It cannot change while live usage is on.</summary>
     public int LiveIntervalSeconds
@@ -233,6 +249,12 @@ public sealed partial class ContainerResourceUsageViewModel
             live = null;
             lastTurnSkipped = false;
         }
+        liveStatusDetails = transition.StopReason switch
+        {
+            LiveStopReason.ReadingFailed when !liveReadingRefused => strings.GetString("ResourceUsageLiveStoppedFailedDetails"),
+            LiveStopReason.SessionChanged => strings.GetString("ResourceUsageLiveStoppedSessionChangedDetails"),
+            _ => ""
+        };
         SetLiveStatus(transition.State switch
         {
             LiveRunState.Paused => strings.GetString("ResourceUsageLivePaused"),
@@ -307,7 +329,7 @@ public sealed partial class ContainerResourceUsageViewModel
         ReferenceEquals(live, session) && session.State == LiveRunState.Running;
 
     /// <summary>
-    /// The last values stay, marked old. The status line says why the run ended, so the bar that marks them is silent.
+    /// The last values stay, marked old. The status line says why the run ended, so the label that marks them is silent.
     /// With no values, nothing is old.
     /// </summary>
     private void MarkLiveValuesOld()
@@ -319,6 +341,7 @@ public sealed partial class ContainerResourceUsageViewModel
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(HasUsageDetails));
     }
 
     private void ApplyLiveSamples(IReadOnlyList<ContainerStatsSample> samples)
@@ -361,6 +384,7 @@ public sealed partial class ContainerResourceUsageViewModel
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(HasUsageDetails));
         OnPropertyChanged(nameof(LiveEmptyNote));
     }
 
@@ -394,6 +418,8 @@ public sealed partial class ContainerResourceUsageViewModel
         liveStatus = text;
         liveStatusShown = true;
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(LiveStatusDetails));
+        OnPropertyChanged(nameof(HasUsageDetails));
         OnPropertyChanged(nameof(LiveEmptyNote));
     }
 
@@ -405,9 +431,11 @@ public sealed partial class ContainerResourceUsageViewModel
         liveStatusShown = false;
         ClearLiveRows();
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(LiveStatusDetails));
         OnPropertyChanged(nameof(LiveEmptyNote));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(HasUsageDetails));
     }
 
     private void ClearLiveRows()
@@ -425,8 +453,10 @@ public sealed partial class ContainerResourceUsageViewModel
         OnPropertyChanged(nameof(IsLivePaused));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(HasUsageDetails));
         OnPropertyChanged(nameof(LivePauseButtonText));
         OnPropertyChanged(nameof(LiveLockNote));
+        OnPropertyChanged(nameof(LiveLimitsNote));
         OnPropertyChanged(nameof(LiveBusyNote));
         NotifyCanReadChanged();
     }

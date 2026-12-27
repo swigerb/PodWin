@@ -79,8 +79,11 @@ public sealed class SessionEventsPauseTests
         Assert.Equal(130, watch.View.NewWhilePausedCount);
         Assert.Equal(30, watch.View.DroppedWhilePausedCount);
         Assert.True(watch.View.HasPausedDropped);
+        Assert.Equal("30 new events dropped.", watch.View.PausedDroppedSummary);
         Assert.Equal("30 new events were dropped. The list holds the 100 most recent events.",
             watch.View.PausedDroppedNote);
+        // One short note stands beside the status, and the dropped events come first.
+        Assert.False(watch.View.ShowsCapNotice);
         Assert.Equal("Resume (130 new)", watch.View.PauseButtonText);
 
         watch.View.Resume();
@@ -89,8 +92,11 @@ public sealed class SessionEventsPauseTests
         Assert.Equal("id-30", watch.View.Events[0].Identifier);
         Assert.Equal("id-129", watch.View.Events[^1].Identifier);
         Assert.True(watch.View.DiscardedOlderEvents);
+        Assert.True(watch.View.ShowsCapNotice);
+        Assert.Equal("Newest 100 events shown.", watch.View.CapSummary);
         Assert.False(watch.View.HasPausedDropped);
         Assert.Equal("", watch.View.PausedDroppedNote);
+        Assert.Equal("", watch.View.PausedDroppedSummary);
     }
 
     [Fact]
@@ -102,6 +108,7 @@ public sealed class SessionEventsPauseTests
         await watch.Source.ConsumedAsync(101);
 
         Assert.Equal(1, watch.View.DroppedWhilePausedCount);
+        Assert.Equal("1 new event dropped.", watch.View.PausedDroppedSummary);
         Assert.Equal("1 new event was dropped. The list holds the 100 most recent events.",
             watch.View.PausedDroppedNote);
     }
@@ -436,7 +443,13 @@ public sealed class SessionEventsPauseTests
 
         var dropped = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(automationId) == "SessionEventsPausedDropped");
         Assert.Null(dropped.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Contains("ViewModel.PausedDroppedNote", (string?)dropped.Attribute("Text"));
+        Assert.Contains("ViewModel.PausedDroppedSummary", (string?)dropped.Attribute("Text"));
+        // The fact stays beside the status. Only the reason is behind Details.
+        Assert.DoesNotContain(dropped.Ancestors(), element => element.Name.LocalName == "Expander");
+        var reason = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(automationId) == "SessionEventsPausedDroppedDetails");
+        Assert.Contains("ViewModel.PausedDroppedNote", (string?)reason.Attribute("Text"));
+        Assert.Contains(reason.Ancestors(), element => (string?)element.Attribute(automationId) == "SessionEventsDetails");
 
         // Pause is said by the status line that the dialog already has, through the shared helper that reads a change once.
         // The warning that replaces the line while the stream is broken is a bar with its own live setting, and the note

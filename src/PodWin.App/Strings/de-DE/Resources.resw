@@ -2077,6 +2077,12 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Die 100 neuesten Ereignisse werden angezeigt. Ältere Ereignisse wurden aus dieser geöffneten Ansicht verworfen.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Einzelheiten</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Die neuesten {0} Ereignisse werden angezeigt.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Beobachtung starten</value>
   </data>
@@ -5183,7 +5189,7 @@ Ports: {5}</value>
     <value>Pausieren hält die Anzeige der Ereignisse an. PodWin liest weiter und zählt die neuen Ereignisse.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>Pausiert. PodWin liest weiter und zählt neue Ereignisse.</value>
+    <value>Pausiert. PodWin liest weiter.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>Pausiert. Neue Ereignisse erscheinen, wenn Sie fortsetzen.</value>
@@ -5195,6 +5201,12 @@ Ports: {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>1 neues Ereignis wurde verworfen. Die Liste enthält die {0} neuesten Ereignisse.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} neue Ereignisse verworfen.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 neues Ereignis verworfen.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} neue Ereignisse seit der Pause.</value>
@@ -7395,11 +7407,14 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Die Live-Nutzung ist aus. PodWin liest erst wieder, wenn Sie es verlangen.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Dialogfeld geschlossen wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Fenster minimiert wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
-  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat, beendet wurde oder nicht mehr als ausgeführt bestätigt ist. Schließen Sie dieses Dialogfeld, verbinden oder prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste und wählen Sie dann erneut „Ressourcenverbrauch lesen“.</value></data>
-  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil eine Messung fehlgeschlagen ist. Angezeigte Werte sind veraltet. Schließen Sie dieses Dialogfeld, prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste, wählen Sie dann erneut „Ressourcenverbrauch lesen“ und schalten Sie die Live-Nutzung wieder ein.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat, beendet wurde oder nicht mehr als ausgeführt bestätigt ist. Prüfen Sie die Sitzung und lesen Sie dann erneut.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve"><value>Um fortzufahren, schließen Sie dieses Dialogfeld, verbinden oder prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste und wählen Sie dann erneut „Ressourcenverbrauch lesen“.</value></data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil eine Messung fehlgeschlagen ist. Angezeigte Werte sind veraltet. Prüfen Sie die Sitzung und lesen Sie dann erneut.</value></data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve"><value>Um fortzufahren, schließen Sie dieses Dialogfeld, prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste, wählen Sie dann erneut „Ressourcenverbrauch lesen“ und schalten Sie die Live-Nutzung wieder ein.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Die Live-Nutzung wurde nach {0} Minuten ohne Eingabe beendet. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Aktualisieren ist aus, solange die Live-Nutzung an ist. Schalten Sie die Live-Nutzung aus, um eine Momentaufnahme zu erstellen.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>Intervall und Aktualisieren sind aus, solange die Live-Nutzung an ist. Schalten Sie sie aus, um sie zu ändern.</value></data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve"><value>Die Live-Nutzung endet außerdem, wenn Sie dieses Dialogfeld schließen, wenn das Fenster minimiert wird, wenn eine Messung fehlschlägt, wenn sich die Sitzung ändert oder endet und nach {0} Minuten ohne Eingabe.</value></data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve"><value>PodWin ist mit einem anderen Vorgang beschäftigt und überspringt deshalb diese Messung.</value></data>
   <data name="ResourceUsageLivePause" xml:space="preserve"><value>Pausieren</value></data>
   <data name="ResourceUsageLiveResume" xml:space="preserve"><value>Fortsetzen</value></data>
@@ -7410,7 +7425,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ResourceUsageChartNoValues" xml:space="preserve"><value>{0}: nicht gemeldet. Angezeigte Messungen: {1}.</value><comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment></data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Ressourcenverbrauch</value></data>
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Veraltete Momentaufnahme</value></data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für genau diese PodWin-Sitzung.</value></data>
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für genau diese PodWin-Sitzung.</value></data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
   <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container-ID</value></data>
   <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
@@ -7426,8 +7441,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve"><value>Live-Nutzung</value></data>
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Intervall</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Intervall der Live-Nutzung</value></data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Veraltete Werte</value></data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>Diese Werte stammen aus einem früheren Lesevorgang. Lesen Sie erneut, um sie zu aktualisieren.</value></data>
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve"><value>Veraltete Werte</value></data>
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve"><value>Diese Werte stammen aus einem früheren Lesevorgang. Lesen Sie erneut, um sie zu aktualisieren.</value></data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve"><value>Einzelheiten</value></data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live-Ressourcenverbrauch nach Container</value></data>
   <!-- AUD-19 (Track 4) -->
   <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Befehl</value></data>
