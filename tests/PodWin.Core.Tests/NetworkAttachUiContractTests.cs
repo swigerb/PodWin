@@ -161,11 +161,12 @@ public sealed class NetworkAttachUiContractTests
     [Fact]
     public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
     {
-        var link = ById(Dialog(), "NetworkAttachReviewLink");
+        var dialog = Dialog();
+        var link = ById(dialog, "NetworkAttachReviewLink");
 
         Assert.Equal("HyperlinkButton", link.Name.LocalName);
         Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
-        Assert.Same(ById(Dialog(), "NetworkAttachReviewHint").Parent!.Name, link.Parent!.Name);
+        Assert.Same(ById(dialog, "NetworkAttachReviewHint").Parent, link.Parent);
         Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
         Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));

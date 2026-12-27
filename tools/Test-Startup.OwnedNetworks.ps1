@@ -550,11 +550,10 @@ function Get-FormTextCount([string] $DialogId, [string] $Text) {
 # A field that is refused, in any of the three forms. The reason is shown once, beside the field, and the help of the field
 # gives way to it. The line next to Review names the field, and its link goes there from anywhere in the form: the focus is
 # put on Cancel first and the form is scrolled away from the field, the link is chosen, and then the field has the focus and
-# lies wholly in view with its reason. -ReasonOnly is for a field and a reason that are too tall together for the smallest
-# window at large text: then the reason has to show. $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
+# lies wholly in view with its reason. Only a field and a reason that are too tall together for the form, as measured, may show
+# the whole reason with a part of the field. $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
 function Assert-FormFieldRefused(
-    [string] $FormPrefix, [string] $Field, [string] $Message, [string] $LabelKey, [string] $Label,
-    [switch] $ReasonOnly) {
+    [string] $FormPrefix, [string] $Field, [string] $Message, [string] $LabelKey, [string] $Label) {
     $fieldId = "$FormPrefix$Field"
     $errorId = "${fieldId}Error"
     $hintId = "${FormPrefix}ReviewHint"
@@ -592,14 +591,23 @@ function Assert-FormFieldRefused(
     Assert-FocusedId $linkId "the link of the $Label takes the focus"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     Assert-FocusWithin $fieldId "the field of the $Label after its link"
+    $raster = (Get-NativeScale).Rasterization
     $shows = {
         try {
             $viewer = By-Id $scrollId
             $view = if ($viewer) { $viewer.Current.BoundingRectangle }
             $box = By-Id $fieldId
             $reason = By-Id $errorId
-            $view -and $box -and $reason -and ($ReasonOnly -or (Test-VisibleBounds $box $view -UseRoundingTolerance)) -and
-                (Test-VisibleBounds $reason $view -UseRoundingTolerance)
+            if (-not $view -or -not $box -or -not $reason -or
+                -not (Test-VisibleBounds $reason $view -UseRoundingTolerance)) { return $false }
+            if (Test-VisibleBounds $box $view -UseRoundingTolerance) {
+                $boxBounds = $box.Current.BoundingRectangle
+                # UI Automation reports only the visible part of a field, so one that starts at the edge may be cut off there.
+                if ($boxBounds.Top -gt $view.Top + 1) { return $true }
+                # The part that shows, its reason and the 4 DIP between them take all the room that the form has.
+                return $boxBounds.Height + $reason.Current.BoundingRectangle.Height + 8 * $raster -ge $view.Height
+            }
+            $false
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -660,7 +668,7 @@ function Assert-NetworkCreateFormFitsTheWindow {
     Expand-NetworkCreateAdvanced
     Set-NetworkCreateField 'NetworkCreateOptions' 'broken'
     Assert-FormFieldRefused 'NetworkCreate' 'Options' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) `
-        'FormLabelDriverOptions' 'driver option without an equals sign at 900 x 640' -ReasonOnly
+        'FormLabelDriverOptions' 'driver option without an equals sign at 900 x 640'
     $bounds = $window.Current.BoundingRectangle
     foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReviewLink', 'NetworkCreateReview', 'CloseButton') {
         $element = Wait-ForUi { By-Id $id } "$id in the Create network form"
@@ -876,6 +884,11 @@ function Assert-NetworksRowWhole([string] $Case, [string] $Name, [double] $Whole
     if ($WholeHeight -gt 0 -and $place.Row.Height -lt $WholeHeight - 2) {
         throw "Networks cut off the row of $Name ($Case): $($place.Row.Height) of $WholeHeight pixels showed."
     }
+    # UI Automation reports only the visible part of a row. Without a known height, a row that ends at the edge of a list that can
+    # still scroll down may be cut off there.
+    if ($WholeHeight -le 0 -and $place.Offset -lt $place.Scrollable - 1 -and $place.Row.Bottom -ge $place.List.Bottom - 1) {
+        throw "The row of $Name in Networks ($Case) ended at the edge of the list, so it may be cut off."
+    }
     $place
 }
 
@@ -934,7 +947,7 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     $row = Get-NetworkRow $Name
     $row.SetFocus()
     $before = Assert-NetworksRowWhole 'before a refresh' $Name $whole
-    Assert-FocusWithin 'NetworkInventory' 'the focus in the row before the refresh'
+    $null = Wait-ForUi { Test-FocusOnRow $Name } "the focus in the row of $Name before the refresh"
     # Voice Access presses the button without moving the focus to it, so the row still has the focus when the read begins.
     $refresh = Wait-ForUi {
         $button = By-Id 'NetworksRead'
@@ -944,7 +957,7 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent at 900 x 640'
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { -not (Visible-Name (Get-OutcomeText 'NetworksConfirmTitle')) } 'the network read consent to close at 900 x 640'
-    Assert-FocusWithin 'NetworkInventory' 'the focus back in the row after the refresh'
+    $null = Wait-ForUi { Test-FocusOnRow $Name } "the focus back in the row of $Name after the refresh"
     # The list is put back for up to 1.5 seconds after the read (InventoryRefreshRestore.SettleMilliseconds).
     Start-Sleep -Milliseconds 1800
     $after = Assert-NetworksRowWhole 'a refresh' $Name $whole

@@ -274,7 +274,8 @@ and puts the window back. The form refuses a taken name, ``bridge``, ``-bad``, a
 that is no address, a gateway outside the subnet, an IPv6 subnet without IPv6 and a driver option without an
 equals sign, and dispatches nothing. Each reason has to be in the form once, beside its field and in place of the
 field's help. The line next to **Review** names the field, and its link, chosen with Enter after the form was scrolled away,
-has to focus the field and show it with its reason (``Assert-FormFieldRefused``, for all three forms). At 900 x 640 the
+has to focus the field and show it with its reason (``Assert-FormFieldRefused``, for all three forms). Where the
+two are taller than the form, the whole reason shows with as much of the field as fits. At 900 x 640 the
 line that says why **Review** is off, its link, **Review** and **Cancel** lie inside the window with the advanced settings
 open. Cancel is the
 focused default in each review, the review of a network with every option and of a plain network name every

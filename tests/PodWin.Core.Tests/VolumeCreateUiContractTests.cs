@@ -154,11 +154,12 @@ public sealed class VolumeCreateUiContractTests
     [Fact]
     public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
     {
-        var link = ById(Dialog(), "VolumeCreateReviewLink");
+        var dialog = Dialog();
+        var link = ById(dialog, "VolumeCreateReviewLink");
 
         Assert.Equal("HyperlinkButton", link.Name.LocalName);
         Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
-        Assert.Same(ById(Dialog(), "VolumeCreateReviewHint").Parent!.Name, link.Parent!.Name);
+        Assert.Same(ById(dialog, "VolumeCreateReviewHint").Parent, link.Parent);
         Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
         Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
