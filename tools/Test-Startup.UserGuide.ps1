@@ -70,28 +70,30 @@ function Assert-UserGuideTopicWhole([switch] $Last) {
         [Console]::Error.WriteLine("UserGuideTopicFailed; $script:userGuideTopicDiagnostic")
         throw
     }
-    Assert-ButtonTextFits $topic "the topic $($topic.Current.Name)"
+    $topicName = Get-UiDiagnosticValue { $topic.Current.Name }
+    Assert-ButtonTextFits $topic "the topic $topicName"
     $view = (By-Id 'UserGuideSections').Current.BoundingRectangle
     $position = By-Id 'UserGuideTopicPosition'
     if ((Get-UserGuideStripDirection (By-Id 'UserGuideSections')) -eq [uint16] 0x28) {
         if ($position) { throw 'The wide layout of the user guide shows the text that says which topic this is.' }
-        Write-Host "PASS: the topic $($topic.Current.Name) is whole in the list of topics."
+        Write-Host "PASS: the topic $topicName is whole in the list of topics."
         return
     }
     if (-not $position) { throw 'The strip of topics shows no text that says how many topics there are.' }
+    $positionText = $position.Current.Name
     $format = [regex]::Escape((Get-ExpectedUiText (Get-ResourceValue 'UserGuideTopicPosition')))
     $pattern = '^' + $format.Replace('\{0}', '(?<index>\d+)').Replace('\{1}', '(?<count>\d+)') + '$'
-    $match = [regex]::Match($position.Current.Name, $pattern)
+    $match = [regex]::Match($positionText, $pattern)
     if (-not $match.Success -or [int] $match.Groups['count'].Value -lt 2 -or
         ($Last -and $match.Groups['index'].Value -cne $match.Groups['count'].Value)) {
-        throw "The strip of topics says '$($position.Current.Name)'."
+        throw "The strip of topics says '$positionText'."
     }
     Assert-TextElementFits $position 'the text that says which topic this is'
     if ($position.Current.BoundingRectangle.IntersectsWith((By-Id 'UserGuideFilter').Current.BoundingRectangle) -or
         -not (Test-RectInside $position.Current.BoundingRectangle $window.Current.BoundingRectangle)) {
         throw 'The text that says which topic this is overlaps the filter or leaves the window.'
     }
-    Write-Host "PASS: the topic $($topic.Current.Name) is whole in the strip $view, which says '$($position.Current.Name)'."
+    Write-Host "PASS: the topic $topicName is whole in the strip $view, which says '$positionText'."
 }
 
 # The guide that the app under test shows. The payload ships it at <exe folder>\docs\user-guide.rst and has no docs
