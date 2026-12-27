@@ -17,6 +17,9 @@ public sealed record RunFormServices
     /// <summary>The names in the current volume list, or null when the list is not current.</summary>
     public Func<IReadOnlyList<string>?>? CurrentVolumeNames { get; init; }
 
+    /// <summary>The names of the session's containers, running and stopped, or null when the list is not current.</summary>
+    public Func<IReadOnlyCollection<string>?>? CurrentContainerNames { get; init; }
+
     public IRunFolderPicker? FolderPicker { get; init; }
     public RunPresetCatalog? Presets { get; init; }
 }
