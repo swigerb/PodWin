@@ -348,7 +348,7 @@ public sealed class ContainerRunFlowTests
             ["Message", "OffersRefresh", "Severity", "Title"],
             PublicProperties(typeof(OutcomePresentation)));
         Assert.Equal(
-            ["Link", "PostRun", "Result", "Status"],
+            ["Link", "PostRun", "Result", "Status", "Trace"],
             PublicProperties(typeof(ContainerRunFlowResult)));
     }
     internal static ContainerRunViewModel CreateModel(bool available = true, bool port = false)

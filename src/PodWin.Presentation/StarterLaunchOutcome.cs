@@ -50,7 +50,7 @@ public static class StarterLaunchOutcome
 
     private static StarterLaunchBanner AfterRun(IUiStrings strings, StarterLaunchResult result)
     {
-        var run = result.Run?.Result is { } ran ? ContainerRunOutcomePresenter.Report(strings, ran) : null;
+        var run = result.Run?.Result is { } ran ? ContainerRunOutcomePresenter.Report(strings, ran, result.Run.Trace) : null;
         var (kind, title, detail) = result.Exit switch
         {
             StarterLaunchExit.Started => (OperationResult.Succeeded,

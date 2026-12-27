@@ -542,6 +542,25 @@ confirmation opens exactly one shell, so restarting that window never starts ano
 ``ShellCancelled``, ``ShellAbandoned``, and ``ShellUnavailable``. The number is the reason code
 of the launch, not a Windows error, and no name, path, command, input or output is written.
 
+A Run that fails
+----------------
+
+The result says at which step a Run failed and whether there is a container. PodWin never
+tries again and never removes a container by itself. ``diagnostics.log`` gets one event for a
+Run that did not end with a running container:
+
+* ``ContainerRunRefused``: PodWin refused the Run before it asked WSLc for a container.
+* ``ContainerRunImageCheckFailed``: the images could not be read right before the Run.
+* ``ContainerRunSettingsRefused``: the settings could not be turned into a request.
+* ``ContainerRunCreateFailed``: WSLc refused to create the container.
+* ``ContainerRunCreateUnknown``: PodWin lost contact, and a container may exist.
+* ``ContainerRunStartFailed``: the container was created and could not start.
+* ``ContainerRunStateUnknown``: the container was created, and its state is not known.
+* ``ContainerRunExitedQuickly``: the container started and stopped within two seconds.
+
+The number is the Windows or WSLc error, or ``none``. For example, ``-2147024713``
+(``0x800700B7``) means that the name is taken. The event holds no name, path, command or value.
+
 Closing PodWin
 --------------
 

@@ -6,7 +6,8 @@ namespace PodWin.Presentation;
 /// <summary>Turns a container run into the operation half of a result. <see cref="OutcomeRule"/> adds the list read.</summary>
 public static class ContainerRunOutcomePresenter
 {
-    public static OperationReport Report(IUiStrings strings, OrdinaryContainerRunResult result)
+    /// <param name="trace">What the list says about the container of a Run that did not end cleanly, when it was read.</param>
+    public static OperationReport Report(IUiStrings strings, OrdinaryContainerRunResult result, ContainerRunTrace? trace = null)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(result);
@@ -24,7 +25,7 @@ public static class ContainerRunOutcomePresenter
             OrdinaryContainerRunOutcome.CreateFailed => (OperationResult.Failed,
                 "ContainerRunOutcomeCreateFailedTitle", CreateFailureMessageKey(result.Failure),
                 result.Failure is OrdinaryContainerRunFailure.NameConflict or OrdinaryContainerRunFailure.PortConflict
-                    or OrdinaryContainerRunFailure.PrivateFileUnavailable),
+                    or OrdinaryContainerRunFailure.ImageMissing or OrdinaryContainerRunFailure.PrivateFileUnavailable),
             OrdinaryContainerRunOutcome.CreatedStartFailed => (OperationResult.Failed,
                 "ContainerRunOutcomeCreatedStartFailedTitle", "ContainerRunOutcomeCreatedStartFailedMessage", false),
             OrdinaryContainerRunOutcome.Running => (OperationResult.Succeeded,
@@ -37,12 +38,26 @@ public static class ContainerRunOutcomePresenter
                 nameof(result), result.Outcome, "Unknown ordinary Run outcome.")
         };
 
+        // WSLc reported an error, and yet a container with the name appeared. Neither "created" nor "not created" is proven.
+        var state = nothingChanged ? ContainerRunTraceState.NotNeeded : trace?.State ?? ContainerRunTraceState.NotNeeded;
+        if (result.Outcome == OrdinaryContainerRunOutcome.CreateFailed && state == ContainerRunTraceState.NewMatch)
+            (outcome, titleKey, messageKey) = (OperationResult.Unknown,
+                "ContainerRunOutcomeMayBeCreatedTitle", "ContainerRunOutcomeCreateReportedErrorMessage");
+
         var message = result.Outcome == OrdinaryContainerRunOutcome.ExitedQuickly &&
                 result.ExitCode is { } exitCode
             ? string.Format(CultureInfo.CurrentCulture, strings.GetString(messageKey), exitCode)
             : strings.GetString(messageKey);
         if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(result.NativeHResult)) is { } reasonKey)
             message = string.Concat(message, " ", strings.GetString(reasonKey));
+        else if (ReasonKey(result) is { } resultReasonKey)
+            message = string.Concat(message, " ", strings.GetString(resultReasonKey));
+        else if (ShowsCode(result))
+            message = string.Concat(message, " ", string.Format(
+                CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeErrorCode"),
+                string.Create(CultureInfo.InvariantCulture, $"0x{result.NativeHResult:X8}")));
+        if (TraceKey(state) is { } traceKey)
+            message = string.Concat(message, " ", strings.GetString(traceKey));
         if (!string.IsNullOrEmpty(result.ContainerId))
             message = string.Concat(message, " ", string.Format(
                 CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeContainerId"), result.ContainerId));
@@ -57,6 +72,29 @@ public static class ContainerRunOutcomePresenter
         _ => InventoryRefresh.NotRun
     };
 
+    private static string? TraceKey(ContainerRunTraceState state) => state switch
+    {
+        ContainerRunTraceState.NotRead => "ContainerRunOutcomeTraceNotRead",
+        ContainerRunTraceState.NoMatch => "ContainerRunOutcomeTraceNone",
+        ContainerRunTraceState.OlderMatch => "ContainerRunOutcomeTraceOlder",
+        ContainerRunTraceState.NewMatch => "ContainerRunOutcomeTraceNew",
+        _ => null
+    };
+
+    private static string? ReasonKey(OrdinaryContainerRunResult result) => (result.Outcome, result.Failure, result.ExitCode) switch
+    {
+        (OrdinaryContainerRunOutcome.CreatedStartFailed, OrdinaryContainerRunFailure.PortConflict, _) =>
+            "ContainerRunOutcomeStartPortConflictReason",
+        (OrdinaryContainerRunOutcome.ExitedQuickly, _, 0) => "ContainerRunOutcomeExitedQuicklyZeroReason",
+        _ => null
+    };
+
+    // The number is for a cause that PodWin can't name.
+    private static bool ShowsCode(OrdinaryContainerRunResult result) =>
+        result.NativeHResult < 0 &&
+        result.Failure is (OrdinaryContainerRunFailure.Unclassified or OrdinaryContainerRunFailure.SettingsRefused
+            or OrdinaryContainerRunFailure.SessionLost);
+
     private static string RefusedMessageKey(OrdinaryContainerRunFailure failure) => failure switch
     {
         OrdinaryContainerRunFailure.OwnerBusy => "ContainerRunOutcomeRefusedOwnerBusyMessage",
@@ -66,6 +104,7 @@ public static class ContainerRunOutcomePresenter
         OrdinaryContainerRunFailure.SessionUnavailable => "ContainerRunOutcomeRefusedSessionUnavailableMessage",
         OrdinaryContainerRunFailure.CapabilityUnavailable => "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
         OrdinaryContainerRunFailure.Unclassified => "ContainerRunOutcomeRefusedUnclassifiedMessage",
+        OrdinaryContainerRunFailure.SettingsRefused => "ContainerRunOutcomeRefusedSettingsMessage",
         _ => "ContainerRunOutcomeRefusedMessage"
     };
 
@@ -73,6 +112,7 @@ public static class ContainerRunOutcomePresenter
     {
         OrdinaryContainerRunFailure.NameConflict => "ContainerRunOutcomeCreateNameConflictMessage",
         OrdinaryContainerRunFailure.PortConflict => "ContainerRunOutcomeCreatePortConflictMessage",
+        OrdinaryContainerRunFailure.ImageMissing => "ContainerRunOutcomeCreateImageMissingMessage",
         OrdinaryContainerRunFailure.PrivateFileUnavailable => "ContainerRunOutcomeCreatePrivateFileMessage",
         _ => "ContainerRunOutcomeCreateFailedMessage"
     };

@@ -1087,11 +1087,27 @@ one is also written next to **Review**, which stays off until the form is valid.
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
 Every result is reported honestly: running, exited quickly (with its exit code when PodWin
-can read it), not created, refused because a shared folder changed or a published port is no
+can read it), not created, possibly created, refused because a shared folder changed or a published port is no
 longer free, created but not started (the container ID is shown and the container is left in
 place), or outcome unknown when PodWin lost contact with the operation. If the Containers
 list could not be read after the run, the result says so and offers **Refresh inventory**.
 Check **Containers** before you try again.
+
+A failed Run also says what is known about a container:
+
+* **The name is taken:** A stopped container keeps its name, so the form refuses a name that a
+  container in the current list already has. If the list was out of date, the result says that
+  the name is in use and that nothing was created.
+* **No container with this name:** Nothing was found after the run. Images can still show the
+  image as in use, because other containers use it.
+* **Container may have been created:** WSLc reported an error, but a new container with the
+  name appeared. PodWin can't prove that it came from this run.
+* **Exit code 0:** The command finished without an error. An image that starts a shell, such
+  as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
+  command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
+
+When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
+can't name the cause, the result shows the error code.
 
 Container logs
 --------------

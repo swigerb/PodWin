@@ -26,7 +26,7 @@ internal static class ContainerRunResultDialog
         var cancellationToken = pages.AppLifetimeToken;
         var outcome = new OutcomeBannerViewModel(strings);
         outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
-        outcome.Show(ContainerRunOutcomePresenter.Report(strings, result), target,
+        outcome.Show(ContainerRunOutcomePresenter.Report(strings, result, flow.Trace), target,
             ContainerRunOutcomePresenter.Refresh(flow.PostRun));
         // The dialog title is the result title, so the bar shows the severity, the message and the refresh.
         var bar = new OutcomeBar
@@ -99,7 +99,16 @@ internal static class ContainerRunResultDialog
                 }
             };
         }
+        // A Run that did not end cleanly leads to its container, to look at. A running one offers its link here instead.
+        var viewsContainer = false;
+        if (result.Outcome != OrdinaryContainerRunOutcome.Running && flow.Trace.Container is not null)
+        {
+            dialog.SecondaryButtonText = strings.GetString("ContainerRunResultViewInContainers");
+            dialog.SecondaryButtonClick += (_, _) => viewsContainer = true;
+        }
         await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
+        if (viewsContainer && flow.Trace.Container is { } container && pages.IsConnectedTo(target))
+            pages.ShowContainer(container);
         return readHere;
     }
 }

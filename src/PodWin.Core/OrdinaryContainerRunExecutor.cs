@@ -33,7 +33,9 @@ public enum OrdinaryContainerRunFailure
     /// <summary>The private file for the environment values could not be made, so nothing was created.</summary>
     PrivateFileUnavailable,
     /// <summary>A host port that the review showed is now in use, or Windows doesn't let PodWin use it, so nothing was created.</summary>
-    PortRefused
+    PortRefused,
+    /// <summary>The reviewed settings could not be turned into a request, so WSLc was never asked to create anything.</summary>
+    SettingsRefused
 }
 
 public sealed record OrdinaryContainerRunResult(
@@ -228,15 +230,15 @@ public static class OrdinaryContainerRunExecutor
         }
         catch (OrdinaryRunNativeException exception)
         {
-            return exception.Failure == OrdinaryContainerRunFailure.SessionLost
-                ? Result(
-                    OrdinaryContainerRunOutcome.Unknown,
-                    OrdinaryContainerRunFailure.SessionLost,
-                    nativeHResult: exception.HResult)
-                : Result(
-                    OrdinaryContainerRunOutcome.CreateFailed,
-                    exception.Failure,
-                    nativeHResult: exception.HResult);
+            return Result(
+                exception.Failure switch
+                {
+                    OrdinaryContainerRunFailure.SessionLost => OrdinaryContainerRunOutcome.Unknown,
+                    OrdinaryContainerRunFailure.SettingsRefused => OrdinaryContainerRunOutcome.Refused,
+                    _ => OrdinaryContainerRunOutcome.CreateFailed
+                },
+                exception.Failure,
+                nativeHResult: exception.HResult);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

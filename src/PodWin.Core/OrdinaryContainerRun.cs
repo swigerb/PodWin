@@ -195,6 +195,8 @@ public static class OrdinaryContainerRunPolicy
         AddUnsupportedFieldErrors(configuration, errors);
         if (string.IsNullOrEmpty(configuration.Name))
             errors.Add(new(nameof(configuration.Name), "A container name is required.", RunConfigurationErrorCode.NameRequired));
+        else if (host.ContainerNames.Contains(configuration.Name))
+            errors.Add(new(nameof(configuration.Name), "Another container has this name.", RunConfigurationErrorCode.NameInUse));
 
         if (command is not null)
             for (var index = 0; index < command.Length; index++)

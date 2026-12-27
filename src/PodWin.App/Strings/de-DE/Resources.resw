@@ -7782,15 +7782,17 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>Die PodWin-Sitzung wird auf dem ausgewählten Ziel nicht ausgeführt. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Ausführen ist auf diesem PC oder in diesem Build nicht verfügbar. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin konnte das Image nicht prüfen. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunOutcomeRefusedSettingsMessage" xml:space="preserve"><value>PodWin konnte die Einstellungen für diesen Container nicht vorbereiten. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Ausführung in diesem Build nicht verfügbar</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Dieser Build ist nicht qualifiziert, normale Container zu erstellen und zu starten. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image wurde geändert</value></data>
   <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>Das Image wurde geändert oder entfernt. Es wurde nichts erstellt.</value></data>
   <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>Container konnte nicht erstellt werden</value></data>
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin konnte den Container nicht erstellen.</value></data>
-  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Der Containername wird bereits verwendet. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Der Containername wird bereits verwendet. Es wurde nichts erstellt. Auch ein beendeter Container behält seinen Namen. Prüfen Sie Container, oder wählen Sie einen anderen Namen.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>Der angeforderte Hostport wird bereits verwendet. Es wurde nichts erstellt.</value></data>
   <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin konnte keine private Datei für die Umgebungswerte erstellen. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreateImageMissingMessage" xml:space="preserve"><value>WSLc konnte das Image nicht finden. Es wurde nichts erstellt.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container wurde erstellt, konnte aber nicht gestartet werden</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>Der Container wurde erstellt und beibehalten.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container wird ausgeführt</value></data>
@@ -7801,8 +7803,19 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Ergebnis der Containerausführung ist unbekannt</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin hat die Verbindung zum Vorgang verloren. Prüfen Sie Container, bevor Sie eine weitere Aktion versuchen.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container-ID: {0}.</value></data>
+  <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Ansicht in Containern</value></data>
+  <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Fehlercode: {0}.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Exitcode 0 bedeutet, dass der Befehl ohne Fehler beendet wurde. Ein Image, das eine Shell startet, wird sofort beendet, weil die Ausführung kein Terminal bereitstellt.</value></data>
+  <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>Ein Hostport wird bereits verwendet.</value></data>
+  <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin konnte nicht prüfen, ob ein Container zurückgeblieben ist. Suchen Sie unter Container nach diesem Namen.</value></data>
+  <data name="ContainerRunOutcomeTraceNone" xml:space="preserve"><value>PodWin hat keinen Container mit diesem Namen gefunden. Andere Container, die dieses Image verwenden, stammen nicht aus dieser Ausführung.</value></data>
+  <data name="ContainerRunOutcomeTraceOlder" xml:space="preserve"><value>Ein Container mit diesem Namen war schon vor der Ausführung vorhanden und stammt daher nicht aus dieser Ausführung.</value></data>
+  <data name="ContainerRunOutcomeTraceNew" xml:space="preserve"><value>Nach dem Start der Ausführung ist ein Container mit diesem Namen erschienen. PodWin kann nicht nachweisen, dass diese Ausführung ihn erstellt hat. Prüfen Sie ihn unter Container, bevor Sie etwas anderes versuchen.</value></data>
+  <data name="ContainerRunOutcomeCreateReportedErrorMessage" xml:space="preserve"><value>WSLc hat beim Erstellen des Containers einen Fehler gemeldet.</value></data>
+  <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Container wurde möglicherweise erstellt</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Geben Sie einen Containernamen ein.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur Buchstaben, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Ein laufender oder beendeter Container in dieser Sitzung hat bereits diesen Namen. Wählen Sie einen anderen Namen.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Zeile {0} ist leer. Geben Sie ein Argument ein, oder entfernen Sie die Zeile.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Das erste Argument darf nicht leer sein, und Argumente dürfen keine Nullzeichen oder ungültigen Zeichen enthalten.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Dieses Image hat keinen Namen und kein Tag. Versehen Sie es mit einem Tag, bevor Sie es ausführen.</value></data>

@@ -36,4 +36,10 @@ public sealed class OrdinaryRunHostFacts
 
     /// <summary>Looks at a Windows folder. Without it, no folder can be shared.</summary>
     public IRunFolderChecker? Folders { get; init; }
+
+    /// <summary>
+    /// The names that the session's containers have, running and stopped. It only spares a Run that can't work: without a current
+    /// list it is empty, and WSLc refuses a name that is taken.
+    /// </summary>
+    public IReadOnlyCollection<string> ContainerNames { get; init; } = [];
 }

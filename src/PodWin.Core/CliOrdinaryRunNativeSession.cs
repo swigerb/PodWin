@@ -20,15 +20,11 @@ public sealed partial class CliOrdinaryRunNativeSession(
     RuntimeSession target,
     Func<RuntimeCapabilityContext> readContext) : IOrdinaryRunNativeSession
 {
-    private const int unspecifiedFailure = unchecked((int)0x80004005);
-    private const int containersBlockedByPolicy = unchecked((int)0x8004060C);
+    private const int unspecifiedFailure = OrdinaryRunFailureCodes.Unspecified;
     private RuntimeCapabilityContext? context;
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ContainerId();
-
-    [GeneratedRegex(@"Error code:\s*([A-Z][A-Z0-9_]*)", RegexOptions.CultureInvariant)]
-    private static partial Regex ErrorCode();
 
     public bool IsCapabilityAvailable()
     {
@@ -63,11 +59,15 @@ public sealed partial class CliOrdinaryRunNativeSession(
                 ContainerCreationMode.Create);
             // The arguments hold the file's path and no value, and they were checked by the same builder as the preview.
             if (preview.CliArguments is not { } arguments)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.Unclassified, unspecifiedFailure);
+                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.SettingsRefused, unspecifiedFailure);
 
             var result = runner.RunAsync(arguments, CancellationToken.None).GetAwaiter().GetResult();
             if (result.ExitCode != 0)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.Unclassified, FailureCode(result.StandardError));
+            {
+                // Only the number of a code name that PodWin knows is used. Nothing else that WSLc printed is kept.
+                var code = OrdinaryRunFailureCodes.FromName(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
+                throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code);
+            }
 
             // A command that succeeded without an ID may still have created a container, so this is not a failed create.
             var id = ReadContainerId(result.StandardOutput)
@@ -128,12 +128,6 @@ public sealed partial class CliOrdinaryRunNativeSession(
         var last = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
         return last is not null && ContainerId().IsMatch(last) ? last : null;
     }
-
-    // Only the name of a code that PodWin knows is used. Nothing else that WSLc printed is kept.
-    private static int FailureCode(string standardError) =>
-        ErrorCode().Match(standardError) is { Success: true } match && match.Groups[1].Value == "WSLC_E_CONTAINER_DISABLED"
-            ? containersBlockedByPolicy
-            : unspecifiedFailure;
 
     // Starting and watching go through the SDK. A container that was created and then can't be opened is a container that
     // exists, so that failure comes from Start and the Run says that the container was created.
