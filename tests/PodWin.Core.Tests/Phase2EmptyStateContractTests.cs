@@ -59,6 +59,17 @@ public sealed class Phase2EmptyStateContractTests
     }
 
     [Fact]
+    public void TheRefreshOfAnEmptyImagesPageReadsOnceAndGivesTheFocusToTheRefreshButton()
+    {
+        var page = ShellSource("ImagesPage.xaml.cs");
+
+        Assert.Contains("caseEmptyStateActionKind.Refresh:RefreshFromEmptyState();break;",
+            Compact(MethodBody(page, "private void EmptyStateAction_Click(object sender, RoutedEventArgs e)")), StringComparison.Ordinal);
+        Assert.Equal("awaitExecuteAsync();FocusRestorer.Return(emptyStateReadFocus,RefreshButton);",
+            Compact(MethodBody(page, "private async void RefreshFromEmptyState()")));
+    }
+
+    [Fact]
     public void StartANewListStandsAboveThePillsAndWrapsItsText()
     {
         var dialog = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "AppSource", "ImagePullDialog.xaml"));

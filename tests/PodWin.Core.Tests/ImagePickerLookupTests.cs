@@ -576,6 +576,12 @@ public sealed class ImagePickerLookupTests
         live.Select(ImagePickerSource.Quay);
         Assert.Equal("Still chosen: ", live.Picker.ReviewReferencePrefix);
 
+        // Another choice and then the same image again is a new choice, although the failure is still shown.
+        live.Pull.Reference = "quay.io/prometheus/prometheus:latest";
+        live.Pull.Reference = nginx;
+        Assert.True(live.Picker.Live.IsError);
+        Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);
+
         live.Picker.LiveQuery = "prom";
         await live.Picker.SearchAsync();
         Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);

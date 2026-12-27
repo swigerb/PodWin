@@ -318,7 +318,7 @@ public sealed class ImagePullOutcomeLifetimeTests
 
         images.SearchText = "nothing-has-this-name";
         Assert.Empty(images.Items);
-        Assert.NotEqual("Last-known inventory unavailable", images.EmptyStateTitle);
+        Assert.Equal("Pulled. Refresh to show the image.", images.EmptyStateTitle);
         // The rows are hidden, not gone, so the text isn't the one of an unread list.
         Assert.NotEqual("The pull succeeded. PodWin hasn't read the image list since then.", images.EmptyStateSubtitle);
         images.SearchText = "";

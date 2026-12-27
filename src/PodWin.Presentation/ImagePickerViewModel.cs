@@ -695,6 +695,9 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         switch (e.PropertyName)
         {
             case nameof(ImagePullViewModel.Reference):
+                // A choice made after a failure isn't the earlier one, also when it is the same image again.
+                foreach (var registry in liveRegistries.Values)
+                    registry.ReferenceAtError = "";
                 RefreshShownRows();
                 RefreshChosenTags();
                 UpdateReview();
