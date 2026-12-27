@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.ApplicationModel.Resources;
 using PodWin.Core;
+using PodWin.Core.Catalog;
 using PodWin.Core.Egress;
 using PodWin.Presentation;
 
@@ -168,7 +169,11 @@ internal static partial class AppServices
             Ports = provider.GetRequiredService<IHostPortReader>(),
             Folders = provider.GetRequiredService<IRunFolderChecker>(),
             Presets = provider.GetRequiredService<RunPresetCatalog>(),
-#if PODWIN_UI_SMOKE
+#if !PODWIN_UI_SMOKE
+            LoadStarters = async token => (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog
+#else
+            LoadStarters = async token => NativeSmokeRuntime.WithShellStarter(
+                (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog),
             FolderPicker = NativeSmokeRuntime.Instance.RunFolderPicker
 #endif
         });

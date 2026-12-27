@@ -8092,6 +8092,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, un par ligne</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Un argument par ligne. Pas de shell.</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>Cette image démarre un shell. L’exécution ne lui fournit pas de terminal, le conteneur s’arrête donc aussitôt. Pour qu’il continue de s’exécuter, entrez une commande : par exemple, sleep et 300 sur des lignes distinctes.</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publier un seul port sur ce PC uniquement</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Activé</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Désactivé</value></data>

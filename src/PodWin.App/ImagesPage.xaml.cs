@@ -505,6 +505,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
                 return;
             }
             var model = pages.CreateContainerRunViewModel(row);
+            await model.LoadStarterFactsAsync(pages.AppLifetimeToken);
             ContainerRunDialog? dialog = null;
             await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(model) { RequestedTheme = ActualTheme },
                 prepare: null, pages.AppLifetimeToken);

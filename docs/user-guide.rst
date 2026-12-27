@@ -1044,7 +1044,9 @@ you chose. PodWin never downloads images for Run, and never deletes or retries w
 something fails.
 
 The form starts with the container name, the arguments and one published port. Arguments are
-one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
+one per line, with no shell. For an image that PodWin knows to start a shell, such as Alpine,
+a note says that the container stops at once without arguments and gives an example. PodWin
+never fills in the arguments itself. A published port is TCP and bound to ``127.0.0.1``, so only this
 PC can reach it. Everything else is in groups that stay closed until you open them. A group
 that has a problem opens by itself. Each problem is written beside its field, and the first
 one is also written next to **Review**, which stays off until the form is valid.

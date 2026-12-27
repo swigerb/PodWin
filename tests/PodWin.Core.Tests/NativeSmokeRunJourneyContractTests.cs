@@ -19,7 +19,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         NativeSmokeRuntime.RunListFailureReference, NativeSmokeRuntime.RunImageChangedReference,
         NativeSmokeRuntime.RunImageMissingReference, NativeSmokeRuntime.RunRefreshFailedReference,
         NativeSmokeRuntime.RunCreateFailureReference, NativeSmokeRuntime.RunCreateLeftoverReference,
-        NativeSmokeRuntime.RunCreateUnreadReference
+        NativeSmokeRuntime.RunCreateUnreadReference, NativeSmokeRuntime.RunShellReference
     ];
 
     // The honest-state list: one scenario image each, and the exact resource strings that state the outcome.
@@ -29,6 +29,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         (NativeSmokeRuntime.RunLoopbackReference, ["ContainerRunResultOpenInBrowser"]),
         (NativeSmokeRuntime.RunWildcardReference, ["ContainerRunOutcomeRunningTitle"]),
         (NativeSmokeRuntime.RunQuickExitReference, ["ContainerRunOutcomeExitedQuicklyTitle"]),
+        (NativeSmokeRuntime.RunShellReference, ["ContainerRunArgumentsShellNote", "ContainerRunOutcomeExitedQuicklyZeroReason"]),
         (NativeSmokeRuntime.RunNameConflictReference, ["ContainerRunOutcomeCreateNameConflictMessage"]),
         (NativeSmokeRuntime.RunPortConflictReference,
             ["ContainerRunOutcomeCreatedStartFailedTitle", "ContainerRunOutcomeContainerId"]),
@@ -251,12 +252,17 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Equal(
             honestOutcomes.Select(outcome => outcome.Reference),
-            scenarios.Select(scenario => ReferenceOf(scenario.Image)));
+            scenarios.Select(scenario => ReferenceOf(scenario.Image)).Distinct());
+        Assert.Equal(["shell image", "shell image with arguments"], scenarios
+            .Where(scenario => ReferenceOf(scenario.Image) == NativeSmokeRuntime.RunShellReference).Select(scenario => scenario.Name));
         Assert.Equal(scenarios.Length, scenarios.Select(scenario => scenario.Name).Distinct().Count());
         Assert.All(scenarios, scenario =>
         {
             string reference = ReferenceOf(scenario.Image);
-            var (outcome, failure, hasId) = table[reference];
+            // The shell image is the one that a scenario also runs with arguments, and then it keeps running.
+            var (outcome, failure, hasId) = scenario.Name == "shell image with arguments"
+                ? (OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, true)
+                : table[reference];
             var (title, messages) = reference == NativeSmokeRuntime.RunCreateLeftoverReference
                 ? ("ContainerRunOutcomeMayBeCreatedTitle",
                     ["ContainerRunOutcomeCreateReportedErrorMessage", "ContainerRunOutcomeTraceNew", "ContainerRunResultViewInContainers"])
@@ -268,7 +274,8 @@ public sealed class NativeSmokeRunJourneyContractTests
                 $"{scenario.Name}: Link expectation {scenario.Link} contradicts the S6a fixture.");
             Assert.True(scenario.Texts.Contains(title), $"{scenario.Name} must assert its outcome title {title}.");
             Assert.All(scenario.Texts.Where(text => text != title), text => Assert.True(
-                messages.Contains(text) || reference == NativeSmokeRuntime.RunRefreshFailedReference && text == "OutcomeRefreshNeeded",
+                messages.Contains(text) || reference == NativeSmokeRuntime.RunRefreshFailedReference && text == "OutcomeRefreshNeeded" ||
+                    scenario.Name == "shell image" && text == "ContainerRunOutcomeExitedQuicklyZeroReason",
                 $"{scenario.Name} asserts {text}, which is not its outcome message."));
             Assert.True(
                 (scenario.Port is not null) == (reference is NativeSmokeRuntime.RunLoopbackReference or NativeSmokeRuntime.RunWildcardReference),
@@ -380,10 +387,13 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Equal(["Port"], scenarios.Where(scenario => scenario.Port is not null).Select(_ => "Port").Distinct());
         Assert.All(Regex.Matches(code, @"\$[Ss]cenario\.(?<key>[A-Za-z]+)").Select(match => match.Groups["key"].Value).Distinct(),
-            key => Assert.Contains(key, required.Append("Port").Append("ContainsKey")));
+            key => Assert.Contains(key, required.Append("Port").Append("Arguments").Append("ContainsKey")));
         foreach (string function in Regex.Matches(code, @"(?m)^function (?<name>[A-Za-z-]+)").Select(match => match.Groups["name"].Value))
         {
             string body = FunctionBody(script, function);
+            if (Regex.IsMatch(body, @"\$[Ss]cenario\.Arguments\b"))
+                Assert.True(body.Contains("ContainsKey('Arguments')", StringComparison.Ordinal),
+                    $"{function} reads the optional Arguments key of a scenario without ContainsKey (strict-mode PropertyNotFound).");
             if (Regex.IsMatch(body, @"\$[Ss]cenario\.Port\b"))
                 Assert.True(body.Contains("ContainsKey('Port')", StringComparison.Ordinal),
                     $"{function} reads the optional Port key of a scenario without ContainsKey (strict-mode PropertyNotFound).");

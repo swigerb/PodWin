@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PodWin.Core;
 using PodWin.Core.Archives;
+using PodWin.Core.Catalog;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
 
@@ -1682,6 +1683,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunImageChangedReference = "example.invalid/podwin/run-image-changed:fixture";
     internal const string RunImageMissingReference = "example.invalid/podwin/run-image-missing:fixture";
     internal const string RunRefreshFailedReference = "example.invalid/podwin/run-refresh-failed:fixture";
+    // An image that starts a shell: it ends at once with code 0, unless the arguments are exactly the ones that the form suggests.
+    internal const string RunShellReference = "example.invalid/podwin/run-shell:fixture";
     // A create that WSLc refuses without a cause that PodWin knows: with nothing left behind, with a container that appeared all
     // the same, and with a list that can't be read afterwards.
     internal const string RunCreateFailureReference = "example.invalid/podwin/run-create-failure:fixture";
@@ -1693,12 +1696,19 @@ internal sealed partial class NativeSmokeRuntime(
         RunRunningReference, RunLoopbackReference, RunWildcardReference, RunQuickExitReference,
         RunNameConflictReference, RunPortConflictReference, RunStartFailureReference, RunSessionLostReference,
         RunListFailureReference, RunImageChangedReference, RunImageMissingReference, RunRefreshFailedReference,
-        RunCreateFailureReference, RunCreateLeftoverReference, RunCreateUnreadReference
+        RunCreateFailureReference, RunCreateLeftoverReference, RunCreateUnreadReference,
+        RunShellReference
     ];
 
     private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
 
     internal int ContainerRunCreates => Volatile.Read(ref containerRunCreates);
+
+    // The shipped catalog names only real images, so the fixture's shell image joins it as a copy of a real shell starter.
+    internal static SafeStartersCatalog? WithShellStarter(SafeStartersCatalog? catalog) =>
+        catalog?.Items.FirstOrDefault(item => item.LaunchKind == StarterLaunchKind.Shell) is { } shell
+            ? catalog with { Items = catalog.Items.Add(shell with { PullReference = RunShellReference }) }
+            : catalog;
 
     internal static string RunImageId(string reference) =>
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
@@ -1940,7 +1950,7 @@ internal sealed partial class NativeSmokeRuntime(
                     reference == RunWildcardReference ? "0.0.0.0" : "127.0.0.1");
             if (reference == RunCreateLeftoverReference)
                 throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
-            return new RunContainer(fixture, reference, id);
+            return new RunContainer(fixture, reference, id, spec.Command);
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
@@ -1948,9 +1958,12 @@ internal sealed partial class NativeSmokeRuntime(
             new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult);
     }
 
-    private sealed class RunContainer(NativeSmokeRuntime fixture, string reference, string id)
+    private sealed class RunContainer(
+        NativeSmokeRuntime fixture, string reference, string id, ImmutableArray<string> command)
         : IOrdinaryRunNativeContainer
     {
+        private readonly bool endsAtOnce = reference == RunShellReference && command is not ["sleep", "300"];
+
         public string Id => id;
 
         public void Start()
@@ -1971,7 +1984,7 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 fixture.runRows[id] = fixture.runRows[id] with
                 {
-                    State = reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
+                    State = endsAtOnce || reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
                         ? "exited" : "running"
                 };
                 if (reference == RunRefreshFailedReference)
@@ -1980,7 +1993,8 @@ internal sealed partial class NativeSmokeRuntime(
         }
 
         public OrdinaryNativeObservation Observe() =>
-            reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
+            endsAtOnce ? new(OrdinaryNativeState.Exited, 0)
+            : reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
                 ? new(OrdinaryNativeState.Exited, 3)
                 : new(OrdinaryNativeState.Running, null);
 

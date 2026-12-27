@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
+using PodWin.Core.Catalog;
 
 namespace PodWin.Presentation;
 
@@ -70,7 +71,17 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public partial string Name { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArgumentsNote))]
     public partial string ArgumentsText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArgumentsNote))]
+    private partial bool StartsShell { get; set; }
+
+    /// <summary>What happens without arguments, for an image that is known to start a shell. PodWin never fills them in.</summary>
+    public string ArgumentsNote => StartsShell && ArgumentsText.Length == 0
+        ? strings.GetString("ContainerRunArgumentsShellNote")
+        : "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanAddPort), nameof(MorePortsNote), nameof(PortsNote))]
@@ -163,6 +174,24 @@ public sealed partial class ContainerRunViewModel : ObservableObject
             return;
         containerPortEdited = true;
         Revalidate();
+    }
+
+    /// <summary>
+    /// Looks the image up in the starters that PodWin ships, before the form opens. It is only for a note, so a catalog that can't
+    /// be read leaves the note out and never keeps the form from opening.
+    /// </summary>
+    public async Task LoadStarterFactsAsync(CancellationToken cancellationToken)
+    {
+        if (services.LoadStarters is not { } load)
+            return;
+        try
+        {
+            StartsShell = await load(cancellationToken) is { } catalog && ShellStarters.Contains(catalog, ImageReference);
+        }
+        catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+        {
+            StartsShell = false;
+        }
     }
 
     /// <summary>Reads again what changes between two clicks: the ports in use and the state of each folder.</summary>
