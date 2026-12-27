@@ -594,10 +594,11 @@ function Assert-FormFieldRefused(
     Assert-FocusWithin $fieldId "the field of the $Label after its link"
     $shows = {
         try {
-            $view = (By-Id $scrollId).Current.BoundingRectangle
+            $viewer = By-Id $scrollId
+            $view = if ($viewer) { $viewer.Current.BoundingRectangle }
             $box = By-Id $fieldId
             $reason = By-Id $errorId
-            $box -and $reason -and ($ReasonOnly -or (Test-VisibleBounds $box $view -UseRoundingTolerance)) -and
+            $view -and $box -and $reason -and ($ReasonOnly -or (Test-VisibleBounds $box $view -UseRoundingTolerance)) -and
                 (Test-VisibleBounds $reason $view -UseRoundingTolerance)
         }
         catch {
@@ -609,7 +610,8 @@ function Assert-FormFieldRefused(
     # It has to stay there: a scroll that comes late must not carry the reason out of view again.
     Start-Sleep -Milliseconds 1000
     if (-not (& $shows)) {
-        throw "The reason of the $Label went out of view after the link. $((By-Id $scrollId).Current.ItemStatus)"
+        $viewer = By-Id $scrollId
+        throw "The reason of the $Label went out of view after the link. $(Get-UiDiagnosticValue { $viewer.Current.ItemStatus })"
     }
 }
 
@@ -932,7 +934,13 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     $row = Get-NetworkRow $Name
     $row.SetFocus()
     $before = Assert-NetworksRowWhole 'before a refresh' $Name $whole
-    Invoke-NamedButton (Get-ExpectedUiText 'Refresh networks of the PodWin session')
+    Assert-FocusWithin 'NetworkInventory' 'the focus in the row before the refresh'
+    # Voice Access presses the button without moving the focus to it, so the row still has the focus when the read begins.
+    $refresh = Wait-ForUi {
+        $button = By-Id 'NetworksRead'
+        if ($button -and $button.Current.IsEnabled) { $button }
+    } 'the enabled Refresh button at 900 x 640'
+    $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent at 900 x 640'
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { -not (Visible-Name (Get-OutcomeText 'NetworksConfirmTitle')) } 'the network read consent to close at 900 x 640'
