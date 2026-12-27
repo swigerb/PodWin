@@ -638,9 +638,10 @@ public sealed class XamlSharedStyleContractTests
             lists.Split(", "),
             document.Descendants(presentationNs + "ListView").Select(list => (string?)list.Attribute(xamlNs + "Name")));
 
-        // The body puts a space between its parts. The heading takes exactly that space back.
-        var body = NamedElement(document, "DialogBody");
-        Assert.Equal($"{{StaticResource {bodySpacing}}}", (string?)body.Attribute("RowSpacing"));
+        // The grid of the heading puts a space between its parts. The heading takes exactly that space back.
+        var content = NamedElement(document, "DialogContent");
+        Assert.Same(content, NamedElement(document, heading).Parent);
+        Assert.Equal($"{{StaticResource {bodySpacing}}}", (string?)content.Attribute("RowSpacing"));
         var margin = ((string)NamedElement(document, heading).Attribute("Margin")!)["{StaticResource ".Length..^1];
         var resources = SharedResources();
         Assert.Equal($"0,0,0,-{space}", SharedToken(resources, margin));

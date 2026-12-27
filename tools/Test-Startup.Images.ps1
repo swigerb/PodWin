@@ -6,12 +6,30 @@
         $element = By-Id 'ImagePullSource'
         if ($element -and $element.Current.IsEnabled) { $element }
     } 'the From choice in the Pull image dialog'
+    if ($PseudoLocale) { Assert-StarterTextsArePseudo }
     $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name $directName } 'the Type a reference choice in From').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
+}
+
+# The sentence of every starter row on screen is a resource, so in the pseudo-locale none is plain English. Names of products,
+# publishers and image references are not translated and are not looked at.
+function Assert-StarterTextsArePseudo {
+    $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\Assets\Catalog\safe-starters.json') -Raw -Encoding UTF8 |
+        ConvertFrom-Json
+    $null = Wait-ForUi {
+        foreach ($starter in $catalog.items) {
+            $element = By-Name (Get-ExpectedUiText (Get-ResourceValue "StarterSummary_$($starter.id -replace '-', '_')"))
+            if ($element) { return $element }
+        }
+    } 'the pseudo-locale text of a starter'
+    foreach ($starter in $catalog.items) {
+        if (By-Name $starter.summary) { throw "The starter $($starter.id) showed its English text in the pseudo-locale." }
+    }
+    Write-Host 'PASS: the starter texts on screen came from the resources, not from the English catalog.'
 }
 
 # Where the Images page split its height between the controls and the list. The smoke build reports it on the page

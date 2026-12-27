@@ -13,7 +13,7 @@
                     <TextBlock Text="{x:Bind ViewModel.Heading}" Style="{StaticResource PodWinSettingsHeaderStyle}" />
                     <TextBlock Text="{x:Bind ViewModel.Description}" Style="{StaticResource PodWinCaptionStyle}" />
                 </StackPanel>
-                <ToggleSwitch x:Name="StartupToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0"
+                <ToggleSwitch x:Name="StartupToggle" x:Uid="StartupSwitch" Grid.Column="1" VerticalAlignment="Center" MinWidth="0"
                               AutomationProperties.Name="{x:Bind ViewModel.Heading}"
                               AutomationProperties.AutomationId="DirectStartupToggle"
                               AccessKey="{x:Bind ViewModel.ToggleAccessKey}"

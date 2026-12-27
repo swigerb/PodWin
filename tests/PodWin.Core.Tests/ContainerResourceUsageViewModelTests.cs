@@ -305,7 +305,8 @@ public sealed class ContainerResourceUsageViewModelTests
     public void RowShowsTwelveCharacterIdAndPreservesFullAccessibleIdentity()
     {
         const string fullId = "0123456789abcdef0123456789abcdef";
-        var row = new ContainerResourceUsageRow(fullId, "smoke", "1%", "1 MiB / 1 GiB");
+        var row = new ContainerResourceUsageRow(
+            fullId, "smoke", "1%", "1 MiB / 1 GiB", $"smoke, container ID {fullId}, CPU 1%, memory 1 MiB / 1 GiB");
 
         Assert.Equal("0123456789ab", row.ShortId);
         Assert.Contains(fullId, row.AccessibleName, StringComparison.Ordinal);

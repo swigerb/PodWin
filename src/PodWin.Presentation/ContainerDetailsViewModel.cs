@@ -270,13 +270,13 @@ public sealed partial class ContainerDetailsViewModel(
             },
             new("State", strings.GetString("ContainerDetailsPropertyState"),
                 ContainerStateText.Display(inspect.State.Status, strings)),
-            new("ExitCode", strings.GetString("ContainerDetailsPropertyExitCode"),
-                inspect.State.ExitCode.ToString(CultureInfo.CurrentCulture)),
             new("User", strings.GetString("ContainerDetailsPropertyUser"),
                 Display(inspect.Config.User, missing)),
             new("WorkingDirectory", strings.GetString("ContainerDetailsPropertyWorkingDirectory"),
                 Display(inspect.Config.WorkingDir, missing)),
         };
+        if (ContainerExitCodeText.Display(inspect.State, strings) is { } exitCode)
+            runtimeImage.Insert(5, new("ExitCode", strings.GetString("ContainerDetailsPropertyExitCode"), exitCode));
         runtimeImage.InsertRange(5, HealthRows(inspect, missing));
         var networkingMounts = new PropertyRow[]
         {
@@ -337,13 +337,18 @@ public sealed partial class ContainerDetailsViewModel(
         var ports = string.Join(", ", inspect.Ports.Keys);
         var mounts = string.Join(", ", inspect.Mounts.Select(mount => mount.Destination));
         var networks = string.Join(", ", inspect.NetworkSettings.Networks.Keys);
-        return string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerDetailsOverviewFormat"),
+        var exitCode = ContainerExitCodeText.Display(inspect.State, strings);
+        var format = strings.GetString("ContainerDetailsOverviewFormat");
+        // The line of the exit code goes with the row: a container that has not exited has neither.
+        if (exitCode is null)
+            format = string.Join('\n', format.Split('\n').Where(line => !line.Contains("{5}", StringComparison.Ordinal)));
+        return string.Format(CultureInfo.CurrentCulture, format,
             DisplayName(inspect.Name, strings),
             Display(inspect.Id, strings.GetString("ContainerDetailsNotReported")),
             Display(inspect.Config.Image, strings.GetString("ContainerDetailsNotReported")),
             InspectTimestampText.Format(inspect.Created, strings),
             ContainerStateText.Display(inspect.State.Status, strings),
-            inspect.State.ExitCode,
+            exitCode,
             Display(inspect.Config.User, strings.GetString("ContainerDetailsNotReported")),
             Display(inspect.Config.WorkingDir, strings.GetString("ContainerDetailsNotReported")),
             Display(inspect.HostConfig.NetworkMode, strings.GetString("ContainerDetailsNotReported")),
