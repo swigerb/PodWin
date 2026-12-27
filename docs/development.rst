@@ -292,7 +292,8 @@ inside it. Cancel is the focused default in each review, dispatches nothing and 
 ``smoke-web`` with the alias ``web-1``, which says that ``zz-net`` is internal only, the Disconnect review from the
 endpoint list, which names the published port and
 does not say that this is the container's last network, and the Disconnect review of the endpoint container of
-``podwin-smoke``, which does. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
+``podwin-smoke``, which does, in the line above the fields. At 900 x 640 that whole line has to be in view before
+anything scrolls, above the full IDs. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
 one list read and the success result) and disconnects it from the endpoint list (one
 ``owned:network-disconnect:zz-net:smoke-web``). The other containers give the other results: ``smoke-fails`` (WSLc
 reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning that the list doesn't show it yet, and one

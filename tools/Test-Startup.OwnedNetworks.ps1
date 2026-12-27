@@ -904,11 +904,60 @@ function Assert-NetworkAttachExplanation([string[]] $Present, [string[]] $Absent
     } "the $Label explanation"
 }
 
+# The one line above the fields: only the review of a container's last network has it. The button that disconnects is described
+# with the same words, and Cancel never is.
+function Assert-NetworkAttachConsequence([string] $Consequence, [string] $Label) {
+    if (-not $Consequence) {
+        if (By-Id 'ConsentConsequence') { throw "The $Label review showed a line above its fields that it doesn't have." }
+        return
+    }
+    $null = Wait-ForUi {
+        $line = By-Id 'ConsentConsequence'
+        if ($line -and $line.Current.Name -ceq $Consequence) { $line }
+    } "the line above the fields of the $Label review"
+    $null = Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if ($button -and [string] $button.Current.HelpText -ceq $Consequence) { $button }
+    } "the primary button of the $Label review, described with the line above the fields"
+    $cancel = Wait-ForUi { By-Id 'CloseButton' } "Cancel in the $Label review"
+    if ([string] $cancel.Current.HelpText) { throw "The $Label review described Cancel as '$($cancel.Current.HelpText)'." }
+}
+
+# At the smallest window the whole warning about the last network is in view as the review opens. Nothing scrolls before the
+# check: the offset is read first, and the warning has to lie above the first long ID and inside the part that shows.
+function Assert-NetworkLastNetworkWarningInView([string] $Warning) {
+    Open-NetworkAttachReview 'podwin-smoke' 'Disconnect' 'smoke-endpoint'
+    Assert-NetworkAttachConsequence $Warning 'last-network at 900 x 640'
+    $viewer = Wait-ForUi { By-Id 'ConsentContentScroll' } 'the scrolling text of the last-network review'
+    $scroll = $null
+    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable -and $scroll.Current.VerticalScrollPercent -gt 0) {
+        throw "The last-network review opened scrolled to $($scroll.Current.VerticalScrollPercent) percent."
+    }
+    $line = Wait-ForUi { By-Id 'ConsentConsequence' } 'the last-network warning'
+    $view = $viewer.Current.BoundingRectangle
+    Write-Host "MEASURED: last-network warning $($line.Current.BoundingRectangle) in $view"
+    Assert-VisibleBounds $line $view 'the whole last-network warning before any scrolling' -UseRoundingTolerance
+    Assert-VisibleBounds $line $window.Current.BoundingRectangle 'the last-network warning in the window'
+    $id = By-Id 'ConsentFieldValue2'
+    if ($id -and -not $id.Current.BoundingRectangle.IsEmpty -and
+        $id.Current.BoundingRectangle.Top -lt $line.Current.BoundingRectangle.Bottom) {
+        throw 'The network ID started above the end of the last-network warning.'
+    }
+    Assert-FocusedId 'CloseButton' 'Cancel keeps the focus in the last-network review at 900 x 640'
+    Save-DetailsScreenshot 'network-attach-review-last-network-minimum'
+    Invoke-Button 'CloseButton'
+    $title = Get-NetworkCreateText 'NetworksDisconnectConsentTitle' @('smoke-endpoint', 'podwin-smoke')
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'Cancel to close the last-network review at 900 x 640'
+    Write-Host 'PASS: at 900 x 640 the whole last-network warning was in view before any scrolling, above the full IDs.'
+}
+
 # Cancel in the review changes nothing and leaves no result.
 function Assert-NetworkAttachCanceled(
     [string] $Network, [string] $Action, [string] $Container, [string] $Alias, [string[]] $Expected,
-    [string[]] $Present, [string[]] $Absent, [string] $Trace, [string] $Label) {
+    [string[]] $Present, [string[]] $Absent, [string] $Trace, [string] $Label, [string] $Consequence = '') {
     Open-NetworkAttachReview $Network $Action $Container $Alias
+    Assert-NetworkAttachConsequence $Consequence $Label
     Assert-NetworkCreateReviewValues $Expected $Label
     Assert-NetworkAttachExplanation $Present $Absent $Label
     Save-DetailsScreenshot "network-attach-review-$Label"
@@ -1037,6 +1086,7 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-FocusedId 'CloseButton' 'Cancel is the default action in the Disconnect review from the endpoint list'
     Assert-NetworkCreateReviewValues @($session, $net, $netId, 'smoke-web', $webId, $stateRunning, $port) 'disconnect'
     Assert-NetworkAttachExplanation @($disconnectExplanation, $portsSentence) @($lastNetwork) 'disconnect'
+    Assert-NetworkAttachConsequence '' 'disconnect'
     Save-DetailsScreenshot 'network-attach-review-disconnect'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (Visible-Name $title) } 'Cancel to close the Disconnect review'
@@ -1046,7 +1096,9 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     $script:phase = 'Connect and Disconnect: last network'
     Assert-NetworkAttachCanceled 'podwin-smoke' 'Disconnect' 'smoke-endpoint' '' `
         @($session, 'podwin-smoke', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint', (Get-AttachContainerId 'smoke-endpoint'), $stateRunning, $none) `
-        @($disconnectExplanation, $lastNetwork) @($portsSentence) $connectedTrace 'last-network'
+        @($disconnectExplanation) @($portsSentence, $lastNetwork) $connectedTrace 'last-network' $lastNetwork
+    Invoke-AtMinimumWindowSize { Assert-NetworkLastNetworkWarningInView $lastNetwork } 'last-network review'
+    Assert-Calls 0 $connectedTrace
 
     $script:phase = 'Connect and Disconnect: disconnect'
     $suffix = Open-NetworkEndpointList $net

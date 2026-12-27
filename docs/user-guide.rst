@@ -1565,9 +1565,9 @@ container can reach the other containers on the network, and they can reach it, 
 A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
 the internet, and containers on an internal network can't reach other networks. A container that is only on an
 internal network can reach your network and the internet once it joins an open one.
-When PodWin knows that the network is the only one of the container, the review says that the container loses all
-network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
-default button, and it changes nothing and leaves no result.
+When PodWin knows that the network is the only one of the container, the first line of the review, above the session and
+the IDs, says that the container loses all network access. When the container publishes ports, the review names those
+that may stop answering. **Cancel** is the default button, and it changes nothing and leaves no result.
 
 After you confirm, PodWin reads the networks and the containers again and compares the session, both IDs, both names,
 the state of the container and what the review said. If anything differs, nothing runs and the result says so.

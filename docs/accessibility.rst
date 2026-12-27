@@ -123,7 +123,8 @@ message, with a sentence end after the title so that a screen reader pauses befo
 message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
-above the fields (``ConsentConsequence``). The dialog and its primary button
+above the fields (``ConsentConsequence``). The review that disconnects a container from its only network has that line
+too, so that the loss of all network access comes before the two full IDs and is in view without scrolling. The dialog and its primary button
 carry it as their description, and Cancel carries nothing.
 ``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
 line and which button carries the text. The dialog describes its primary button

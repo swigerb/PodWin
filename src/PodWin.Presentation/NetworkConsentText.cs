@@ -52,8 +52,8 @@ public static class NetworkConsentText
     /// <summary>
     /// The review of one container to connect to a network, or to disconnect from it: the session, both exact names and
     /// full IDs, the state, and the alias that is sent. It says what changes for the container: for a connect, what the
-    /// network opens up (your network and the internet, or nothing beyond the network), for a disconnect that it loses
-    /// its last network, and which published ports may stop answering.
+    /// network opens up (your network and the internet, or nothing beyond the network), for a disconnect which
+    /// published ports may stop answering. That it loses its last network is the consequence line, above the long IDs.
     /// </summary>
     public static ConsentContent Attachment(IUiStrings strings, NetworkAttachmentPlan plan)
     {
@@ -70,6 +70,7 @@ public static class NetworkConsentText
             new(strings.GetString("NetworksAttachFieldState"), plan.ContainerState)
         ];
         List<string> explanation = [strings.GetString(connect ? "NetworksConnectExplanation" : "NetworksDisconnectExplanation")];
+        var consequence = "";
         if (connect)
         {
             fields.Add(new(strings.GetString("NetworksAttachFieldAlias"), request.Alias.Length > 0 ? request.Alias : none));
@@ -80,8 +81,9 @@ public static class NetworkConsentText
         {
             var ports = plan.PublishedPorts.Select(port => PortText(strings, port)).ToArray();
             fields.Add(new(strings.GetString("NetworksAttachFieldPorts"), ports.Length > 0 ? string.Join('\n', ports) : none));
+            // Above the fields and not in the explanation: the two full IDs are long enough to push the explanation out of view.
             if (plan.IsLastNetwork)
-                explanation.Add(strings.GetString("NetworksDisconnectLastNetwork"));
+                consequence = strings.GetString("NetworksDisconnectLastNetwork");
             if (ports.Length > 0)
                 explanation.Add(string.Format(CultureInfo.CurrentCulture,
                     strings.GetString("NetworksDisconnectPorts"), string.Join(", ", ports)));
@@ -95,7 +97,8 @@ public static class NetworkConsentText
             string.Join('\n', explanation),
             strings.GetString(connect ? "NetworksConnectConfirm" : "NetworksDisconnectConfirm"),
             strings.GetString("ShellDialogCancel"),
-            connect ? ConsentTone.Informational : ConsentTone.Caution);
+            connect ? ConsentTone.Informational : ConsentTone.Caution,
+            consequence);
     }
 
     /// <summary>A published port as the review shows it: the host side first, then the container side.</summary>

@@ -523,6 +523,7 @@ public sealed class NetworkAttachmentViewModelTests
         Assert.Equal("Connect container", review.PrimaryButton);
         Assert.Equal("Cancel", review.CloseButton);
         Assert.Equal(ConsentTone.Informational, review.Tone);
+        Assert.False(ConsentConsequence.ShowsLine(review));
         picker.Alias = "";
         Assert.Equal("None", picker.ReviewContent!.Fields[^1].Value);
     }
@@ -565,9 +566,13 @@ public sealed class NetworkAttachmentViewModelTests
         Assert.Equal("127.0.0.1:8081 → 80/tcp\n[::1]:8443 → 443/tcp\n5000 → 5000/udp", review.Fields[^1].Value);
         Assert.Equal("Published ports", review.Fields[^1].Label);
         Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.\n" +
-            "This is the only network of the container. It loses all network access.\n" +
             "These published ports may stop answering: 127.0.0.1:8081 → 80/tcp, [::1]:8443 → 443/tcp, 5000 → 5000/udp.",
             review.Explanation);
+        // The consent view draws this line above the fields, so the two full IDs never push it out of view.
+        Assert.Equal("This is the only network of the container. It loses all network access.", review.Consequence);
+        Assert.True(ConsentConsequence.ShowsLine(review));
+        Assert.Contains(new ConsentField("Network ID", dataId, true), review.Fields);
+        Assert.Contains(new ConsentField("Container ID", webId, true), review.Fields);
         Assert.Equal(ConsentTone.Caution, review.Tone);
         Assert.Equal("Disconnect container", review.PrimaryButton);
 
@@ -577,6 +582,7 @@ public sealed class NetworkAttachmentViewModelTests
         picker2.SelectedCandidate = Assert.Single(picker2.Candidates);
         Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.",
             picker2.ReviewContent!.Explanation);
+        Assert.False(ConsentConsequence.ShowsLine(picker2.ReviewContent));
         Assert.Equal("None", picker2.ReviewContent.Fields[^1].Value);
     }
 
