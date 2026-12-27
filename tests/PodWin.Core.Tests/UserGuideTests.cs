@@ -700,6 +700,42 @@ public sealed class UserGuideTests
             LocalizationTests.English.GetString("UserGuideExternalLinkFailed"));
     }
 
+    // The two removal procedures repeat a link in step 3. The duplicate link targets broke that step in a converted guide.
+    [Theory]
+    [InlineData("Stored data", "To remove your PodWin session's data:")]
+    [InlineData("Agent Sandboxes and opt-in MCP", "If PodWin can't verify an item, you can remove its folder yourself:")]
+    public void GuideKeepsTheFourRemovalStepsInOneNumberedList(string title, string lead)
+    {
+        var section = Assert.Single(
+            UserGuideDocument.Parse(Read("docs", "user-guide.rst"), "Untitled guide", "Warning"),
+            item => item.Title == title);
+        var steps = section.Blocks
+            .SkipWhile(block => block.Text != lead)
+            .Skip(1)
+            .TakeWhile(block => block.Kind == UserGuideBlockKind.ListItem)
+            .ToArray();
+
+        Assert.Equal(["1.", "2.", "3.", "4."], steps.Select(step => step.Text.Split(' ')[0]));
+        var link = Assert.Single(steps[2].Inlines, inline => inline.Kind == UserGuideInlineKind.Hyperlink);
+        Assert.Equal("ask for help", link.Text);
+        Assert.Equal("https://podwin.app/privacy#support", link.Target);
+        Assert.EndsWith("and ask for help. Keeping it costs only disk space.", steps[2].Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Getting started", "Troubleshooting explains each message.")]
+    [InlineData("Containers", "how to go on (see Troubleshooting).")]
+    [InlineData("Start at sign-in", "Troubleshooting explains each state.")]
+    public void GuideShowsRepeatedTroubleshootingLinksAsTheirLabel(string title, string expected)
+    {
+        var section = Assert.Single(
+            UserGuideDocument.Parse(Read("docs", "user-guide.rst"), "Untitled guide", "Warning"),
+            item => item.Title == title);
+
+        Assert.Contains(expected, section.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("`", section.Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ParseKeepsSyntheticLiteralBlocksAndOrderedContinuedItemsReaderReadable()
     {

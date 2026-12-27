@@ -155,6 +155,18 @@ packages, or runtime operations::
 
     .\tools\Test-CoreTestResultsGate.ps1
 
+User guide markup
+~~~~~~~~~~~~~~~~~
+
+PodWin ships ``docs/user-guide.rst`` and reads it with its own parser. GitHub and other tools
+convert it, so the ``User guide`` workflow converts it with a pinned docutils and fails on any
+message, including INFO messages such as a duplicate link target. Give a link whose label
+repeats another link or a heading two underscores at the end. Python and docutils are needed
+only for this check, and the Store package contains neither. Run it with::
+
+    python -m pip install --require-hashes --only-binary :all: -r tools\user-guide-requirements.txt
+    python tools\check_user_guide.py
+
 UI smoke source contracts
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
