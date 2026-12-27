@@ -1620,8 +1620,9 @@ keyboard-accessible sections:
   reason code, not a Windows result, and no container name, path or command is written.
   The files ``podwin-<date>.log`` are fuller, stay on this PC for up to 14 days, and say what WSLc
   answered when something failed. PodWin first takes out environment values, credentials, the
-  arguments of a Run, folder paths and IDs. WSLc's words can still name a container, an image or a
-  registry, so read them before you share them.
+  arguments of a Run, email addresses and your Windows user name. Folder paths, IDs and the names of
+  containers, images and registries stay, because they help to find the cause, so read a line before
+  you share it.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.

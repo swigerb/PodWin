@@ -85,9 +85,9 @@ public sealed class PodWinLogTests : IDisposable
     [InlineData("password=" + marker)]
     [InlineData("Authorization: Bearer " + marker)]
     [InlineData("https://user:" + marker + "@registry.example")]
-    [InlineData(marker)]
     [InlineData(@"C:\Users\" + marker + @"\folder")]
-    public void NoTextFromOutsideTheListReachesTheFileOrTheMemory(string text)
+    [InlineData(marker + "@contoso.example")]
+    public void NoPrivateTextReachesTheFileOrTheMemory(string text)
     {
         using var services = Services(out var log);
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("PodWin.Test");
@@ -116,11 +116,41 @@ public sealed class PodWinLogTests : IDisposable
         Assert.DoesNotContain(".cs", written, StringComparison.Ordinal);
     }
 
+    // These messages can repeat container output, inspect data or the values of a Run.
     [Fact]
-    public void AnExceptionLeavesItsTypesCodesAndMethodNames()
+    public void AnExceptionThatCanRepeatRuntimeDataLeavesNoMessageInItsWholeChain()
+    {
+        using var log = PodWinLog.Create(directory, host);
+        Exception[] causes =
+        [
+            new WslcCommandException(1, marker), new JsonException(marker), new FormatException(marker),
+            new OrdinaryRunNativeException(OrdinaryContainerRunFailure.Unclassified, 1, new IOException(marker))
+        ];
+        foreach (var cause in causes)
+        {
+            log.Operations.Unhandled(DiagnosticEvent.UiCrash, cause);
+            log.Operations.Unhandled(DiagnosticEvent.UiCrash, new InvalidOperationException(marker, cause));
+            log.Operations.UnobservedTask(new AggregateException(new IOException(marker), cause));
+        }
+
+        log.Dispose();
+        Assert.DoesNotContain(marker, ReadAll(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABackgroundTaskLeavesTheMessageOfItsCauseOnce()
     {
         using var log = PodWinLog.Create(null, host);
-        log.Operations.Unhandled(DiagnosticEvent.UiCrash, Thrown(marker));
+        log.Operations.UnobservedTask(new AggregateException(new IOException(@"D:\data\x is in use")));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            Assert.Single(log.Recent.Snapshot()).Properties["Exception"].ToString(), "is in use"));
+    }
+
+    [Fact]
+    public void AnExceptionLeavesItsTypesCodesMessagesAndMethodNames()
+    {
+        using var log = PodWinLog.Create(null, host);
+        log.Operations.Unhandled(DiagnosticEvent.UiCrash, Thrown(@"The file D:\data\x is in use."));
 
         var entry = Assert.Single(log.Recent.Snapshot());
         Assert.Equal(LogEventLevel.Fatal, entry.Level);
@@ -128,6 +158,7 @@ public sealed class PodWinLogTests : IDisposable
         Assert.Contains("System.InvalidOperationException", facts, StringComparison.Ordinal);
         Assert.Contains("System.IO.IOException", facts, StringComparison.Ordinal);
         Assert.Contains("0x81234567", facts, StringComparison.Ordinal);
+        Assert.Contains(@"D:\data\x is in use.", facts, StringComparison.Ordinal);
         Assert.Contains($"{typeof(PodWinLogTests).FullName}.{nameof(Thrown)}", facts, StringComparison.Ordinal);
     }
 
@@ -268,7 +299,7 @@ public sealed class PodWinLogTests : IDisposable
     }
 
     [Fact]
-    public async Task WhatWslcSaysAboutARefusedCommandIsLoggedWithoutPathsAndIds()
+    public async Task WhatWslcSaysAboutARefusedCommandIsLoggedWithItsPathsAndIdsButNotTheUserName()
     {
         using var log = PodWinLog.Create(directory, host);
         var id = new string('b', 64);
@@ -278,7 +309,7 @@ public sealed class PodWinLogTests : IDisposable
         await runner.RunAsync(["--session", "owned", "network", "remove", id], CancellationToken.None);
 
         Assert.Equal("WSLc command Network Remove ended with ExitCode=1. WSLc said: " +
-            "\"The network '[id]' was not found in [path]. Error code: WSLC_E_NETWORK_NOT_FOUND\"", Messages(log)[1]);
+            $"\"The network '{id}' was not found in C:\\Users\\[user]\\x. Error code: WSLC_E_NETWORK_NOT_FOUND\"", Messages(log)[1]);
         log.Dispose();
         Assert.DoesNotContain(marker, ReadAll(), StringComparison.Ordinal);
     }

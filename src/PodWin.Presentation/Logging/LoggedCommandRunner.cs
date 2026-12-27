@@ -30,7 +30,7 @@ public sealed class LoggedCommandRunner(ICommandRunner inner, OperationLog log) 
             var elapsed = Elapsed(started);
             log.CommandCompleted(result.ExitCode == 0 ? LogLevel.Debug : LogLevel.Warning, area, verb, elapsed, result.ExitCode);
             if (result.ExitCode != 0 && HasOwnErrorText(area, verb) &&
-                WslcErrorText.ForArguments(arguments).Clean(result.StandardError) is { } text)
+                WslcErrorText.General.Clean(result.StandardError) is { } text)
                 log.CommandRefused(area, verb, result.ExitCode, text);
             return result;
         }

@@ -396,10 +396,11 @@ This document assigns no regional age rating.
   storage.
 - `podwin-<date>.log` in the same folder is kept for up to 14 days and never
   leaves the PC. It contains PodWin's version, the architecture, the Windows
-  build, the steps of WSLc operations, error codes, exception types and method
-  names. It also contains the error text of WSLc after PodWin removed
-  environment values, credentials, Run arguments, folder paths and IDs. That
-  text can name a container, an image or a registry.
+  build, the steps of WSLc operations, error codes, exception types, messages
+  and method names. It also contains the error text of WSLc. Before PodWin
+  writes a text, it removes environment values, credentials, Run arguments,
+  email addresses and the Windows user name in a path. A text can hold real
+  folder paths and IDs, and name a container, an image or a registry.
 - Container log copy and save happen only after explicit user action.
 - Resource usage readings, including live usage, stay in memory. PodWin never
   logs them or saves them to a file. Copy snapshot writes the rows on screen to

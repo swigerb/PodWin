@@ -815,11 +815,13 @@ something failed:
    what WSLc said. A failed Run has the steps ``ListImages``, ``Create``, ``ReadId``, ``Start`` and
    ``Observe``.
 
-PodWin takes private parts out of WSLc's words before it writes them. Environment values, the
-arguments of a Run and credentials are gone, a folder is ``[folder]`` or ``[path]``, and an ID is
-``[id]``. The log has the image reference and the container name of a Run, and WSLc can name a container, an image, a network, a volume or a registry, so read a
-line before you share it. For an error of PodWin itself, the log has the type of the error and the
-names of the code that it went through, not its text.
+Folder paths, IDs and the names of containers, images, networks, volumes and registries are the real
+ones, so that you can find the cause. PodWin takes out what is secret or personal before it writes a
+line: environment values and credentials are ``[hidden]``, an argument of a Run is ``[argument]``,
+your Windows user name in a path is ``[user]``, and an email address is ``[email]``. Read a line
+before you share it. For an error of PodWin itself, the log has its type, its message and the names of
+the code that it went through. It has no message when that could repeat container output, inspect data
+or the values of a Run.
 
 **Logs folder unavailable** asks you to check local storage permissions and
 File Explorer. An absent log does not prove no failure: startup or storage

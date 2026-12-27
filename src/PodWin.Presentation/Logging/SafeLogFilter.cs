@@ -13,10 +13,10 @@ public sealed record PodWinLogHost(string Version, string Architecture, int Wind
 /// <summary>
 /// Stands in front of every sink and passes on a new event that is built only from safe parts: a sentence from
 /// <see cref="LogTemplates"/>, numbers, on/off values and names of enum members that the sentence asks for, and
-/// <see cref="SafeExceptionFacts"/>. The one text that comes through is what WSLc said about a failure, and only in the field
-/// <see cref="WslcMessageField"/>. The caller has already cleaned it with what it knows about the request. This filter cleans
-/// it once more, so a caller that forgets can't put a credential, a path or an ID in the log. An image reference and a container
-/// name come through only if they have the shape of one.
+/// <see cref="SafeExceptionFacts"/>. Two texts come through: the message of an exception, and what WSLc said about a failure,
+/// only in the field <see cref="WslcMessageField"/>. The caller has already cleaned the second one with what it knows about the
+/// request. This filter cleans it once more, so a caller that forgets can't put a credential or a user name in the log. An
+/// image reference and a container name come through only if they have the shape of one.
 /// </summary>
 internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : ILogEventSink
 {

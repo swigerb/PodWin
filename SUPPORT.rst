@@ -38,9 +38,9 @@ Do not upload secrets, credentials, tokens, environment files or values, raw
 runtime output, inspect payloads, application/container logs, or personal data.
 Use synthetic examples instead. Review screenshots before attaching them;
 remove identifying paths, account/session/container names and sensitive content.
-An app-created diagnostic file is not automatically safe to share. PodWin takes private parts out
-of the error text of WSLc in ``podwin-<date>.log``, but the text can still name a container, an
-image or a registry: copy the one line that matters and read it first.
+An app-created diagnostic file is not automatically safe to share. PodWin takes credentials and
+your Windows user name out of ``podwin-<date>.log``, but the log has real folder paths, IDs and the
+names of containers, images and registries: copy the one line that matters and read it first.
 
 Never run ``wsl --shutdown``, create/terminate/mutate sessions or workloads,
 change WSL configuration, or touch Docker Desktop to gather report evidence.

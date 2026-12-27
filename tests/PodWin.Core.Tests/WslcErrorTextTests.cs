@@ -20,22 +20,25 @@ public sealed class WslcErrorTextTests
     // What the person needs to understand the failure stays.
     [Theory]
     [InlineData("Conflict. The container name \"/run-360\" is already in use by container \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\".",
-        "Conflict. The container name \"[path]\" is already in use by container \"[id]\".")]
+        "Conflict. The container name \"/run-360\" is already in use by container \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\".")]
     [InlineData("The container name 'run-360' is already in use.\r\nError code: ERROR_ALREADY_EXISTS",
         "The container name 'run-360' is already in use. Error code: ERROR_ALREADY_EXISTS")]
     [InlineData("driver failed: Bind for 127.0.0.1:8080 failed: port is already allocated",
         "driver failed: Bind for 127.0.0.1:8080 failed: port is already allocated")]
     [InlineData("manifest for registry.example:5000/team/app:1.2 not found: 0x80070002",
         "manifest for registry.example:5000/team/app:1.2 not found: 0x80070002")]
+    [InlineData(@"bind source path does not exist: D:\My project\a b", @"bind source path does not exist: D:\My project\a b")]
+    [InlineData("open /var/lib/x/config.json: no such file", "open /var/lib/x/config.json: no such file")]
+    [InlineData("cannot mount /temp in session 0f8fad5b-d9cb-469f-a165-70867728950e: HRESULT=0x80070005",
+        "cannot mount /temp in session 0f8fad5b-d9cb-469f-a165-70867728950e: HRESULT=0x80070005")]
+    [InlineData("app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing",
+        "app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing")]
+    [InlineData(@"open C:\Users\Public\x: denied", @"open C:\Users\Public\x: denied")]
     public void TheReasonStays(string text, string expected) => Assert.Equal(expected, WslcErrorText.For(Spec()).Clean(text));
 
     [Theory]
-    [InlineData(@"bind source path does not exist: C:\Users\Dana Lee\My project", "bind source path does not exist: [folder]")]
-    [InlineData(@"c:\\users\\dana lee\\my project is missing", "[folder] is missing")]
-    [InlineData("no such file: /mnt/c/Users/Dana Lee/My project", "no such file: [folder]")]
     [InlineData("invalid line: DB=" + secret, "invalid line: DB=[hidden]")]
     [InlineData("exec: \"hunter2\": not found in $PATH, mode 1, code 125", "exec: \"[argument]\": not found in $PATH, mode [hidden], code 125")]
-    [InlineData("cannot mount at /temp", "cannot mount at [path]")]
     public void TheKnownPrivatePartsOfTheRequestGo(string text, string expected) =>
         Assert.Equal(expected, WslcErrorText.For(Spec()).Clean(text));
 
@@ -49,11 +52,19 @@ public sealed class WslcErrorTextTests
     [InlineData("bad value FOO_BAR=\"x y\" given", "bad value FOO_BAR=[hidden] given")]
     [InlineData("jwt eyJhbGciOi.eyJzdWIi.c2ln end", "jwt [hidden] end")]
     [InlineData("-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY----- bad", "[hidden] bad")]
-    [InlineData(@"open C:\Users\Dana Lee\a b.txt: denied", "open [path]: denied")]
-    [InlineData(@"open ""\\server\share\a b"" failed", "open \"[path]\" failed")]
-    [InlineData(@"folder D:\one two does not exist", "folder [path] does not exist")]
-    [InlineData("open /var/lib/x/config.json: no such file", "open [path]: no such file")]
-    [InlineData("session 0f8fad5b-d9cb-469f-a165-70867728950e ended", "session [id] ended")]
+    [InlineData("denied for ghp_0123456789abcdefABCDEF0123456789abcd", "denied for [hidden]")]
+    [InlineData(@"open C:\Users\Dana Lee\a b.txt: denied", @"open C:\Users\[user]\a b.txt: denied")]
+    [InlineData(@"c:\\users\\dana lee\\my project is missing", @"c:\\users\\[user]\\my project is missing")]
+    [InlineData("no such file: /mnt/c/Users/Dana Lee/My project", "no such file: /mnt/c/Users/[user]/My project")]
+    [InlineData("no such file: C:/Users/dana.lee/x", "no such file: C:/Users/[user]/x")]
+    [InlineData(@"folder C:\Users\Dana Lee does not exist", @"folder C:\Users\[user] does not exist")]
+    [InlineData(@"open 'C:\Users\Dana Lee' failed", @"open 'C:\Users\[user]' failed")]
+    [InlineData(@"open ""C:\Users\Dana Lee"" failed", @"open ""C:\Users\[user]"" failed")]
+    [InlineData(@"missing: \\server\Users\dana", @"missing: \\server\Users\[user]")]
+    [InlineData("denied for S-1-5-21-1111111111-222222222-333333333-1001", "denied for [user]")]
+    [InlineData(@"Access to the path '\\.\pipe\PodWin.Mcp.abc' is denied.", @"Access to the path '\\.\pipe\[hidden]' is denied.")]
+    [InlineData("no answer from PodWin.AgentMcp.store.abc.12.def", "no answer from PodWin.AgentMcp.[hidden]")]
+    [InlineData("signed in as dana.lee@contoso.example, denied", "signed in as [email], denied")]
     public void WhatLooksPrivateGoesWithoutKnowingTheRequest(string text, string expected)
     {
         var clean = WslcErrorText.General.Clean(text);
@@ -61,6 +72,12 @@ public sealed class WslcErrorTextTests
         // The log filter cleans the text a second time, which must change nothing.
         Assert.Equal(expected, WslcErrorText.General.Clean(clean));
     }
+
+    [Theory]
+    [InlineData(@"CONTOSO\dana has no access to D:\Profiles\Dana\x", @"CONTOSO\[user] has no access to D:\Profiles\[user]\x")]
+    [InlineData(@"container dana uses /dana and C:\danafiles", @"container dana uses /dana and C:\danafiles")]
+    public void TheNameOfThePersonAtThisPcGoesFromAccountsAndFolders(string text, string expected) =>
+        Assert.Equal(expected, WslcErrorText.ForUser("dana").Clean(text));
 
     [Theory]
     [InlineData(null)]

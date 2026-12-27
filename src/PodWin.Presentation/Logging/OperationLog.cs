@@ -28,7 +28,8 @@ public enum WslcSdkWork
 
 /// <summary>
 /// What PodWin's own code writes to the local log. The parameters are numbers, enum members and exceptions. The texts are
-/// the image reference and the container name of a Run, and what WSLc said about a failure, after <see cref="WslcErrorText"/> took the private parts out.
+/// the image reference and the container name of a Run, and what WSLc said about a failure, after <see cref="WslcErrorText"/>
+/// took the private parts out.
 /// </summary>
 public sealed partial class OperationLog(ILogger<OperationLog> logger)
 {
