@@ -201,9 +201,9 @@ public sealed partial class WslcErrorText
     private static partial Regex WebToken();
 
     // A name with a word such as "token" and its value, also in JSON and in JSON that is inside a text. The tag of an image such as
-    // "team/token-service:1.2" is not a secret, and neither is what comes after a path.
+    // "team/token-service:1.2" is not a secret, and neither is what comes after a path. An escaped line break isn't a path.
     [GeneratedRegex(
-        @"(?<![a-z0-9_-])(?!(?<=[\\/])[a-z0-9_-]+:[a-z0-9_\s])(?<name>(?:[a-z0-9_-]{0,128}?(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[a-z0-9_-]{0,64}|x-registry-(?:auth|config)|(?<="")auth(?=\\*""))(?:\\*[""'])?\s*[:=]\s*)(?:\[hidden\]|\\+""(?:(?!\\+"").)*(?:\\+""|\z)|""(?:\\.|[^""\\\r\n])*(?:""|\z)|'(?:\\.|[^'\\\r\n])*(?:'|\z)|[^\s,;]+)",
+        @"(?<![a-z0-9_-])(?!(?<=[\\/])(?!(?<=\\)[nrt])[a-z0-9_-]+:[a-z0-9_\s])(?<name>(?:[a-z0-9_-]{0,128}?(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[a-z0-9_-]{0,64}|x-registry-(?:auth|config)|(?<="")auth(?=\\*""))(?:\\*[""'])?\s*[:=]\s*)(?:\[hidden\]|\\+""(?:(?!\\+"").)*(?:\\+""|\z)|""(?:\\.|[^""\\\r\n])*(?:""|\z)|'(?:\\.|[^'\\\r\n])*(?:'|\z)|[^\s,;]+)",
         options, timeout)]
     private static partial Regex NamedSecret();
 

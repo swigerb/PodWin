@@ -56,6 +56,7 @@ public sealed class WslcErrorTextTests
     [InlineData("identity-token=abc; retry", "identity-token=[hidden]; retry")]
     [InlineData("bad value FOO_BAR=\"x y\" given", "bad value FOO_BAR=[hidden] given")]
     [InlineData("{\"auths\":{\"r\":{\"auth\":\"dXNlcjpwdw==\"}}}", "{\"auths\":{\"r\":{\"auth\":[hidden]}}}")]
+    [InlineData(@"msg=""failed\npassword: hunter2""", @"msg=""failed\npassword: [hidden]")]
     [InlineData("X-Registry-Auth: abcdef", "X-Registry-Auth: [hidden]")]
     [InlineData("{\"password\":\"ab\\\"cd ef\"}", "{\"password\":[hidden]}")]
     [InlineData("body {\\\"password\\\":\\\"ab cd\\\"} end", "body {\\\"password\\\":[hidden]} end")]
