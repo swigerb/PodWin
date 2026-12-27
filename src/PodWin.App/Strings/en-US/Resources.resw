@@ -1142,6 +1142,8 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="CommandPaletteImageCountMany" xml:space="preserve"><value>{0:N0} images</value></data>
   <data name="LaunchAtSignInHeading" xml:space="preserve"><value>Start at sign-in</value></data>
   <data name="LaunchAtSignInDescription" xml:space="preserve"><value>Start PodWin when you sign in; it is off until you turn it on. Windows stores this choice, not PodWin.</value></data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve"><value>Off</value></data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve"><value>Startup setting</value></data>
   <data name="LaunchAtSignInStatusUnknown" xml:space="preserve"><value>PodWin has not confirmed this Windows setting. Leave Settings and return to check again. Settings &gt; Apps &gt; Startup also shows it.</value></data>
   <data name="LaunchAtSignInStatusDisabled" xml:space="preserve"><value>Off. PodWin does not start when you sign in.</value></data>
@@ -1797,6 +1799,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageLivePause" xml:space="preserve"><value>Pause</value></data>
   <data name="ResourceUsageLiveResume" xml:space="preserve"><value>Resume</value></data>
   <data name="ResourceUsageLiveRowName" xml:space="preserve"><value>{0}, container ID {1}</value><comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment></data>
+  <data name="ResourceUsageRowName" xml:space="preserve"><value>{0}, container ID {1}, CPU {2}, memory {3}</value><comment>Accessible name of a snapshot row. {0} is the container name, {1} is the container ID, {2} is the CPU use, {3} is the memory use.</comment></data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve"><value>CPU</value></data>
   <data name="ResourceUsageChartMemoryLabel" xml:space="preserve"><value>Memory</value></data>
   <data name="ResourceUsageChartText" xml:space="preserve"><value>{0}: now {1}, lowest {2}, highest {3}. Scale 0 to {4}. Readings shown: {5}.</value><comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment></data>
@@ -1816,6 +1819,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve"><value>Live usage</value></data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve"><value>Off</value></data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve"><value>Live usage</value></data>
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Interval</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Live usage interval</value></data>
@@ -2309,6 +2314,54 @@ Metadata:
   <data name="CatalogCategory_DatabasesCaches" xml:space="preserve"><value>Databases &amp; caches</value></data>
   <data name="CatalogCategory_LanguagesTools" xml:space="preserve"><value>Languages &amp; tools</value></data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve"><value>Base OS &amp; agent sandboxes</value></data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve"><value>Official Microsoft ASP.NET Core 10 LTS web runtime.</value></data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve"><value>Runtime hosting environment.</value></data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve"><value>Official .NET 10 LTS SDK for building and testing C# apps in Linux. Includes PowerShell (pwsh).</value></data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve"><value>Lightweight official .NET 10 LTS console and worker runtime.</value></data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve"><value>Standalone local OpenTelemetry viewer for traces, logs, and metrics.</value></data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve"><value>Microsoft SQL Server 2022 Developer Edition on Linux (x64 only). Needs a session with more than 2 GB of memory.</value></data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve"><value>Your acceptance of the SQL Server license terms.</value></data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve"><value>Strong SA password (at least 8 characters, mixed complexity).</value></data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve"><value>SQL Server edition identifier.</value></data>
+  <data name="StarterSummary_azurite" xml:space="preserve"><value>Azure Storage emulator. Uses Microsoft's public development account, so anything on this PC that reaches it can read and change its data.</value></data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve"><value>Minimal Microsoft-maintained Azure Linux 3.0 base image.</value></data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve"><value>Fast, lightweight HTTP server and reverse proxy on Alpine Linux.</value></data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve"><value>Modern web server and reverse proxy with simple configuration.</value></data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve"><value>Classic Apache HTTP Server (httpd) on Alpine Linux.</value></data>
+  <data name="StarterSummary_prometheus" xml:space="preserve"><value>CNCF time-series metrics collection and query server.</value></data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve"><value>Open-source relational database on Alpine Linux.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve"><value>Superuser password for the postgres role.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve"><value>Default database superuser name.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve"><value>Initial database created at startup.</value></data>
+  <data name="StarterSummary_redis_7" xml:space="preserve"><value>In-memory key-value store, cache, and message broker.</value></data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve"><value>Linux Foundation open-source Redis-compatible in-memory store.</value></data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve"><value>Community-developed relational database compatible with MySQL.</value></data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve"><value>Password for the MariaDB root account.</value></data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve"><value>Initial database to create.</value></data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve"><value>MySQL 8.4 long-term support relational database server.</value></data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve"><value>Password for the MySQL root user.</value></data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve"><value>Initial database to create.</value></data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve"><value>Document-oriented NoSQL database server.</value></data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve"><value>Root username. The image needs it together with the password.</value></data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve"><value>Root password. The image needs it together with the username.</value></data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve"><value>AMQP message broker bundled with the web management console.</value></data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve"><value>Initial management username. Required, because the image would otherwise create the user guest.</value></data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve"><value>Initial management password. Required, because the image would otherwise use the well-known password guest.</value></data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve"><value>Lightweight distributed memory object caching daemon.</value></data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve"><value>Official Python 3.13 slim runtime, ideal for scripts and agent sandboxes.</value></data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve"><value>Official Node.js 22 LTS runtime with npm on Alpine Linux.</value></data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve"><value>Official Go 1.27 compiler and toolchain on Alpine Linux.</value></data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve"><value>Official Rust and Cargo toolchain on Debian slim.</value></data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve"><value>Adoptium OpenJDK 21 LTS Java runtime on Alpine Linux.</value></data>
+  <data name="StarterSummary_keycloak" xml:space="preserve"><value>Local OIDC and OAuth2 identity provider for testing app auth.</value></data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve"><value>Initial Keycloak admin username.</value></data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve"><value>Initial Keycloak admin password.</value></data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve"><value>Ultra-small (~8 MB) Linux base for fast tests and agent sandboxes.</value></data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve"><value>Official Ubuntu 24.04 LTS base image for general Linux workloads.</value></data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve"><value>Minimal Debian 13 (Trixie) image with apt tooling.</value></data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve"><value>Tiny single-binary UNIX utilities image for quick smoke checks.</value></data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve"><value>Official Fedora Linux base image hosted on Quay.io.</value></data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve"><value>Microsoft Dev Container base with git and common CLI tools for coding agents.</value></data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve"><value>Docker Official Image</value></data>
   <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve"><value>Docker-Sponsored Open Source</value></data>
   <data name="ImagePickerBadgePublisher" xml:space="preserve"><value>Published by {0}</value></data>

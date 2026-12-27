@@ -3225,6 +3225,12 @@
   <data name="LaunchAtSignInDescription" xml:space="preserve">
     <value>サインイン時に PodWin を起動します。この設定は、自分でオンにするまでオフです。設定は PodWin ではなく Windows に保存されます。</value>
   </data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve">
+    <value>オフ</value>
+  </data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve">
     <value>スタートアップ設定</value>
   </data>
@@ -4203,6 +4209,9 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>{0}、コンテナー ID {1}</value>
     <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
   </data>
+  <data name="ResourceUsageRowName" xml:space="preserve">
+    <value>{0}、コンテナー ID {1}、CPU {2}、メモリ {3}</value>
+  </data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
     <value>CPU</value>
   </data>
@@ -4261,6 +4270,12 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
     <value>ライブ使用状況</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve">
+    <value>オフ</value>
   </data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
     <value>ライブ使用状況</value>
@@ -5585,6 +5600,150 @@ ID: {1}
   </data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
     <value>ベース OS とエージェント サンドボックス</value>
+  </data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve">
+    <value>ASP.NET Core 10 LTS 用の Microsoft 公式 Web ランタイム。</value>
+  </data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve">
+    <value>ランタイムのホスティング環境。</value>
+  </data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve">
+    <value>Linux で C# アプリをビルドおよびテストするための公式 .NET 10 LTS SDK。PowerShell (pwsh) を含みます。</value>
+  </data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve">
+    <value>コンソール アプリとワーカー用の軽量な公式 .NET 10 LTS ランタイム。</value>
+  </data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve">
+    <value>トレース、ログ、メトリックを表示する、単独で動作するローカルの OpenTelemetry ビューアー。</value>
+  </data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve">
+    <value>Linux 版 Microsoft SQL Server 2022 Developer Edition (x64 のみ)。2 GB を超えるメモリのセッションが必要です。</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve">
+    <value>SQL Server のライセンス条項への同意。</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve">
+    <value>強力な SA パスワード (8 文字以上、複数の文字種)。</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve">
+    <value>SQL Server のエディション識別子。</value>
+  </data>
+  <data name="StarterSummary_azurite" xml:space="preserve">
+    <value>Azure Storage エミュレーター。Microsoft の公開開発用アカウントを使うため、この PC でアクセスできるものはすべて、データを読み取り、変更できます。</value>
+  </data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve">
+    <value>Microsoft が保守する最小限の Azure Linux 3.0 ベース イメージ。</value>
+  </data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve">
+    <value>Alpine Linux 上の高速で軽量な HTTP サーバー兼リバース プロキシ。</value>
+  </data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve">
+    <value>簡単に構成できる最新の Web サーバー兼リバース プロキシ。</value>
+  </data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve">
+    <value>Alpine Linux 上の定番の Apache HTTP Server (httpd)。</value>
+  </data>
+  <data name="StarterSummary_prometheus" xml:space="preserve">
+    <value>時系列メトリックを収集してクエリする CNCF のサーバー。</value>
+  </data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve">
+    <value>Alpine Linux 上のオープンソース リレーショナル データベース。</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve">
+    <value>postgres ロールのスーパーユーザー パスワード。</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve">
+    <value>データベースの既定のスーパーユーザー名。</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve">
+    <value>起動時に作成される最初のデータベース。</value>
+  </data>
+  <data name="StarterSummary_redis_7" xml:space="preserve">
+    <value>インメモリのキー値ストア、キャッシュ、メッセージ ブローカー。</value>
+  </data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve">
+    <value>Linux Foundation による、Redis 互換のオープンソース インメモリ ストア。</value>
+  </data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve">
+    <value>コミュニティが開発する、MySQL 互換のリレーショナル データベース。</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve">
+    <value>MariaDB の root アカウントのパスワード。</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve">
+    <value>作成する最初のデータベース。</value>
+  </data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve">
+    <value>長期サポート版のリレーショナル データベース サーバー MySQL 8.4。</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve">
+    <value>MySQL の root ユーザーのパスワード。</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve">
+    <value>作成する最初のデータベース。</value>
+  </data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve">
+    <value>ドキュメント指向の NoSQL データベース サーバー。</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve">
+    <value>root ユーザー名。イメージではパスワードと一緒に必要です。</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve">
+    <value>root パスワード。イメージではユーザー名と一緒に必要です。</value>
+  </data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve">
+    <value>Web 管理コンソールが付属する AMQP メッセージ ブローカー。</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve">
+    <value>最初の管理ユーザー名。指定しないとイメージが guest ユーザーを作成するため、必須です。</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve">
+    <value>最初の管理パスワード。指定しないとイメージが広く知られたパスワード guest を使うため、必須です。</value>
+  </data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve">
+    <value>軽量な分散型メモリ オブジェクト キャッシュ デーモン。</value>
+  </data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve">
+    <value>公式の Python 3.13 slim ランタイム。スクリプトやエージェント サンドボックスに最適です。</value>
+  </data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve">
+    <value>Alpine Linux 上の npm 付き公式 Node.js 22 LTS ランタイム。</value>
+  </data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve">
+    <value>Alpine Linux 上の公式 Go 1.27 コンパイラとツールチェーン。</value>
+  </data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve">
+    <value>Debian slim 上の公式 Rust および Cargo ツールチェーン。</value>
+  </data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve">
+    <value>Alpine Linux 上の Adoptium OpenJDK 21 LTS Java ランタイム。</value>
+  </data>
+  <data name="StarterSummary_keycloak" xml:space="preserve">
+    <value>アプリの認証をテストするためのローカルの OIDC および OAuth2 ID プロバイダー。</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve">
+    <value>Keycloak の最初の管理者ユーザー名。</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve">
+    <value>Keycloak の最初の管理者パスワード。</value>
+  </data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve">
+    <value>高速なテストやエージェント サンドボックスに使える超小型 (約 8 MB) の Linux ベース。</value>
+  </data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve">
+    <value>一般的な Linux ワークロード用の公式 Ubuntu 24.04 LTS ベース イメージ。</value>
+  </data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve">
+    <value>apt ツールを備えた最小限の Debian 13 (Trixie) イメージ。</value>
+  </data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve">
+    <value>簡単な動作確認に使える、単一バイナリの UNIX ユーティリティを収めた極小イメージ。</value>
+  </data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve">
+    <value>Quay.io でホストされる公式 Fedora Linux ベース イメージ。</value>
+  </data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve">
+    <value>git と一般的な CLI ツールを備えた、コーディング エージェント用の Microsoft Dev Container ベース。</value>
   </data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
     <value>Docker 公式イメージ</value>

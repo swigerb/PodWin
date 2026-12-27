@@ -3226,6 +3226,12 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="LaunchAtSignInDescription" xml:space="preserve">
     <value>Démarrer PodWin lorsque vous vous connectez ; cette option est désactivée jusqu'à ce que vous l'activiez. Windows stocke ce choix, pas PodWin.</value>
   </data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve">
     <value>Paramètre de démarrage</value>
   </data>
@@ -4204,6 +4210,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>{0}, ID du conteneur {1}</value>
     <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
   </data>
+  <data name="ResourceUsageRowName" xml:space="preserve">
+    <value>{0}, ID du conteneur {1}, CPU {2}, mémoire {3}</value>
+  </data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
     <value>CPU</value>
   </data>
@@ -4262,6 +4271,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
     <value>Utilisation en temps réel</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
   </data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation en temps réel</value>
@@ -5586,6 +5601,150 @@ Ports : {5}</value>
   </data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
     <value>Systèmes de base et bacs à sable d'agent</value>
+  </data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve">
+    <value>Runtime web officiel de Microsoft pour ASP.NET Core 10 LTS.</value>
+  </data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve">
+    <value>Environnement d’hébergement du runtime.</value>
+  </data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve">
+    <value>SDK officiel .NET 10 LTS pour générer et tester des applications C# sous Linux. Inclut PowerShell (pwsh).</value>
+  </data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve">
+    <value>Runtime officiel léger .NET 10 LTS pour applications console et services de travail.</value>
+  </data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve">
+    <value>Visionneuse OpenTelemetry locale et autonome pour les traces, les journaux et les métriques.</value>
+  </data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve">
+    <value>Microsoft SQL Server 2022 Developer Edition sous Linux (x64 uniquement). Nécessite une session avec plus de 2 Go de mémoire.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve">
+    <value>Votre acceptation des termes du contrat de licence SQL Server.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve">
+    <value>Mot de passe SA fort (8 caractères ou plus, complexité mixte).</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve">
+    <value>Identificateur de l’édition de SQL Server.</value>
+  </data>
+  <data name="StarterSummary_azurite" xml:space="preserve">
+    <value>Émulateur Stockage Azure. Utilise le compte de développement public de Microsoft : tout ce qui y accède sur ce PC peut lire et modifier ses données.</value>
+  </data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve">
+    <value>Image de base Azure Linux 3.0 minimale, maintenue par Microsoft.</value>
+  </data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve">
+    <value>Serveur HTTP et proxy inverse rapide et léger sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve">
+    <value>Serveur web et proxy inverse moderne à la configuration simple.</value>
+  </data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve">
+    <value>Le classique Apache HTTP Server (httpd) sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_prometheus" xml:space="preserve">
+    <value>Serveur de la CNCF pour collecter et interroger des métriques de séries chronologiques.</value>
+  </data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve">
+    <value>Base de données relationnelle open source sur Alpine Linux.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve">
+    <value>Mot de passe de superutilisateur du rôle postgres.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve">
+    <value>Nom du superutilisateur par défaut de la base de données.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve">
+    <value>Base de données initiale créée au démarrage.</value>
+  </data>
+  <data name="StarterSummary_redis_7" xml:space="preserve">
+    <value>Magasin clé-valeur en mémoire, cache et courtier de messages.</value>
+  </data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve">
+    <value>Magasin en mémoire open source de la Linux Foundation, compatible avec Redis.</value>
+  </data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve">
+    <value>Base de données relationnelle développée par la communauté et compatible avec MySQL.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe du compte root de MariaDB.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve">
+    <value>Base de données initiale à créer.</value>
+  </data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve">
+    <value>Serveur de base de données relationnelle MySQL 8.4 avec prise en charge à long terme.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe de l’utilisateur root de MySQL.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve">
+    <value>Base de données initiale à créer.</value>
+  </data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve">
+    <value>Serveur de base de données NoSQL orienté documents.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve">
+    <value>Nom d’utilisateur root. L’image en a besoin avec le mot de passe.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe root. L’image en a besoin avec le nom d’utilisateur.</value>
+  </data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve">
+    <value>Courtier de messages AMQP fourni avec la console de gestion web.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve">
+    <value>Nom d’utilisateur de gestion initial. Obligatoire, car sinon l’image créerait l’utilisateur guest.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve">
+    <value>Mot de passe de gestion initial. Obligatoire, car sinon l’image utiliserait le mot de passe bien connu guest.</value>
+  </data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve">
+    <value>Démon léger et distribué de mise en cache d’objets en mémoire.</value>
+  </data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve">
+    <value>Runtime officiel allégé Python 3.13, idéal pour les scripts et les bacs à sable d’agents.</value>
+  </data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve">
+    <value>Runtime officiel Node.js 22 LTS avec npm sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve">
+    <value>Compilateur et chaîne d’outils officiels de Go 1.27 sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve">
+    <value>Chaîne d’outils officielle Rust et Cargo sur Debian slim.</value>
+  </data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve">
+    <value>Runtime Java Adoptium OpenJDK 21 LTS sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_keycloak" xml:space="preserve">
+    <value>Fournisseur d’identité OIDC et OAuth2 local pour tester l’authentification des applications.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve">
+    <value>Nom d’utilisateur administrateur initial de Keycloak.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve">
+    <value>Mot de passe administrateur initial de Keycloak.</value>
+  </data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve">
+    <value>Base Linux très légère (~8 Mo) pour des tests rapides et des bacs à sable d’agents.</value>
+  </data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve">
+    <value>Image de base officielle Ubuntu 24.04 LTS pour les charges de travail Linux générales.</value>
+  </data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve">
+    <value>Image Debian 13 (Trixie) minimale avec les outils apt.</value>
+  </data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve">
+    <value>Minuscule image d’utilitaires UNIX en un seul binaire pour des vérifications rapides.</value>
+  </data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve">
+    <value>Image de base officielle Fedora Linux hébergée sur Quay.io.</value>
+  </data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve">
+    <value>Base Dev Container de Microsoft avec git et les outils CLI courants pour les agents de codage.</value>
   </data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
     <value>Image officielle Docker</value>

@@ -63,6 +63,16 @@ public sealed class CatalogLoadResult
     public CatalogRefusal? Refusal { get; }
     public bool IsLoaded => Catalog is not null;
 
+    /// <summary>
+    /// The same catalog with other texts for its items, for example in the language of the person. A refusal stays a refusal,
+    /// so a catalog that broke a rule never comes back this way.
+    /// </summary>
+    public CatalogLoadResult WithItems(Func<StarterImageItem, StarterImageItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return Catalog is { } catalog ? Loaded(catalog with { Items = [.. catalog.Items.Select(change)] }) : this;
+    }
+
     internal static CatalogLoadResult Loaded(SafeStartersCatalog catalog) => new(catalog, null);
 
     internal static CatalogLoadResult Refused(CatalogRefusalReason reason, string? itemId = null) =>

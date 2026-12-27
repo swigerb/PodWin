@@ -369,8 +369,7 @@ public sealed partial class ContainerResourceUsageViewModel
 
         var rows = samples
             .GroupBy(sample => sample.ID, StringComparer.Ordinal).Select(group => group.First())
-            .Select(sample => new ContainerResourceUsageRow(
-                sample.ID, sample.Name, CpuMetric(sample.CPUPerc), MemoryMetric(sample.MemUsage)))
+            .Select(SnapshotRow)
             .ToImmutableArray();
         Rows = rows;
         CaptureTime = timeProvider.GetUtcNow();

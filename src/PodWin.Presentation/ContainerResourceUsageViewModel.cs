@@ -18,10 +18,9 @@ public enum ContainerResourceUsageState
 }
 
 public sealed record ContainerResourceUsageRow(
-    string Id, string Name, string Cpu, string Memory)
+    string Id, string Name, string Cpu, string Memory, string AccessibleName)
 {
     public string ShortId { get; } = ContainersViewModel.ShortId(Id);
-    public string AccessibleName { get; } = $"{Name}, container ID {Id}, CPU {Cpu}, memory {Memory}";
 }
 
 public sealed record ContainerResourceUsageContext(
@@ -149,8 +148,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
                 return true;
             }
 
-            var rows = samples.Select(sample => new ContainerResourceUsageRow(
-                sample.ID, sample.Name, CpuMetric(sample.CPUPerc), MemoryMetric(sample.MemUsage))).ToImmutableArray();
+            var rows = samples.Select(SnapshotRow).ToImmutableArray();
             Rows = rows;
             CaptureTime = timeProvider.GetUtcNow();
             IsStale = false;
@@ -174,11 +172,23 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         }
     }
 
+    private ContainerResourceUsageRow SnapshotRow(ContainerStatsSample sample)
+    {
+        var cpu = CpuMetric(sample.CPUPerc);
+        var memory = MemoryMetric(sample.MemUsage);
+        return new(sample.ID, sample.Name, cpu, memory, string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("ResourceUsageRowName"), sample.Name, sample.ID, cpu, memory));
+    }
+
+    /// <summary>
+    /// WSLc writes a number with a point. The person reads it as the format of the region writes it, with the digits that
+    /// WSLc reported, like the memory beside it and the chart below it.
+    /// </summary>
     public string CpuMetric(string? value)
     {
         var text = value?.Trim();
-        return text is not null && CpuPattern().IsMatch(text) && TryParseNonnegative(text[..^1], out _)
-            ? text
+        return text is not null && CpuPattern().IsMatch(text) && TryParseNonnegative(text[..^1], out var cpu)
+            ? cpu.ToString(CultureInfo.CurrentCulture) + "%"
             : strings.GetString("ResourceUsageNotReported");
     }
 
@@ -201,6 +211,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         return string.Join(" / ", formatted);
     }
 
+    /// <summary>The copy is what the table shows, numbers in the format of the region included. It is not a format for programs.</summary>
     public string SnapshotText() => string.Join(
         Environment.NewLine,
         Rows.Select(row => string.Join("\t", row.Name, row.ShortId, row.Cpu, row.Memory)));

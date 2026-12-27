@@ -556,6 +556,8 @@ finite read.
   stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
   dialog opens again with the run going. PodWin remembers your interval until you close PodWin.
   It asks for the confirmation every time.
+* CPU, memory and the chart texts write numbers in the format of your region, for example
+  **12,5 GiB** in German. **Copy snapshot** copies what the table shows, so it uses that format too.
 * The next reading starts one interval after the previous one ended, so readings never overlap
   and a slow reading delays the next one. If PodWin is busy with another action on the session,
   it skips that reading and says so in a note. A skipped reading is not a failure.
@@ -647,7 +649,8 @@ the dialog opens on **Safe starters**.
 * **Safe starters** lists a short set of public images that PodWin ships. Each row names the
   image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
   Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
-  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  its exact reference. What an image is, and what its environment values are for, is in the
+  language of PodWin. Names and references are never translated. Use the filter box and the category buttons to narrow the list. The
   category buttons are one group, named **Starter categories**: Tab reaches it once, on the
   chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
   chooses it. A row can carry
