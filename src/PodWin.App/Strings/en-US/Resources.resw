@@ -15,6 +15,7 @@
   <data name="UserGuideDefaultSectionTitle" xml:space="preserve"><value>PodWin user guide</value></data>
   <data name="UserGuideLoading" xml:space="preserve"><value>Loading the packaged user guide...</value></data>
   <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted; HTTPS links open in your browser.</value></data>
+  <data name="UserGuideTopicPosition" xml:space="preserve"><value>Topic {0} of {1}</value></data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve"><value>No topics match "{0}".</value></data>
   <data name="UserGuideFailed" xml:space="preserve"><value>The packaged user guide could not be read. Keep the full PodWin installation together or reinstall it from your trusted source. Official Microsoft setup links remain available in the main window.</value></data>
   <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>

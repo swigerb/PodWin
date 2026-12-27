@@ -389,7 +389,8 @@ public sealed class UserGuideTests
             ["GuideContentColumn.Width"] = "0",
             ["GuideListRow.Height"] = "Auto",
             ["GuideContentRow.Height"] = "*",
-            ["FilterBox.(Grid.ColumnSpan)"] = "2",
+            ["FilterRow.(Grid.ColumnSpan)"] = "2",
+            ["TopicPosition.Visibility"] = "Visible",
             ["SectionList.(Grid.ColumnSpan)"] = "2",
             ["SectionList.ItemsPanel"] = "{StaticResource PodWinUserGuideCompactItemsPanel}",
             ["SectionList.ItemTemplate"] = "{StaticResource PodWinUserGuideCompactItemTemplate}",
@@ -449,6 +450,38 @@ public sealed class UserGuideTests
     }
 
     [Fact]
+    public async Task TheStripSaysWhichTopicOfHowManyIsSelectedAndNothingWithoutOne()
+    {
+        const string guide = "First\n-----\n\nalpha\n\nSecond\n------\n\nbeta\n\nThird\n-----\n\nalpha beta\n";
+        var model = new UserGuideViewModel(LocalizationTests.English, _ => Task.FromResult(guide));
+        Assert.Equal("", model.TopicPosition);
+        await model.LoadAsync(CancellationToken.None);
+        Assert.Equal("Topic 1 of 3", model.TopicPosition);
+
+        model.SelectedSection = model.VisibleSections[2];
+        Assert.Equal("Topic 3 of 3", model.TopicPosition);
+
+        model.Filter = "beta";
+        Assert.Equal(("Third", "Topic 2 of 2"), (model.SelectedSection!.Title, model.TopicPosition));
+
+        model.Filter = "no such words";
+        Assert.Equal("", model.TopicPosition);
+    }
+
+    [Fact]
+    public void TheSelectedTopicIsBroughtIntoViewOnEveryChoiceAndLayoutChangeWithoutTakingTheFocus()
+    {
+        var code = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var changed = Regex.Match(code, @"(?ms)^    private void Sections_SelectionChanged\(.*?^    \}").Value;
+        Assert.Contains("ScheduleSelectedTopicIntoView();", changed, StringComparison.Ordinal);
+        var layout = Regex.Match(code, @"(?ms)^    private void UpdateGuideLayout\(.*?^    \}").Value;
+        Assert.Contains("ScheduleSelectedTopicIntoView();", layout, StringComparison.Ordinal);
+        var bring = Regex.Match(code, @"(?ms)^    private void BringSelectedTopicIntoView\(.*?^    \}").Value;
+        Assert.Contains("HorizontalAlignmentRatio = 0.5", bring, StringComparison.Ordinal);
+        Assert.DoesNotContain("Focus(", bring, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UserGuideCompactFilterAndItemsUseTheAvailableWidth()
     {
         var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
@@ -470,7 +503,7 @@ public sealed class UserGuideTests
             (string?)style.Attribute("BasedOn"));
         Assert.Contains(style.Descendants(), e =>
             (string?)e.Attribute("Property") == "Padding" &&
-            (string?)e.Attribute("Value") == "{StaticResource PodWinListRowPadding}");
+            (string?)e.Attribute("Value") == "{StaticResource PodWinUserGuideCompactTopicPadding}");
         Assert.Contains(style.Descendants(), e =>
             (string?)e.Attribute("Property") == "HorizontalContentAlignment" &&
             (string?)e.Attribute("Value") == "Stretch");

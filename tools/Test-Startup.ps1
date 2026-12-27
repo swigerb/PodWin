@@ -1577,7 +1577,18 @@ try {
     if ($EmptyPicker) {
         $phase = 'disconnected empty session picker'
         Assert-EmptySessionPicker 'Disconnected with no external sessions'
+        Assert-SessionFlyoutButtonTexts 'Disconnected with no external sessions'
+        Save-DetailsScreenshot 'session-flyout-button-texts'
         Close-SessionFlyout
+        # The guide isn't localized, but the text that says how many topics it has is.
+        if ($Language) {
+            $phase = 'user guide topics in another language'
+            Open-AboutUserGuide
+            Assert-UserGuideTopicWhole -Last
+            Save-DetailsScreenshot 'user-guide-topics'
+            Close-Dialog 'User guide' 'AboutUserGuideLink'
+            Close-AboutUserGuide
+        }
     }
 
     if ($EmptyPicker -and -not $OwnedSession) {

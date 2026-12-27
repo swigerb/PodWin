@@ -44,6 +44,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>読むセクションを選択してください。画像は表示されません。HTTPS リンクはブラウザーで開きます。</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>トピック {0}/{1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>"{0}" に一致するトピックがありません。</value>
   </data>

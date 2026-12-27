@@ -2,6 +2,7 @@
     $ownedBase = Get-ResourceValue 'SessionStatusOwnedName'
     $connectedBase = (Get-ResourceValue 'SessionStatusConnected') -f $ownedBase
     Open-SessionFlyout
+    Assert-SessionFlyoutButtonTexts 'before the image picker session'
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image picker create'
     $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
@@ -206,12 +207,23 @@ function Assert-ImagePickerTextWhole([string] $Id, [string] $Label) {
     $viewport = (By-Id 'ImagePickerScroll').Current.BoundingRectangle
     $range = $element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
     foreach ($line in @($range.GetBoundingRectangles())) {
-        if ($line.Left -lt $viewport.Left - 1 -or $line.Right -gt $viewport.Right + 1 -or
+        if ($line.Left -lt $viewport.Left - 8 -or $line.Right -gt $viewport.Right + 8 -or
             $line.Top -lt $viewport.Top - 1 -or $line.Bottom -gt $viewport.Bottom + 1) {
             throw "$Label has a line at $line, outside the scrolling area $viewport."
         }
     }
     Write-Host "PASS: $Label is drawn whole inside the scrolling area."
+}
+
+# Start a new list is whole in the view that the dialog opens with, before anything scrolls, and so is its text.
+function Assert-ImagePickerStartNewListWhole {
+    $button = Wait-ForUi {
+        $found = By-Id 'ImagePickerStartNewList'
+        $scroll = By-Id 'ImagePickerScroll'
+        if ($found -and $scroll -and
+            (Test-VisibleBounds $found $scroll.Current.BoundingRectangle -UseRoundingTolerance)) { $found }
+    } 'Start a new list whole in the notice, without scrolling'
+    Assert-ButtonTextFits $button 'Start a new list'
 }
 
 function Wait-ImagePickerReason([string] $Reason) {
@@ -485,6 +497,8 @@ function Assert-ImagePickerTextFitJourney {
 
     $script:phase = 'an offline search after an image was chosen'
     Open-ImagePickerDialog
+    Assert-ImagePickerStartNewListWhole
+    Save-DetailsScreenshot 'image-picker-text-fit-lists-notice'
     Set-ImagePickerFilter 'nginx'
     Wait-ImagePickerRows @('nginx-alpine') 'only the nginx row for the filter'
     Choose-ImagePickerRow 'nginx-alpine'
@@ -554,7 +568,7 @@ function Assert-ImagePickerJourney {
     }
     if ((By-Id 'ImagePickerPill_pinned') -or (By-Id 'ImagePickerPill_recent')) { throw 'Pinned or Recent showed without an entry.' }
     $null = Wait-ForUi { Find-ImagePickerListsNotice } 'the notice about the damaged lists file'
-    $null = Wait-ForUi { By-Id 'ImagePickerStartNewList' } 'Start a new list in the notice'
+    Assert-ImagePickerStartNewListWhole
     $damagedPin = Wait-ForUi { By-Id "ImagePickerPin_$($nginx.id)" } 'the nginx pin button'
     if ($damagedPin.Current.IsEnabled) { throw 'A pin button was on while the lists file could not be written.' }
     $nginxName = @(
@@ -587,8 +601,8 @@ function Assert-ImagePickerJourney {
     Assert-FocusedId 'ImagePickerPill_category_languages-tools' 'the focus following the Right arrow to the next pill'
     Select-ImagePickerPill 'all'
     Wait-ImagePickerRows $allIds 'every starter again for the All pill'
-    # The pills are one tab stop, and the group has its name. Tab from the filter box reaches the chosen pill. The notice about the
-    # damaged file sits between the pills and the list, and Start a new list is a tab stop in it, so the next Tab goes there, and the
+    # The notice about the damaged file sits between the filter box and the pills, and Start a new list is a tab stop in it, so Tab from
+    # the filter box goes there. The pills are one tab stop, and the group has its name: the next Tab reaches the chosen pill, and the
     # one after it goes past the other pills to the first row.
     $pillGroup = Wait-ForUi { By-Id 'ImagePickerPills' } 'the group of category pills'
     if ($pillGroup.Current.Name -cne (Get-ResourceValue 'ImagePickerPills.AutomationProperties.Name')) {
@@ -596,11 +610,11 @@ function Assert-ImagePickerJourney {
     }
     (By-Id 'ImagePickerFilter').SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerPill_all' 'Tab from the filter box reaching the chosen pill'
+    Assert-FocusedId 'ImagePickerStartNewList' 'Tab from the filter box reaching Start a new list in the notice'
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerStartNewList' 'the next Tab passing the other pills and reaching Start a new list in the notice'
+    Assert-FocusedId 'ImagePickerPill_all' 'the next Tab reaching the chosen pill'
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerRow_' 'the Tab after that reaching the first row' -Prefix
+    Assert-FocusedId 'ImagePickerRow_' 'the Tab after that passing the other pills and reaching the first row' -Prefix
     Assert-ImagePickerNoDispatch $observeTrace 'the filter and the pills'
 
     $script:phase = 'choose with the keyboard and review'

@@ -45,6 +45,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>Elija una sección para leer. Las imágenes se omiten; los vínculos HTTPS se abren en el explorador.</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>Tema {0} de {1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>Ningún tema coincide con "{0}".</value>
   </data>

@@ -45,6 +45,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>Choisissez une section à lire. Les images sont omises ; les liens HTTPS s'ouvrent dans votre navigateur.</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>Rubrique {0} sur {1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>Aucun sujet ne correspond à « {0} ».</value>
   </data>

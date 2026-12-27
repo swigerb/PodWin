@@ -443,6 +443,8 @@ function Assert-DialogGeometryJourney {
                 throw 'The user guide text did not change after selecting the Getting started section.'
             }
 
+            Assert-UserGuideTopicWhole
+            if ($guideAttempt -eq 1) { Save-DetailsScreenshot "user-guide-topics-$theme" }
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
             Assert-FocusedId 'UserGuideText' "$theme user guide text before its hyperlink (open $guideAttempt)"
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)

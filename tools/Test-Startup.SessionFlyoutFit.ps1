@@ -1,4 +1,20 @@
-﻿function Assert-SessionFlyoutFit([string] $Label) {
+﻿# Every button that the open flyout shows draws its whole text, in every language and at every text size. The buttons share two columns,
+# and the flyout scrolls, so each one is scrolled into view before it is measured.
+function Assert-SessionFlyoutButtonTexts([string] $Label) {
+    $measured = 0
+    foreach ($id in 'ConnectButton', 'SwitchSessionButton', 'ObserveOwnedSessionButton', 'DisconnectButton', 'CreateOwnedSessionButton',
+        'RemoveEmptySessionRoot', 'ReconnectOwnedSessionButton', 'CheckAgainButton', 'DiscoverButton', 'TerminateOwnedSessionButton',
+        'WatchSessionEventsButton') {
+        if (-not (Find-SessionFlyoutElement $id)) { continue }
+        Scroll-ElementIntoView (Find-SessionFlyoutElement $id) "$Label $id"
+        $button = Wait-ForUi { Find-VisibleSessionFlyoutElement $id } "$Label $id in view"
+        Assert-ButtonTextFits $button "$id ($Label)"
+        $measured++
+    }
+    if ($measured -eq 0) { throw "$Label shows no button to measure." }
+}
+
+function Assert-SessionFlyoutFit([string] $Label) {
     $flyoutReopened = $false
     while ($true) {
         $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Label SessionFlyout visible"

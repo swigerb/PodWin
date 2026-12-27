@@ -33,6 +33,10 @@ public sealed partial class UserGuideViewModel(
     public partial UserGuideSection? SelectedSection { get; set; }
     public int SelectedSectionIndex { get; private set; }
 
+    /// <summary>"Topic 3 of 24" for the compact strip, which can't show all topics at once. Empty while no topic is selected.</summary>
+    [ObservableProperty]
+    public partial string TopicPosition { get; private set; } = "";
+
     public bool HasSections => Sections.Count > 0;
 
     public string SelectedSectionText => SelectedSection?.Text ?? "";
@@ -147,17 +151,19 @@ public sealed partial class UserGuideViewModel(
 
     private void UpdateSelectedSectionIndex(UserGuideSection? value)
     {
-        if (value is null)
-        {
-            SelectedSectionIndex = 0;
-            return;
-        }
-        for (var index = 0; index < VisibleSections.Count; index++)
+        var index = IndexOfVisible(value);
+        SelectedSectionIndex = Math.Max(index, 0);
+        TopicPosition = index < 0
+            ? ""
+            : string.Format(CultureInfo.CurrentCulture,
+                strings.GetString("UserGuideTopicPosition"), index + 1, VisibleSections.Count);
+    }
+
+    private int IndexOfVisible(UserGuideSection? value)
+    {
+        for (var index = 0; value is not null && index < VisibleSections.Count; index++)
             if (ReferenceEquals(VisibleSections[index], value))
-            {
-                SelectedSectionIndex = index;
-                return;
-            }
-        SelectedSectionIndex = 0;
+                return index;
+        return -1;
     }
 }

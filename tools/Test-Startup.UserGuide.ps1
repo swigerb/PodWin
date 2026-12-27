@@ -31,6 +31,65 @@ function Close-AboutUserGuide {
     }
 }
 
+# The selected topic lies wholly inside the list or the strip of topics, with its whole text. The strip can't show all topics, so
+# a text beside the filter says which topic of how many this is. -Last goes to the last topic first with End, the one farthest
+# from the start of the strip.
+function Assert-UserGuideTopicWhole([switch] $Last) {
+    if ($Last) {
+        if (-not ('PodWinSmoke.Keyboard' -as [type])) { Initialize-KeyboardInput }
+        # The dialog gives its first focus to the selected topic, and End goes from there to the last one.
+        $null = Wait-ForUi {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $sections = By-Id 'UserGuideSections'
+            if ($sections -and $focused -and $focused.Current.ClassName -eq 'ListViewItem' -and
+                (Test-ElementWithin $focused $sections)) { $focused }
+        } 'the focus on a topic of the user guide'
+        Send-Chord ([uint16[]] @()) ([uint16] 0x23)
+    }
+    $script:userGuideTopicDiagnostic = 'nothing measured'
+    $script:userGuideTopicBounds = [System.Windows.Rect]::Empty
+    try {
+        $topic = Wait-ForUi {
+            $sections = By-Id 'UserGuideSections'
+            if (-not $sections) { return }
+            $selected = @($sections.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+            if ($selected.Count -ne 1) { return }
+            $bounds = $selected[0].Current.BoundingRectangle
+            $settled = $bounds -eq $script:userGuideTopicBounds
+            $script:userGuideTopicBounds = $bounds
+            $view = $sections.Current.BoundingRectangle
+            $script:userGuideTopicDiagnostic = "Topic=$($selected[0].Current.Name); Bounds=$bounds; List=$view"
+            if ($settled -and (Test-VisibleBounds $selected[0] $view -UseRoundingTolerance)) { $selected[0] }
+        } 'the selected topic wholly inside the list of topics'
+    }
+    catch {
+        [Console]::Error.WriteLine("UserGuideTopicFailed; $script:userGuideTopicDiagnostic")
+        throw
+    }
+    Assert-ButtonTextFits $topic "the topic $($topic.Current.Name)"
+    $view = (By-Id 'UserGuideSections').Current.BoundingRectangle
+    $position = By-Id 'UserGuideTopicPosition'
+    if ((Get-UserGuideStripDirection (By-Id 'UserGuideSections')) -eq [uint16] 0x28) {
+        if ($position) { throw 'The wide layout of the user guide shows the text that says which topic this is.' }
+        Write-Host "PASS: the topic $($topic.Current.Name) is whole in the list of topics."
+        return
+    }
+    if (-not $position) { throw 'The strip of topics shows no text that says how many topics there are.' }
+    $format = [regex]::Escape((Get-ExpectedUiText (Get-ResourceValue 'UserGuideTopicPosition')))
+    $pattern = '^' + $format.Replace('\{0}', '(?<index>\d+)').Replace('\{1}', '(?<count>\d+)') + '$'
+    $match = [regex]::Match($position.Current.Name, $pattern)
+    if (-not $match.Success -or [int] $match.Groups['count'].Value -lt 2 -or
+        ($Last -and $match.Groups['index'].Value -cne $match.Groups['count'].Value)) {
+        throw "The strip of topics says '$($position.Current.Name)'."
+    }
+    Assert-TextElementFits $position 'the text that says which topic this is'
+    if ($position.Current.BoundingRectangle.IntersectsWith((By-Id 'UserGuideFilter').Current.BoundingRectangle) -or
+        -not (Test-RectInside $position.Current.BoundingRectangle $window.Current.BoundingRectangle)) {
+        throw 'The text that says which topic this is overlaps the filter or leaves the window.'
+    }
+    Write-Host "PASS: the topic $($topic.Current.Name) is whole in the strip $view, which says '$($position.Current.Name)'."
+}
+
 # The guide that the app under test shows. The payload ships it at <exe folder>\docs\user-guide.rst and has no docs
 # folder beside tools\, so the harness reads that file, in the VM and on the hosted runner alike.
 function Get-ShippedUserGuidePath { Join-Path (Split-Path -Parent $path) 'docs\user-guide.rst' }
