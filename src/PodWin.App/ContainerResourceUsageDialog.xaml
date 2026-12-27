@@ -17,7 +17,7 @@
         <ScrollViewer x:Name="DialogScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="ContainerResourceUsageScroll">
-            <Grid x:Name="DialogContent" RowSpacing="{StaticResource PodWinSpaceMedium}">
+            <Grid x:Name="DialogContent" Margin="{StaticResource PodWinScrollBarGutter}" RowSpacing="{StaticResource PodWinSpaceMedium}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
