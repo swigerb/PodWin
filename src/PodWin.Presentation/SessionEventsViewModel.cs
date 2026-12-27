@@ -52,8 +52,11 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     public string TargetId => target.Id.ToString(CultureInfo.CurrentCulture);
     [NotifyPropertyChangedFor(nameof(CanPause))]
     [ObservableProperty] private bool isRunning;
+    /// <summary>A watch was started in this dialog, so there is something to explain about it.</summary>
+    [ObservableProperty] private bool hasStarted;
     [NotifyPropertyChangedFor(nameof(CanCopyEvents))]
     [ObservableProperty] private bool hasNoEvents = true;
+    [NotifyPropertyChangedFor(nameof(ShowsCapNotice))]
     [ObservableProperty] private bool discardedOlderEvents;
     [ObservableProperty] private bool isStreamWarningVisible;
     [ObservableProperty] private string status = "";
@@ -69,6 +72,8 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private long newWhilePausedCount;
     /// <summary>Events that arrived during the pause and were dropped because the buffer limit was reached.</summary>
     [NotifyPropertyChangedFor(nameof(PausedDroppedNote))]
+    [NotifyPropertyChangedFor(nameof(PausedDroppedSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowsCapNotice))]
     [NotifyPropertyChangedFor(nameof(HasPausedDropped))]
     [ObservableProperty] private long droppedWhilePausedCount;
 
@@ -138,6 +143,20 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 
     public string PauseHelpText => strings.GetString("SessionEventsPauseHelp");
     public bool HasPausedDropped => DroppedWhilePausedCount > 0;
+
+    /// <summary>One short note stands beside the status. Events dropped during the pause matter more than the limit.</summary>
+    public bool ShowsCapNotice => DiscardedOlderEvents && !HasPausedDropped;
+
+    public string CapSummary => string.Format(CultureInfo.CurrentCulture, strings.GetString("SessionEventsCapShort"), EventCapacity);
+
+    /// <summary>The fact, in a few words beside the status. The reason is in <see cref="PausedDroppedNote"/>.</summary>
+    public string PausedDroppedSummary => DroppedWhilePausedCount switch
+    {
+        0 => "",
+        1 => strings.GetString("SessionEventsPausedDroppedShortOne"),
+        _ => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("SessionEventsPausedDroppedShort"), DroppedWhilePausedCount)
+    };
 
     public string PausedDroppedNote => DroppedWhilePausedCount switch
     {
@@ -256,6 +275,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             subscription = watch;
             await DispatchAsync(() =>
             {
+                HasStarted = true;
                 IsRunning = true;
                 Status = strings.GetString("SessionEventsWatchingStatus");
                 EmptyMessage = strings.GetString("SessionEventsWatchingEmpty");
