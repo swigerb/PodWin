@@ -13,7 +13,17 @@ namespace PodWin.App.Controls;
 /// </summary>
 internal static class FocusedRowReveal
 {
-    public static void Attach(ListView list) =>
+    public static void Attach(ListView list)
+    {
+        // WinUI glides to the control that takes the focus. A glide that still runs would move the row out of its place again.
+        var panelFound = false;
+        list.ContainerContentChanging += (_, _) =>
+        {
+            if (panelFound || list.ItemsPanelRoot is not { } panel)
+                return;
+            panelFound = true;
+            panel.BringIntoViewRequested += (_, args) => args.AnimationDesired = false;
+        };
         list.GotFocus += (_, args) =>
         {
             if (args.OriginalSource is not UIElement { FocusState: not FocusState.Pointer } focused ||
@@ -23,6 +33,7 @@ internal static class FocusedRowReveal
             list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
                 AppShutdown.Run(list, () => Show(list, focused)));
         };
+    }
 
     private static void Show(ListView list, UIElement focused)
     {
