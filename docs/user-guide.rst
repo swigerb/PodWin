@@ -690,7 +690,8 @@ the dialog opens on **Safe starters**.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons says which image **Review pull…** will review, or why that button
-is off. If the image has no build for this PC, the line says so in a few words, for example
+is off. A search or look-up that fails doesn't change an image that you chose before it. The
+line then says **Still chosen** in front of that image, and **Review pull…** acts on it. If the image has no build for this PC, the line says so in a few words, for example
 "x64 only. This PC uses ARM64, so it may not run.", and **Review pull…** stays on because you
 may want the image anyway. The review says it in full and shows the digest. When the window
 and the text size leave the list less than one whole row, PodWin moves that short note to the
@@ -803,7 +804,9 @@ start the pull, or **Cancel** to stop without changes. If the image or the sessi
 that dialog is open, PodWin starts nothing and asks again.
 While a pull runs, the pull status area below the toolbar shows a progress bar and the
 layer progress. A pull never reads the list on its own, so its result offers
-**Refresh inventory** and the list is marked as last known until you refresh it.
+**Refresh inventory** and the list is marked as last known until you refresh it. If the list
+has no images to show, it says **Pulled. Refresh to show the image.** If that refresh fails,
+the image is still pulled, and PodWin doesn't pull it again.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh

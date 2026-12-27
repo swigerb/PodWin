@@ -186,11 +186,19 @@ public sealed class ManagedPolicyHarnessTests
         Assert.Matches("^-[A-Z][A-Za-z]+( +-?[A-Za-z0-9.-]+)*$", "-ManagedPolicy -MinimumSize");
 
         // The plan splits the list into jobs of at most $size scenarios for each of the three modes of a push (100% text, 200%
-        // text and 200% text in High Contrast). The cost page says how many jobs that is, beside the four of Build and test.
+        // text and 200% text in High Contrast), and a push adds one job at 100% text in High Contrast. The cost page says how many jobs that is, beside the four of Build and test.
         var list = Regex.Match(workflow, @"\$all = @\((?<body>.*?)\n {10}\)", RegexOptions.Singleline).Groups["body"].Value;
         var scenarios = Regex.Matches(list, @"'(?<name>[^']+)'").Select(match => match.Groups["name"].Value).ToArray();
         var size = int.Parse(Regex.Match(workflow, @"\$size = (?<size>\d+)").Groups["size"].Value, CultureInfo.InvariantCulture);
-        var jobs = 3 * (int)Math.Ceiling(scenarios.Length / (double)size);
+        var modes = Regex.Match(workflow, @"MODES: \$\{\{ inputs\.modes \|\| '(?<modes>[^']+)'").Groups["modes"].Value.Split(',');
+        var contrast = Regex.Match(workflow,
+            @"if \(\$env:GITHUB_EVENT_NAME -ceq 'push'\) \{\s+\$contrast = (?<list>[^\n]+)\n\s+\$jobs \+= @\{ mode = 'HighContrast'; part = 1;");
+        var extra = Regex.Matches(contrast.Groups["list"].Value, "'([^']+)'").Select(match => match.Groups[1].Value).ToArray();
+        Assert.Contains("-SandboxDestinations", extra);
+        Assert.DoesNotContain("HighContrast", modes);
+        Assert.All(extra, name => Assert.Contains(name, scenarios));
+        Assert.True(extra.Length <= size);
+        var jobs = modes.Length * (int)Math.Ceiling(scenarios.Length / (double)size) + 1;
         var cost = Regex.Replace(File.ReadAllText(Path.Combine(SourceTree.Root(), "docs", "ci-cost.rst")), @"\s+", " ");
 
         Assert.Equal(scenarios.Length, scenarios.Distinct(StringComparer.Ordinal).Count());

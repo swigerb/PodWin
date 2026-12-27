@@ -44,6 +44,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>読むセクションを選択してください。画像は表示されません。HTTPS リンクはブラウザーで開きます。</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>トピック {0}/{1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>"{0}" に一致するトピックがありません。</value>
   </data>
@@ -5844,6 +5847,9 @@ ID: {1}
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>プルするイメージ: {0}</value>
   </data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve">
+    <value>引き続き選択中: {0}</value>
+  </data>
   <data name="ImagePickerReasonChoose" xml:space="preserve">
     <value>続行するには、イメージを選択してください。</value>
   </data>
@@ -7215,6 +7221,15 @@ ID: {1}
   </data>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve">
     <value>前回の一覧に、フィルターに一致するイメージはありません。</value>
+  </data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve">
+    <value>プルしました。イメージを表示するには更新してください。</value>
+  </data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve">
+    <value>プルは成功しました。PodWin はその後、イメージの一覧を読み取っていません。</value>
+  </data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve">
+    <value>インベントリを更新</value>
   </data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve">
     <value>イメージなし</value>

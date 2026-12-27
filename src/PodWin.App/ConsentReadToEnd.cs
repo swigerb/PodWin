@@ -27,6 +27,9 @@ internal sealed class ConsentReadToEnd : IDisposable
     private bool opened;
     private bool disposed;
     private string? helpTextBeforeHint;
+#if PODWIN_UI_SMOKE
+    private string recorded = "";
+#endif
 
     private ConsentReadToEnd(ContentDialog dialog, ConsentLayoutView view, ConsentContent content)
     {
@@ -125,6 +128,9 @@ internal sealed class ConsentReadToEnd : IDisposable
         }
         if (laidOut && !hinted)
             ShowHint();
+#if PODWIN_UI_SMOKE
+        Record();
+#endif
     }
 
     // The viewers are the consent view's own and every one that the dialog puts around it.
@@ -190,8 +196,30 @@ internal sealed class ConsentReadToEnd : IDisposable
             if (content.ReadToEndDone.Length > 0)
                 view.ShowReadToEnd(content.ReadToEndDone, announce: true);
         }
+#if PODWIN_UI_SMOKE
+        Record();
+#endif
         Dispose();
     }
+
+#if PODWIN_UI_SMOKE
+    // What the gate saw, all of it in one layout pass: the scenarios print it, because UI Automation reads each of these at a
+    // different moment. It holds numbers and states only. The consent view's own viewer, the first one, carries it.
+    private void Record()
+    {
+        if (viewers.Count == 0)
+            return;
+        var facts = FormattableString.Invariant(
+            $"ConsentRead;Primary={dialog.IsPrimaryButtonEnabled};Hinted={hinted};Open={gate.IsOpen}");
+        foreach (var viewer in viewers)
+            facts += FormattableString.Invariant(
+                $";{viewer.Name}:Viewport={viewer.ViewportHeight},Extent={viewer.ExtentHeight},Scrollable={viewer.ScrollableHeight},Offset={viewer.VerticalOffset},End={EndBottomIn(viewer)}");
+        if (facts == recorded)
+            return;
+        recorded = facts;
+        AutomationProperties.SetItemStatus(viewers[0], facts);
+    }
+#endif
 
     private Button? FindPrimaryButton()
     {
