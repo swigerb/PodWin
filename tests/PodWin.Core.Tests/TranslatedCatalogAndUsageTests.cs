@@ -95,7 +95,7 @@ public sealed class TranslatedCatalogAndUsageTests
     public void AStarterWithoutATranslationKeepsItsEnglishTextAndARefusalStaysARefusal(bool lookupThrows)
     {
         var nothing = new ResourceStrings(_ => lookupThrows
-            ? throw new System.Runtime.InteropServices.COMException("NamedResource Not Found.", unchecked((int)0x80073B17))
+            ? throw System.Runtime.InteropServices.Marshal.GetExceptionForHR(unchecked((int)0x80073B17))!
             : "");
         var english = Shipped().Catalog!;
 
@@ -112,7 +112,7 @@ public sealed class TranslatedCatalogAndUsageTests
     [Fact]
     public void AnyOtherFailureOfTheLoaderIsNotTakenForAMissingText()
     {
-        var broken = new ResourceStrings(_ => throw new System.Runtime.InteropServices.COMException("Broken.", unchecked((int)0x80004005)));
+        var broken = new ResourceStrings(_ => throw System.Runtime.InteropServices.Marshal.GetExceptionForHR(unchecked((int)0x80004005))!);
         Assert.Throws<System.Runtime.InteropServices.COMException>(() => broken.GetString("StarterSummary_prometheus"));
     }
 
