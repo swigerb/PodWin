@@ -68,7 +68,7 @@ public sealed class VersionPinContractTests
 
     // These hold the version of the Squad CLI, which can be the same as one of PodWin.
     private static readonly HashSet<string> filesWithTheVersionOfAnotherProduct =
-        new(StringComparer.OrdinalIgnoreCase) { ".mcp.json", ".github/agents/squad.agent.md" };
+        new(StringComparer.OrdinalIgnoreCase) { ".mcp.json", ".github/agents/squad.agent.md", ".claude/agents/squad.md" };
 
     // Each entry is keyed by file and a line regex (never a line number) and states how many
     // lines it must match, so a removed or added allowlisted line is itself a failure.
