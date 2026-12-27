@@ -37,13 +37,17 @@ function Close-AboutUserGuide {
 function Assert-UserGuideTopicWhole([switch] $Last) {
     if ($Last) {
         if (-not ('PodWinSmoke.Keyboard' -as [type])) { Initialize-KeyboardInput }
-        # The dialog gives its first focus to the selected topic, and End goes from there to the last one.
+        # End goes from the selected topic to the last one. The -DialogGeometry journey checks that the dialog gives its first focus to
+        # that topic; here the step puts it there itself.
         $null = Wait-ForUi {
-            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
             $sections = By-Id 'UserGuideSections'
-            if ($sections -and $focused -and $focused.Current.ClassName -eq 'ListViewItem' -and
-                (Test-ElementWithin $focused $sections)) { $focused }
-        } 'the focus on a topic of the user guide'
+            if (-not $sections) { return }
+            $selected = @($sections.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+            if ($selected.Count -ne 1) { return }
+            $selected[0].SetFocus()
+            Start-Sleep -Milliseconds 200
+            if ($selected[0].Current.HasKeyboardFocus) { $selected[0] }
+        } 'the focus on the selected topic of the user guide'
         Send-Chord ([uint16[]] @()) ([uint16] 0x23)
     }
     $script:userGuideTopicDiagnostic = 'nothing measured'
