@@ -1,6 +1,7 @@
 using Microsoft.WSL.Containers;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -9,7 +10,8 @@ internal sealed class SdkSessionOwnerFactory(
     IRunFolderChecker folders,
     IHostPortReader ports,
     ICommandRunner commandRunner,
-    IRunEnvironmentFileStore environmentFiles) : ISessionOwnerFactory
+    IRunEnvironmentFileStore environmentFiles,
+    OperationLog log) : ISessionOwnerFactory
 {
     public void EnsureCreateCapability()
     {
@@ -32,7 +34,7 @@ internal sealed class SdkSessionOwnerFactory(
             MemorySizeInMB = request.MemorySizeInMB,
             Timeout = TimeSpan.FromSeconds(90),
             EnableGpu = false
-        }), channelCapabilities, folders, ports, commandRunner, environmentFiles);
+        }), channelCapabilities, folders, ports, commandRunner, environmentFiles, log);
     }
 
     private static void RequireCapability(
@@ -91,6 +93,7 @@ internal sealed class SdkSessionOwnerFactory(
         private readonly IHostPortReader ports;
         private readonly ICommandRunner commandRunner;
         private readonly IRunEnvironmentFileStore environmentFiles;
+        private readonly OperationLog log;
         private readonly SessionTerminationHandler terminationHandler;
 
         public Owner(
@@ -99,7 +102,8 @@ internal sealed class SdkSessionOwnerFactory(
             IRunFolderChecker folders,
             IHostPortReader ports,
             ICommandRunner commandRunner,
-            IRunEnvironmentFileStore environmentFiles)
+            IRunEnvironmentFileStore environmentFiles,
+            OperationLog log)
         {
             this.session = session;
             this.channelCapabilities = channelCapabilities;
@@ -107,14 +111,15 @@ internal sealed class SdkSessionOwnerFactory(
             this.ports = ports;
             this.commandRunner = commandRunner;
             this.environmentFiles = environmentFiles;
+            this.log = log;
             terminationHandler = _ => Terminated?.Invoke();
             session.Terminated += terminationHandler;
         }
 
         public event Action? Terminated;
 
-        public void Start() => session.Start();
-        public void Terminate() => session.Terminate();
+        public void Start() => log.Watch(WslcSdkWork.StartSession, session.Start);
+        public void Terminate() => log.Watch(WslcSdkWork.EndSession, session.Terminate);
 
         public async Task PullImageAsync(ImagePullRequest request, IProgress<ImagePullProgress> progress,
             CancellationToken cancellationToken)
@@ -124,14 +129,16 @@ internal sealed class SdkSessionOwnerFactory(
             RequireCapability(RuntimeOperation.PullImage, channelCapabilities);
             try
             {
-                var operation = session.PullImageAsync(new PullImageOptions(request.Reference));
+                var operation = log.Begin(
+                    WslcSdkWork.PullImage, () => session.PullImageAsync(new PullImageOptions(request.Reference)));
                 try
                 {
                     operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
                         (int)update.Status, update.CurrentBytes, update.TotalBytes));
                     // Do not pass the token to AsTask: cancellation must not release the owner
                     // while the SDK's blocking registry operation is still in flight.
-                    await ImagePullCompletion.WaitAsync(operation.AsTask(), operation.Cancel, cancellationToken);
+                    await ImagePullCompletion.WaitAsync(
+                        log.WatchAsync(WslcSdkWork.PullImage, operation.AsTask()), operation.Cancel, cancellationToken);
                 }
                 finally { operation.Close(); }
             }
@@ -153,14 +160,15 @@ internal sealed class SdkSessionOwnerFactory(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!stillCurrent())
                     return ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
-                var operation = session.LoadImageAsync(stagedPath);
+                var operation = log.Begin(WslcSdkWork.LoadImage, () => session.LoadImageAsync(stagedPath));
                 dispatched = true;
                 try
                 {
                     operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
                         (int)update.Status, update.CurrentBytes, update.TotalBytes));
                     // Never pass the token to AsTask: the owner stays held until native settlement.
-                    return await ImageLoadCompletion.SettleAsync(operation.AsTask(), operation.Cancel, cancellationToken)
+                    return await ImageLoadCompletion.SettleAsync(
+                            log.WatchAsync(WslcSdkWork.LoadImage, operation.AsTask()), operation.Cancel, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 finally { operation.Close(); }
@@ -187,7 +195,7 @@ internal sealed class SdkSessionOwnerFactory(
                         () => OrdinaryContainerRunExecutor.RunAsync(
                             plan,
                             OrdinaryRunRelease.Production,
-                            () => CreateRunSession(plan),
+                            () => RunLogging.Observe(CreateRunSession(plan), plan, log),
                             TimeProvider.System,
                             cancellationToken,
                             folders,

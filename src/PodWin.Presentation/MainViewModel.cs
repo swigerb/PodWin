@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using PodWin.Core;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.Presentation;
 
@@ -151,9 +152,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Runtime discovery completed.")]
+    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = LogTemplates.DiscoveryCompleted)]
     private static partial void DiscoveryCompleted(ILogger logger);
 
-    [LoggerMessage(EventId = 1002, Level = LogLevel.Warning, Message = "Runtime discovery failed. HResult={HResult}.")]
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Warning, Message = LogTemplates.DiscoveryFailed)]
     private static partial void DiscoveryFailed(ILogger logger, int hresult);
 }

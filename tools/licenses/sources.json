@@ -15,6 +15,11 @@
     "packages": ["ModelContextProtocol", "ModelContextProtocol.Core"],
     "version": "2.4.0"
   },
+  "Serilog.txt": {
+    "url": "https://raw.githubusercontent.com/serilog/serilog/4591c03ab076027498ce064ed89b549e9979f0a6/LICENSE",
+    "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
+    "packages": ["Serilog", "Serilog.Extensions.Logging", "Serilog.Sinks.File"]
+  },
   "Velopack.txt": {
     "url": "https://raw.githubusercontent.com/velopack/velopack/92d6a1c91716729d449034df5c50307dcce39493/LICENSE",
     "sha256": "91845db83551c877ebbb1118e0fb92e4e527290d23b995c55dcd438b3293943f"

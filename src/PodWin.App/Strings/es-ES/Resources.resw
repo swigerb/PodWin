@@ -3553,7 +3553,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Privacidad</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Los diagnósticos locales solo contienen nombres de operación fijos, marcas de tiempo y códigos de error numéricos. Se conservan hasta tres archivos de 256 KiB; no se carga nada.</value>
+    <value>Los registros contienen los mensajes de error de WSLc con rutas de carpetas, identificadores y nombres reales, pero sin contraseñas, valores de entorno, argumentos de ejecución ni su nombre de usuario de Windows. Los archivos se conservan hasta 14 días; no se carga nada.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin no envía telemetría ni conserva registros de contenedores. La salida de los contenedores puede contener secretos; revísela antes de compartirla.</value>
