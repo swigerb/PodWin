@@ -2334,6 +2334,7 @@ Metadata:
   <data name="ImagePickerListsStartFailed" xml:space="preserve"><value>PodWin couldn't start a new list. Try again.</value></data>
   <data name="ImagePickerListsStarted" xml:space="preserve"><value>Started a new list.</value></data>
   <data name="ImagePickerChosenLine" xml:space="preserve"><value>Image to pull: {0}</value></data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve"><value>Still chosen: {0}</value></data>
   <data name="ImagePickerReasonChoose" xml:space="preserve"><value>Choose an image to continue.</value></data>
   <data name="ImagePickerReasonEnter" xml:space="preserve"><value>Enter an image reference to continue.</value></data>
   <data name="ImagePickerSourceMcr" xml:space="preserve"><value>Microsoft Artifact Registry</value></data>

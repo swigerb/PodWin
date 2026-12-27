@@ -531,6 +531,112 @@ public sealed class ImagePickerLookupTests
     }
 
     [Fact]
+    public async Task AFailedSearchKeepsTheEarlierChoiceSaysSoAndReviewStaysOnForExactlyThatReference()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (query, _, _) => query == "offline"
+            ? throw new RegistryLookupException(RegistryFailure.Offline)
+            : Task.FromResult(LiveFixture.Repositories(false, "prometheus/prometheus"));
+        await live.AllowAsync(quayHost);
+        const string nginx = "docker.io/library/nginx:alpine";
+        live.Picker.Choose(live.Fixture.Row("nginx-alpine"));
+        live.Select(ImagePickerSource.Quay);
+        var spoken = new List<string>();
+        var review = new List<string>();
+        var prefixes = new List<string>();
+        live.Picker.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ImagePickerViewModel.LiveAnnouncement))
+                spoken.Add(live.Picker.LiveAnnouncement);
+            else if (args.PropertyName == nameof(ImagePickerViewModel.ReviewAnnouncement))
+                review.Add(live.Picker.ReviewAnnouncement);
+            else if (args.PropertyName == nameof(ImagePickerViewModel.ReviewReferencePrefix))
+                prefixes.Add(live.Picker.ReviewReferencePrefix);
+        };
+        Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);
+
+        live.Picker.LiveQuery = "offline";
+        await live.Picker.SearchAsync();
+
+        const string offline = "PodWin couldn't reach Quay.io. Check your network connection, then try again.";
+        Assert.Equal(offline, live.Picker.Live.Status);
+        Assert.Equal(("Still chosen: ", nginx), (live.Picker.ReviewReferencePrefix, live.Picker.ReviewReference));
+        Assert.Equal(["Still chosen: "], prefixes);
+        Assert.True(live.Picker.CanReview);
+        Assert.Equal(nginx, live.Pull.Reference);
+        Assert.Equal(nginx, live.Pull.ChosenFacts!.Reference);
+        // The advice and the earlier choice are one announcement, so neither cuts the other off. The search is not retried.
+        Assert.Equal(["Searching Quay.io…", $"{offline} Still chosen: {nginx}"], spoken);
+        Assert.Empty(review);
+        Assert.Equal(["search:offline:1"], live.Quay.Calls);
+
+        // The failure belongs to that registry: another choice of From shows none.
+        live.Select(ImagePickerSource.SafeStarters);
+        Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);
+        live.Select(ImagePickerSource.Quay);
+        Assert.Equal("Still chosen: ", live.Picker.ReviewReferencePrefix);
+
+        live.Picker.LiveQuery = "prom";
+        await live.Picker.SearchAsync();
+        Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);
+    }
+
+    [Fact]
+    public async Task AChoiceMadeAfterTheFailureIsNotCalledTheEarlierOneAndWithoutAChoiceTheLineAsksForOne()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (_, _, _) => throw new RegistryLookupException(RegistryFailure.Offline);
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        live.Picker.LiveQuery = "offline";
+        await live.Picker.SearchAsync();
+
+        Assert.Equal("Choose an image to continue.", live.Picker.ReviewReason);
+        Assert.False(live.Picker.CanReview);
+        Assert.False(live.Picker.KeepsEarlierChoice);
+        Assert.DoesNotContain("Still chosen", live.Picker.LiveAnnouncement, StringComparison.Ordinal);
+
+        live.Pull.Reference = "quay.io/prometheus/prometheus:latest";
+
+        Assert.True(live.Picker.CanReview);
+        Assert.Equal("Image to pull: ", live.Picker.ReviewReferencePrefix);
+    }
+
+    [Fact]
+    public void TheStatusOfARegistryWrapsBecauseItsColumnTakesTheWidthThatIsLeft()
+    {
+        var dialog = System.Xml.Linq.XDocument.Load(
+            Path.Combine(AppContext.BaseDirectory, "AppSource", "ImagePullDialog.xaml"));
+        var status = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePickerLiveStatus");
+
+        Assert.Equal("Wrap", (string?)status.Attribute("TextWrapping"));
+        Assert.Null(status.Attribute("MaxLines"));
+        Assert.Null(status.Attribute("TextTrimming"));
+        // A horizontal panel gives its children unlimited width, and then a text never wraps.
+        Assert.DoesNotContain(status.Ancestors(), element => (string?)element.Attribute("Orientation") == "Horizontal");
+        var row = status.Parent!;
+        Assert.Equal("Grid", row.Name.LocalName);
+        Assert.Equal(["Auto", "*"], row.Descendants().Where(element => element.Name.LocalName == "ColumnDefinition")
+            .Select(element => (string?)element.Attribute("Width")));
+        Assert.Equal("1", (string?)status.Attribute("Grid.Column"));
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageSaysThatTheChoiceIsTheEarlierOneInItsOwnWords(string locale)
+    {
+        var table = OperationOutcomeTests.Resources(locale);
+
+        Assert.EndsWith("{0}", table["ImagePickerStillChosenLine"], StringComparison.Ordinal);
+        Assert.NotEqual(table["ImagePickerChosenLine"], table["ImagePickerStillChosenLine"]);
+    }
+
+    [Fact]
     public async Task ARateLimitedAnswerSaysWhenToTryAgainAsATimeOfDayAndRetriesNothing()
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));

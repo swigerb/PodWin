@@ -155,6 +155,9 @@ internal sealed class LiveRegistry(
 
     public string Status { get; set; } = "";
     public bool IsError { get; set; }
+
+    /// <summary>The reference that was chosen when the lookup failed, so the line above the buttons can call it the earlier choice.</summary>
+    public string ReferenceAtError { get; set; } = "";
     public string Allowance { get; set; } = "";
 
     public LiveMode Mode { get; set; }

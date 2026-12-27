@@ -4,7 +4,7 @@
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image picker create'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'image picker created and connected session' $connectedBase
@@ -79,7 +79,7 @@ function Close-ImagePickerDialog {
 }
 
 function Select-ImagePickerSource([string] $ResourceKey) {
-    $name = Get-ResourceValue $ResourceKey
+    $name = Get-ExpectedUiText (Get-ResourceValue $ResourceKey)
     $combo = Wait-ForUi { $element = By-Id 'ImagePullSource'; if ($element -and $element.Current.IsEnabled) { $element } } 'the From choice'
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name $name } "the $name choice in From").
@@ -174,8 +174,44 @@ function Wait-ImagePickerText([string] $Id, [string] $Expected, [string] $Descri
 }
 
 function Wait-ImagePickerChosen([string] $Reference) {
-    $line = (Get-ResourceValue 'ImagePickerChosenLine') -f $Reference
+    $line = (Get-ExpectedUiText (Get-ResourceValue 'ImagePickerChosenLine')) -f $Reference
     Wait-ImagePickerText 'ImagePickerChosen' $line "the line above the buttons naming $Reference"
+}
+
+# After a search that failed, the line says that the reference is the earlier choice. Review pull stays on for exactly that one.
+function Wait-ImagePickerStillChosen([string] $Reference) {
+    $line = (Get-ExpectedUiText (Get-ResourceValue 'ImagePickerStillChosenLine')) -f $Reference
+    Wait-ImagePickerText 'ImagePickerChosen' $line "the line above the buttons calling $Reference the earlier choice"
+}
+
+# A text of the scrolling area is whole: all of its lines are drawn inside it, and it is inside the scrolling area once it is scrolled
+# there. Its accessible name is whole even when the drawing is cut off, so the name proves nothing here.
+function Assert-ImagePickerTextWhole([string] $Id, [string] $Label) {
+    $script:imagePickerWholeText = $null
+    $null = Wait-ForUi {
+        $element = By-Id $Id
+        $scroll = By-Id 'ImagePickerScroll'
+        if ($element -and $scroll) {
+            Scroll-ElementIntoView $element $Label
+            Start-Sleep -Milliseconds 200
+            if (Test-VisibleBounds $element $scroll.Current.BoundingRectangle -UseRoundingTolerance) {
+                $script:imagePickerWholeText = $element
+                $true
+            }
+        }
+    } "$Label wholly inside the scrolling area"
+    $element = $script:imagePickerWholeText
+    Assert-TextElementFits $element $Label
+    # A text that did not wrap is wider than the area that shows it, so its drawn lines, and not only its element, have to be inside.
+    $viewport = (By-Id 'ImagePickerScroll').Current.BoundingRectangle
+    $range = $element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+    foreach ($line in @($range.GetBoundingRectangles())) {
+        if ($line.Left -lt $viewport.Left - 1 -or $line.Right -gt $viewport.Right + 1 -or
+            $line.Top -lt $viewport.Top - 1 -or $line.Bottom -gt $viewport.Bottom + 1) {
+            throw "$Label has a line at $line, outside the scrolling area $viewport."
+        }
+    }
+    Write-Host "PASS: $Label is drawn whole inside the scrolling area."
 }
 
 function Wait-ImagePickerReason([string] $Reason) {
@@ -439,9 +475,46 @@ function Assert-ImagePickerOneWholeRow([string] $Label, [string] $ListId = 'Imag
     Write-Host "PASS: the $Label list shows at least one whole row inside $viewport."
 }
 
+# The texts of the dialog that a longer language cuts off first: the message of a search that failed offline. The rest of the journey
+# compares English text, so a run in another language or in the pseudo-locale does this part only.
+function Assert-ImagePickerTextFitJourney {
+    $nginx = 'docker.io/library/nginx:alpine'
+    $script:phase = 'create and connect the owned session'
+    Connect-ImagePickerOwnedSession
+    Select-Navigation 'NavigateImages' 'Images navigation for the image picker'
+
+    $script:phase = 'an offline search after an image was chosen'
+    Open-ImagePickerDialog
+    Set-ImagePickerFilter 'nginx'
+    Wait-ImagePickerRows @('nginx-alpine') 'only the nginx row for the filter'
+    Choose-ImagePickerRow 'nginx-alpine'
+    Wait-ImagePickerChosen $nginx
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    Wait-ImagePickerChosen $nginx
+    Set-ImagePickerLiveQuery 'offline'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice'
+    Invoke-Button 'ImagePickerAllow'
+    $registry = Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceMcr')
+    Wait-ImagePickerLiveStatus ((Get-ExpectedUiText (Get-ResourceValue 'ImagePickerFailOffline')) -f $registry) 'the offline answer'
+    Wait-ImagePickerStillChosen $nginx
+    Assert-ImagePickerReviewState $true 'for the earlier choice after a search that failed'
+    Assert-ImagePickerTextWhole 'ImagePickerLiveStatus' 'the offline message'
+    Save-DetailsScreenshot 'image-picker-text-fit-offline'
+    $trace = Get-ImagePickerTrace
+    if (-not $trace -or $trace -notmatch ',lookup:mcr:search:offline:1$') {
+        throw "The one search was not the last call: '$trace'."
+    }
+    Close-ImagePickerDialog
+    Write-Host 'PASS: the offline message is whole and the line above the buttons keeps the earlier choice.'
+}
+
 function Assert-ImagePickerJourney {
-    if ($Language) { throw '-ImagePicker compares the English text of the dialog; run it without -Language.' }
     Initialize-KeyboardInput
+    if ($Language -or $PseudoLocale) {
+        Assert-ImagePickerTextFitJourney
+        return
+    }
     $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\Assets\Catalog\safe-starters.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $items = @($catalog.items)
     $nginx = @($items | Where-Object { $_.id -ceq 'nginx-alpine' })[0]
@@ -671,6 +744,11 @@ function Assert-ImagePickerJourney {
         $liveTrace += ",lookup:mcr:search:$($case.Text):1"
         Assert-ImagePickerNoDispatch $liveTrace "the search for '$($case.Text)'"
     }
+    # The search that failed changes nothing about the tag that was chosen before it, and the line says so.
+    Wait-ImagePickerStillChosen 'mcr.microsoft.com/dotnet/aspnet:10.0'
+    Assert-ImagePickerReviewState $true 'for the earlier choice after a search that failed'
+    Assert-ImagePickerTextWhole 'ImagePickerLiveStatus' 'the offline message'
+    Assert-ImagePickerLayout 'offline message'
     Save-DetailsScreenshot 'image-picker-registry-error'
     Set-ImagePickerLiveQuery 'limit'
     Invoke-Button 'ImagePickerLiveSearch'

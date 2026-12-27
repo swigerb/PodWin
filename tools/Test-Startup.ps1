@@ -568,6 +568,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
         'ImagePicker+MinimumSize' = 'ImagePicker'
+        'ImagePicker+PseudoLocale' = 'ImagePicker'
         'ImageLoad+MinimumSize' = 'ImageLoad'
         'ImageLoad+PseudoLocale' = 'ImageLoad'
         'ImageTag+MinimumSize' = 'ImageTag'

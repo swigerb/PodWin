@@ -5661,6 +5661,9 @@ ID: {1}
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>プルするイメージ: {0}</value>
   </data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve">
+    <value>引き続き選択中: {0}</value>
+  </data>
   <data name="ImagePickerReasonChoose" xml:space="preserve">
     <value>続行するには、イメージを選択してください。</value>
   </data>

@@ -5536,6 +5536,9 @@ Ports: {5}</value>
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>Abzurufendes Image: {0}</value>
   </data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve">
+    <value>Weiterhin ausgewählt: {0}</value>
+  </data>
   <data name="ImagePickerReasonChoose" xml:space="preserve">
     <value>Wählen Sie ein Image aus, um fortzufahren.</value>
   </data>

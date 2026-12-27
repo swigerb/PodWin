@@ -407,8 +407,13 @@
                                 Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
                                 Click="LiveCancel_Click" />
                     </controls:WrapRow>
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
-                                Visibility="{x:Bind Picker.Live.HasStatus, Mode=OneWay}">
+                    <!-- A grid and not a horizontal panel: a panel gives the text unlimited width, so it would never wrap. -->
+                    <Grid x:Name="LiveStatusRow" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                          Visibility="{x:Bind Picker.Live.HasStatus, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <ProgressRing Width="16" Height="16" VerticalAlignment="Top"
                                       IsActive="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
                                       Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
@@ -417,10 +422,10 @@
                                   VerticalAlignment="Top"
                                   Visibility="{x:Bind Picker.Live.IsError, Mode=OneWay}"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="LiveStatusText" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="1" x:Name="LiveStatusText" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImagePickerLiveStatus"
                                    Text="{x:Bind Picker.Live.Status, Mode=OneWay}" />
-                    </StackPanel>
+                    </Grid>
                     <TextBlock AutomationProperties.AutomationId="ImagePickerAllowance" TextWrapping="Wrap"
                                Style="{StaticResource PodWinCaptionStyle}"
                                Text="{x:Bind Picker.Live.AllowanceText, Mode=OneWay}"
