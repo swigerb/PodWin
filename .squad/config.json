@@ -10,5 +10,9 @@
     "brett": "claude-sonnet-5.5",
     "ash": "claude-sonnet-5.5",
     "scribe": "mai-code-2-flash"
-  }
+  },
+  "clients": [
+    "copilot",
+    "claude"
+  ]
 }

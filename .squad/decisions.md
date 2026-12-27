@@ -1192,6 +1192,19 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Record of the imports.** On 2026-12-17 the owner asked to "record the CSV we used for import". From now on the tag of a version is that record, because the script makes the same CSV from the same files. The tag `v2.0.1` doesn't have the script, so the CSV of 2.0.1 is in `store-submission\listing-imports`.
 - **`runFullTrust` text.** The field in Partner Center cuts off after 500 characters and doesn't say so. The text has 471 characters now, and the script refuses a longer one.
 
+### 2026-12-27: Squad runs on Claude and GitHub Copilot
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that made the change
+**Status:** Accepted. Follows the reconciliation rule of the entry of 2026-11-21.
+
+- **Owner decision (verbatim).** "I need this project to be able to use both GitHub Copilot and Claude with Squad and have all the context, rights, tooling, skills, used between both Claude and GitHub Copilot."
+- **Branches (verbatim).** "I want the rule that only dev and main are to be used, where development lands in the dev branch and we must create a PR and we must then merge from dev to main."
+- **What changed.** `squad upgrade --client copilot,claude` (CLI 2.0.0) added the Claude files. The 16 customized files it overwrote were restored, and the seven optional workflows it created were removed.
+- **Shared rules.** `CLAUDE.md` imports `.github/copilot-instructions.md`, so both clients follow one text. It also holds the branch policy and the model routing for Claude.
+- **Models for Claude only (verbatim).** "I want Squad to use Claude Opus 5.6 for the lead, Sonnet 5.6 for developers and testers, and Haiku for the Scribe agents." `CLAUDE.md` and `.claude/settings.json` hold these. `.squad/config.json` and the charters keep the models for Copilot. Do not set a model in the generated `.claude/agents/squad.md`, because `squad client sync` removes it.
+- **Skills.** Claude's copies come from `.squad/templates/skills/`. The `git-workflow` template there still described branches from `main`; it now equals `.github/skills/git-workflow/SKILL.md`. Change both together, then run `squad client sync`.
+- **Next upgrade.** After restoring the customized files, run `squad client sync` so that `.claude/skills/` is built from PodWin's versions.
+
 ## Governance
 
 - All meaningful changes require team consensus
