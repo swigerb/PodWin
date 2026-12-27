@@ -27,11 +27,19 @@ recommends `squad/...` branches, per-issue branches, or worktrees.
 
 ## Model routing for Claude
 
-`.squad/config.json` sets each member's model with GitHub Copilot model names, and
-the generated `.claude/agents/` files do not carry all of them. When Claude spawns a
-Squad member, pass the matching `model` value to the `Agent` tool: `opus` for a
-`claude-opus-*` entry, `sonnet` for a `claude-sonnet-*` entry or a member with no
-entry, and `haiku` for a model that Claude does not offer, such as Scribe's.
+This is the owner's standing model directive for Claude only. It overrides the model
+entries in `.squad/config.json`, the charters, and the shared instructions above.
+GitHub Copilot ignores this section and keeps using those entries.
+
+| Squad role | Model | `model` value for the `Agent` tool |
+|---|---|---|
+| Coordinator (Squad) | Claude Opus 5.6 | set by `model` in `.claude/settings.json` |
+| Lead (Ripley) and `podwin-architect` | Claude Opus 5.6 | `opus` |
+| Developers and testers (Dallas, Lambert, Parker, Brett, Ash), `podwin-builder`, Rai, Ralph, and Fact Checker | Claude Sonnet 5.6 | `sonnet` |
+| Scribe | Claude Haiku 5.5 | `haiku` |
+
+Always pass `model` when spawning a member. Do not raise a member to a more expensive
+model unless the user asks.
 
 <!-- squad:begin (managed by Squad; do not edit between markers) -->
 ## Squad

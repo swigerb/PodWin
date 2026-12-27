@@ -1201,6 +1201,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Branches (verbatim).** "I want the rule that only dev and main are to be used, where development lands in the dev branch and we must create a PR and we must then merge from dev to main."
 - **What changed.** `squad upgrade --client copilot,claude` (CLI 2.0.0) added the Claude files. The 16 customized files it overwrote were restored, and the seven optional workflows it created were removed.
 - **Shared rules.** `CLAUDE.md` imports `.github/copilot-instructions.md`, so both clients follow one text. It also holds the branch policy and the model routing for Claude.
+- **Models for Claude only (verbatim).** "I want Squad to use Claude Opus 5.6 for the lead, Sonnet 5.6 for developers and testers, and Haiku for the Scribe agents." `CLAUDE.md` and `.claude/settings.json` hold these. `.squad/config.json` and the charters keep the models for Copilot. Do not set a model in the generated `.claude/agents/squad.md`, because `squad client sync` removes it.
 - **Skills.** Claude's copies come from `.squad/templates/skills/`. The `git-workflow` template there still described branches from `main`; it now equals `.github/skills/git-workflow/SKILL.md`. Change both together, then run `squad client sync`.
 - **Next upgrade.** After restoring the customized files, run `squad client sync` so that `.claude/skills/` is built from PodWin's versions.
 
