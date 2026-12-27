@@ -215,15 +215,36 @@ function Assert-ImagePickerTextWhole([string] $Id, [string] $Label) {
     Write-Host "PASS: $Label is drawn whole inside the scrolling area."
 }
 
-# Start a new list is whole in the view that the dialog opens with, before anything scrolls, and so is its text.
+# Start a new list is whole in the view that the dialog opens with, before anything scrolls, and so is its text. Only in the smallest
+# window at larger text is the view lower than the notice; there the notice scrolls until the button is whole. UI Automation
+# reports only the part of a button that shows, so a button that ends exactly at the edge of the view counts as cut off.
 function Assert-ImagePickerStartNewListWhole {
+    $scrolls = ($MinimumSize -or $PseudoLocale) -and (Get-NativeScale).Text -gt 1
+    $script:imagePickerNoticePercent = 0
     $button = Wait-ForUi {
         $found = By-Id 'ImagePickerStartNewList'
         $scroll = By-Id 'ImagePickerScroll'
-        if ($found -and $scroll -and
-            (Test-VisibleBounds $found $scroll.Current.BoundingRectangle -UseRoundingTolerance)) { $found }
-    } 'Start a new list whole in the notice, without scrolling'
+        if (-not $found -or -not $scroll) { return }
+        $view = $scroll.Current.BoundingRectangle
+        $bounds = $found.Current.BoundingRectangle
+        if (-not $found.Current.IsOffscreen -and -not $bounds.IsEmpty -and
+            $bounds.Top -gt $view.Top + 1 -and $bounds.Bottom -lt $view.Bottom - 1 -and
+            $bounds.Left -ge $view.Left -and $bounds.Right -le $view.Right) { return $found }
+        if ($scrolls -and $script:imagePickerNoticePercent -lt 100) {
+            $script:imagePickerNoticePercent += 2
+            $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll, $script:imagePickerNoticePercent)
+        }
+    } "Start a new list whole in the notice$(if (-not $scrolls) { ', without scrolling' })"
     Assert-ButtonTextFits $button 'Start a new list'
+    Write-Host "PASS: Start a new list is whole at $script:imagePickerNoticePercent% of the scrolling area."
+}
+
+# The next steps start from the top of the dialog, as a person finds it.
+function Reset-ImagePickerScroll {
+    if ($script:imagePickerNoticePercent -eq 0) { return }
+    (By-Id 'ImagePickerScroll').GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 }
 
 function Wait-ImagePickerReason([string] $Reason) {
@@ -499,6 +520,7 @@ function Assert-ImagePickerTextFitJourney {
     Open-ImagePickerDialog
     Assert-ImagePickerStartNewListWhole
     Save-DetailsScreenshot 'image-picker-text-fit-lists-notice'
+    Reset-ImagePickerScroll
     Set-ImagePickerFilter 'nginx'
     Wait-ImagePickerRows @('nginx-alpine') 'only the nginx row for the filter'
     Choose-ImagePickerRow 'nginx-alpine'
@@ -569,6 +591,7 @@ function Assert-ImagePickerJourney {
     if ((By-Id 'ImagePickerPill_pinned') -or (By-Id 'ImagePickerPill_recent')) { throw 'Pinned or Recent showed without an entry.' }
     $null = Wait-ForUi { Find-ImagePickerListsNotice } 'the notice about the damaged lists file'
     Assert-ImagePickerStartNewListWhole
+    Reset-ImagePickerScroll
     $damagedPin = Wait-ForUi { By-Id "ImagePickerPin_$($nginx.id)" } 'the nginx pin button'
     if ($damagedPin.Current.IsEnabled) { throw 'A pin button was on while the lists file could not be written.' }
     $nginxName = @(
