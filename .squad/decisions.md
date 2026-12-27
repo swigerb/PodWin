@@ -1208,13 +1208,14 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 ### 2026-12-27: WSLc's own error text is shown and logged with Serilog
 
 **By:** Owner (Brian Swiger), recorded by the Claude session that plans 2.0.2
-**Status:** Accepted. Replaces the stricter log rule of the 2.0.1 audit (#363).
+**Status:** Accepted. Replaces the rule of the 2.0.1 audit against exception text in the log (#363).
 
 - **Owner decision (verbatim).** "WSLc's own error text is very important. The whole point of this is to surface WSLc error messages and log properly using Serilog, so please update and make changes accordingly."
-- **Shown and logged.** The operation and step, WSLc's message, the code, the exception type and stack, the image reference and the container name. WSLc's text may name a path or a port. #357 shows it, #360 logs it, and #358 is its viewer.
-- **Never logged.** Registry credentials, environment values and files, hidden Run fields, Run arguments, inspect data, container output, and MCP pipe names. They are removed before any sink. "With secrets removed" is how the plan reads the decision. It matches the rule in `.github/copilot-instructions.md`, which stays as it is.
-- **Local only.** No telemetry, upload or network sink. `diagnostics.log` keeps its fixed events.
-- **Checks on real PCs.** The owner does them later, by hand or with an agent on the PC. The steps, the expected results and a prompt are in #380 for 2.0.2 and in #377 for 2.1.0. No other issue waits for them. Approving the prompt covers exactly the changes that it lists, on that PC.
+- **How the plan reads it.** The next four bullets are the plan's reading, from #357, #358, #360, #363, #377 and #380. They aren't the owner's words, and he can change them.
+  - **Shown and logged.** The operation and step, WSLc's message with secrets removed, the code, the exception type and stack, the image reference and the container name. In the log, folder paths and long IDs in WSLc's message are replaced by markers, because the audit's rule against logging them stays. #357 shows the message, #360 logs it through `Microsoft.Extensions.Logging` with Serilog behind it, and #358 is the viewer.
+  - **Never logged.** Registry credentials, environment values and files, hidden Run fields, Run arguments, inspect data, container output, and MCP pipe names. They are removed before any sink. The rule in `.github/copilot-instructions.md`, with its exception for Run presets (#337), stays as it is.
+  - **Local only.** No telemetry, upload or network sink. `diagnostics.log` keeps its fixed events.
+  - **Checks on real PCs.** The owner does them later, by hand or with an agent on the PC. The steps, the expected results and a prompt are in #380 for 2.0.2 and in #377 for 2.1.0. No other issue waits for them. Pasting a prompt approves exactly the changes that it lists, on that PC.
 - **Less waiting for the owner (verbatim).** "We need to reduce the need for "me" in this loop process of development and automate as much as possible."
 
 ## Governance
