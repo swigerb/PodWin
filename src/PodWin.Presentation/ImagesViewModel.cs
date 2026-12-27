@@ -54,7 +54,9 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
     public ImagePickerViewModel CreatePicker(Func<bool>? trialAvailable = null) => picker is null
         ? throw new InvalidOperationException("The images page has no picker services.")
         : new ImagePickerViewModel(
-            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
+            strings, Pull, picker.Lists,
+            async cancellationToken => StarterCatalogText.Localize(await picker.LoadCatalog(cancellationToken), strings),
+            picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
             trial: trialAvailable is null ? null : new ImagePickerTrial(TrialCandidates, trialAvailable));
 
     // The images that the page itself starts a trial from, whatever its search hides: the list is current and the identity is full.

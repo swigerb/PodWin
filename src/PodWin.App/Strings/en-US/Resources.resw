@@ -794,6 +794,8 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="SessionEventsDisconnectedStatus" xml:space="preserve"><value>Event watch disconnected: the session or owner changed. This timeline is incomplete.</value></data>
   <data name="SessionEventsDisconnectedEmpty" xml:space="preserve"><value>The owner changed before any events were received. Start a fresh watch.</value></data>
   <data name="SessionEventsCapNote" xml:space="preserve"><value>The 100 most recent events are shown. Older events were discarded from this open view.</value></data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve"><value>Details</value></data>
+  <data name="SessionEventsCapShort" xml:space="preserve"><value>Newest {0} events shown.</value><comment>{0} is the number of events the list holds.</comment></data>
   <data name="SessionEventsStart" xml:space="preserve"><value>Start watching</value></data>
   <data name="SessionEventsStop" xml:space="preserve"><value>Stop watching</value></data>
   <data name="SessionEventsClose" xml:space="preserve"><value>Close</value></data>
@@ -1141,6 +1143,8 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="CommandPaletteImageCountMany" xml:space="preserve"><value>{0:N0} images</value></data>
   <data name="LaunchAtSignInHeading" xml:space="preserve"><value>Start at sign-in</value></data>
   <data name="LaunchAtSignInDescription" xml:space="preserve"><value>Start PodWin when you sign in; it is off until you turn it on. Windows stores this choice, not PodWin.</value></data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve"><value>Off</value></data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve"><value>Startup setting</value></data>
   <data name="LaunchAtSignInStatusUnknown" xml:space="preserve"><value>PodWin has not confirmed this Windows setting. Leave Settings and return to check again. Settings &gt; Apps &gt; Startup also shows it.</value></data>
   <data name="LaunchAtSignInStatusDisabled" xml:space="preserve"><value>Off. PodWin does not start when you sign in.</value></data>
@@ -1784,22 +1788,26 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Live usage is off. PodWin reads again only when you ask.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Live usage stopped because the dialog was closed. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Live usage stopped because the window was minimized. Turn it on again to continue.</value></data>
-  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed, ended or is no longer confirmed running. Close this dialog, use the session button in the title bar to connect or check the session, then choose Read resource usage again.</value></data>
-  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Live usage stopped because a reading failed. Any values shown are old. Close this dialog, use the session button in the title bar to check the session, then choose Read resource usage and turn live usage on again.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed, ended or is no longer confirmed running. Check the session, then read again.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve"><value>To continue, close this dialog, use the session button in the title bar to connect or check the session, then choose Read resource usage again.</value></data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Live usage stopped because a reading failed. Any values shown are old. Check the session, then read again.</value></data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve"><value>To continue, close this dialog, use the session button in the title bar to check the session, then choose Read resource usage and turn live usage on again.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Live usage stopped after {0} minutes without input. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Refresh is off while live usage is on. Turn live usage off to take a snapshot.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>The interval and Refresh are off while live usage is on. Turn it off to change them.</value></data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve"><value>Live usage also stops when you close this dialog, when the window is minimized, when a reading fails, when the session changes or ends, and after {0} minutes without input.</value><comment>{0} is the number of minutes without input after which live usage stops.</comment></data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve"><value>PodWin is busy with another operation, so it skips this reading.</value></data>
   <data name="ResourceUsageLivePause" xml:space="preserve"><value>Pause</value></data>
   <data name="ResourceUsageLiveResume" xml:space="preserve"><value>Resume</value></data>
   <data name="ResourceUsageLiveRowName" xml:space="preserve"><value>{0}, container ID {1}</value><comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment></data>
+  <data name="ResourceUsageRowName" xml:space="preserve"><value>{0}, container ID {1}, CPU {2}, memory {3}</value><comment>Accessible name of a snapshot row. {0} is the container name, {1} is the container ID, {2} is the CPU use, {3} is the memory use.</comment></data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve"><value>CPU</value></data>
   <data name="ResourceUsageChartMemoryLabel" xml:space="preserve"><value>Memory</value></data>
   <data name="ResourceUsageChartText" xml:space="preserve"><value>{0}: now {1}, lowest {2}, highest {3}. Scale 0 to {4}. Readings shown: {5}.</value><comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment></data>
   <data name="ResourceUsageChartNoValues" xml:space="preserve"><value>{0}: not reported. Readings shown: {1}.</value><comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment></data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Resource usage</value></data>
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Stale snapshot</value></data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Previous values are not current. Refresh requires a new confirmation for the exact PodWin session.</value></data>
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve"><value>Previous values are not current. Refresh requires a new confirmation for the exact PodWin session.</value></data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
   <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container ID</value></data>
   <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
@@ -1812,11 +1820,14 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve"><value>Live usage</value></data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve"><value>Off</value></data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve"><value>Live usage</value></data>
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Interval</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Live usage interval</value></data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Old values</value></data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>These values are from an earlier reading. Read again to update them.</value></data>
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve"><value>Old values</value></data>
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve"><value>These values are from an earlier reading. Read again to update them.</value></data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve"><value>Details</value></data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live resource usage by container</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>
@@ -2220,10 +2231,12 @@ Metadata:
   <data name="SessionEventsResume" xml:space="preserve"><value>Resume</value></data>
   <data name="SessionEventsResumeNew" xml:space="preserve"><value>Resume ({0:N0} new)</value><comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment></data>
   <data name="SessionEventsPauseHelp" xml:space="preserve"><value>Pause stops showing events. PodWin keeps reading and counts the new ones.</value></data>
-  <data name="SessionEventsPausedStatus" xml:space="preserve"><value>Paused. PodWin keeps reading and counts new events.</value></data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve"><value>Paused. PodWin keeps reading.</value></data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve"><value>Paused. New events appear when you resume.</value></data>
   <data name="SessionEventsPausedDropped" xml:space="preserve"><value>{0:N0} new events were dropped. The list holds the {1} most recent events.</value><comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment></data>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve"><value>1 new event was dropped. The list holds the {0} most recent events.</value><comment>{0} is the number of events the list holds.</comment></data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve"><value>{0:N0} new events dropped.</value><comment>{0} is the number of events dropped during the pause.</comment></data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve"><value>1 new event dropped.</value></data>
   <data name="SessionEventsPausedCount" xml:space="preserve"><value>{0:N0} new events since you paused.</value><comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment></data>
   <data name="SessionEventsPausedCountOne" xml:space="preserve"><value>1 new event since you paused.</value></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
@@ -2302,6 +2315,54 @@ Metadata:
   <data name="CatalogCategory_DatabasesCaches" xml:space="preserve"><value>Databases &amp; caches</value></data>
   <data name="CatalogCategory_LanguagesTools" xml:space="preserve"><value>Languages &amp; tools</value></data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve"><value>Base OS &amp; agent sandboxes</value></data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve"><value>Official Microsoft ASP.NET Core 10 LTS web runtime.</value></data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve"><value>Runtime hosting environment.</value></data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve"><value>Official .NET 10 LTS SDK for building and testing C# apps in Linux. Includes PowerShell (pwsh).</value></data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve"><value>Lightweight official .NET 10 LTS console and worker runtime.</value></data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve"><value>Standalone local OpenTelemetry viewer for traces, logs, and metrics.</value></data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve"><value>Microsoft SQL Server 2022 Developer Edition on Linux (x64 only). Needs a session with more than 2 GB of memory.</value></data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve"><value>Your acceptance of the SQL Server license terms.</value></data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve"><value>Strong SA password (at least 8 characters, mixed complexity).</value></data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve"><value>SQL Server edition identifier.</value></data>
+  <data name="StarterSummary_azurite" xml:space="preserve"><value>Azure Storage emulator. Uses Microsoft's public development account, so anything on this PC that reaches it can read and change its data.</value></data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve"><value>Minimal Microsoft-maintained Azure Linux 3.0 base image.</value></data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve"><value>Fast, lightweight HTTP server and reverse proxy on Alpine Linux.</value></data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve"><value>Modern web server and reverse proxy with simple configuration.</value></data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve"><value>Classic Apache HTTP Server (httpd) on Alpine Linux.</value></data>
+  <data name="StarterSummary_prometheus" xml:space="preserve"><value>CNCF time-series metrics collection and query server.</value></data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve"><value>Open-source relational database on Alpine Linux.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve"><value>Superuser password for the postgres role.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve"><value>Default database superuser name.</value></data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve"><value>Initial database created at startup.</value></data>
+  <data name="StarterSummary_redis_7" xml:space="preserve"><value>In-memory key-value store, cache, and message broker.</value></data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve"><value>Linux Foundation open-source Redis-compatible in-memory store.</value></data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve"><value>Community-developed relational database compatible with MySQL.</value></data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve"><value>Password for the MariaDB root account.</value></data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve"><value>Initial database to create.</value></data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve"><value>MySQL 8.4 long-term support relational database server.</value></data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve"><value>Password for the MySQL root user.</value></data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve"><value>Initial database to create.</value></data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve"><value>Document-oriented NoSQL database server.</value></data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve"><value>Root username. The image needs it together with the password.</value></data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve"><value>Root password. The image needs it together with the username.</value></data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve"><value>AMQP message broker bundled with the web management console.</value></data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve"><value>Initial management username. Required, because the image would otherwise create the user guest.</value></data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve"><value>Initial management password. Required, because the image would otherwise use the well-known password guest.</value></data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve"><value>Lightweight distributed memory object caching daemon.</value></data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve"><value>Official Python 3.13 slim runtime, ideal for scripts and agent sandboxes.</value></data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve"><value>Official Node.js 22 LTS runtime with npm on Alpine Linux.</value></data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve"><value>Official Go 1.27 compiler and toolchain on Alpine Linux.</value></data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve"><value>Official Rust and Cargo toolchain on Debian slim.</value></data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve"><value>Adoptium OpenJDK 21 LTS Java runtime on Alpine Linux.</value></data>
+  <data name="StarterSummary_keycloak" xml:space="preserve"><value>Local OIDC and OAuth2 identity provider for testing app auth.</value></data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve"><value>Initial Keycloak admin username.</value></data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve"><value>Initial Keycloak admin password.</value></data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve"><value>Ultra-small (~8 MB) Linux base for fast tests and agent sandboxes.</value></data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve"><value>Official Ubuntu 24.04 LTS base image for general Linux workloads.</value></data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve"><value>Minimal Debian 13 (Trixie) image with apt tooling.</value></data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve"><value>Tiny single-binary UNIX utilities image for quick smoke checks.</value></data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve"><value>Official Fedora Linux base image hosted on Quay.io.</value></data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve"><value>Microsoft Dev Container base with git and common CLI tools for coding agents.</value></data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve"><value>Docker Official Image</value></data>
   <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve"><value>Docker-Sponsored Open Source</value></data>
   <data name="ImagePickerBadgePublisher" xml:space="preserve"><value>Published by {0}</value></data>

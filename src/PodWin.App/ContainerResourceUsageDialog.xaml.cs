@@ -20,6 +20,7 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
     private readonly ContentLoadedGate contentLoaded = new();
     private readonly RuntimeSession? startLive;
     private readonly DialogViewport viewport;
+    private readonly DialogRowRoom rowRoom;
 
     /// <param name="startLive">
     /// The session that the person just confirmed for live usage, when this dialog reopens after that confirmation. The
@@ -32,6 +33,7 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
         InitializeComponent();
         DialogBody.Loaded += (_, _) => contentLoaded.Loaded();
         viewport = new(this, DialogBody, DialogHeader, null, null);
+        rowRoom = new(DialogBody, DialogContent, DialogActions, SnapshotList, LiveList);
         TableWidth.FollowHeading(UsageColumns, SnapshotList, LiveList);
         foreach (var seconds in intervalSeconds)
             IntervalBox.Items.Add(viewModel.LiveIntervalText(seconds));

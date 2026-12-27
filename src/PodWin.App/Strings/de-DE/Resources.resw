@@ -2080,6 +2080,12 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Die 100 neuesten Ereignisse werden angezeigt. Ältere Ereignisse wurden aus dieser geöffneten Ansicht verworfen.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Einzelheiten</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Die neuesten {0} Ereignisse werden angezeigt.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Beobachtung starten</value>
   </data>
@@ -3186,6 +3192,12 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   </data>
   <data name="LaunchAtSignInDescription" xml:space="preserve">
     <value>Starten Sie PodWin, wenn Sie sich anmelden; es ist ausgeschaltet, bis Sie es einschalten. Windows speichert diese Option, nicht PodWin.</value>
+  </data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve">
+    <value>Aus</value>
   </data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve">
     <value>Starteinstellung</value>
@@ -5186,7 +5198,7 @@ Ports: {5}</value>
     <value>Pausieren hält die Anzeige der Ereignisse an. PodWin liest weiter und zählt die neuen Ereignisse.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>Pausiert. PodWin liest weiter und zählt neue Ereignisse.</value>
+    <value>Pausiert. PodWin liest weiter.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>Pausiert. Neue Ereignisse erscheinen, wenn Sie fortsetzen.</value>
@@ -5198,6 +5210,12 @@ Ports: {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>1 neues Ereignis wurde verworfen. Die Liste enthält die {0} neuesten Ereignisse.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} neue Ereignisse verworfen.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 neues Ereignis verworfen.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} neue Ereignisse seit der Pause.</value>
@@ -5439,6 +5457,150 @@ Ports: {5}</value>
   </data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
     <value>Basis-Betriebssysteme und Agent-Sandboxes</value>
+  </data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve">
+    <value>Offizielle Microsoft-Webruntime für ASP.NET Core 10 LTS.</value>
+  </data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve">
+    <value>Hostingumgebung der Runtime.</value>
+  </data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve">
+    <value>Offizielles .NET 10 LTS SDK zum Erstellen und Testen von C#-Apps unter Linux. Enthält PowerShell (pwsh).</value>
+  </data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve">
+    <value>Schlanke offizielle .NET 10 LTS-Runtime für Konsolen- und Workeranwendungen.</value>
+  </data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve">
+    <value>Eigenständige lokale OpenTelemetry-Anzeige für Traces, Protokolle und Metriken.</value>
+  </data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve">
+    <value>Microsoft SQL Server 2022 Developer Edition unter Linux (nur x64). Benötigt eine Sitzung mit mehr als 2 GB Arbeitsspeicher.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve">
+    <value>Ihre Zustimmung zu den SQL Server-Lizenzbedingungen.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve">
+    <value>Sicheres SA-Kennwort (mindestens 8 Zeichen, gemischte Komplexität).</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve">
+    <value>Bezeichner der SQL Server-Edition.</value>
+  </data>
+  <data name="StarterSummary_azurite" xml:space="preserve">
+    <value>Azure Storage-Emulator. Nutzt das öffentliche Entwicklungskonto von Microsoft: Was ihn auf diesem PC erreicht, kann seine Daten lesen und ändern.</value>
+  </data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve">
+    <value>Minimales, von Microsoft gepflegtes Basisimage für Azure Linux 3.0.</value>
+  </data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve">
+    <value>Schneller, schlanker HTTP-Server und Reverseproxy auf Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve">
+    <value>Moderner Webserver und Reverseproxy mit einfacher Konfiguration.</value>
+  </data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve">
+    <value>Klassischer Apache HTTP Server (httpd) auf Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_prometheus" xml:space="preserve">
+    <value>CNCF-Server zum Erfassen und Abfragen von Zeitreihenmetriken.</value>
+  </data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve">
+    <value>Relationale Open-Source-Datenbank auf Alpine Linux.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve">
+    <value>Superuser-Kennwort für die Rolle postgres.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve">
+    <value>Name des Standard-Superusers der Datenbank.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve">
+    <value>Erste Datenbank, die beim Start erstellt wird.</value>
+  </data>
+  <data name="StarterSummary_redis_7" xml:space="preserve">
+    <value>In-Memory-Schlüssel-Wert-Speicher, Cache und Nachrichtenbroker.</value>
+  </data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve">
+    <value>Redis-kompatibler In-Memory-Speicher der Linux Foundation, Open Source.</value>
+  </data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve">
+    <value>Von der Community entwickelte relationale Datenbank, kompatibel mit MySQL.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Kennwort für das MariaDB-Konto root.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve">
+    <value>Erste Datenbank, die erstellt wird.</value>
+  </data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve">
+    <value>Relationaler Datenbankserver MySQL 8.4 mit Langzeitsupport.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve">
+    <value>Kennwort für den MySQL-Benutzer root.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve">
+    <value>Erste Datenbank, die erstellt wird.</value>
+  </data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve">
+    <value>Dokumentorientierter NoSQL-Datenbankserver.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve">
+    <value>Root-Benutzername. Das Image benötigt ihn zusammen mit dem Kennwort.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Root-Kennwort. Das Image benötigt es zusammen mit dem Benutzernamen.</value>
+  </data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve">
+    <value>AMQP-Nachrichtenbroker mit integrierter Webverwaltungskonsole.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve">
+    <value>Erster Benutzername für die Verwaltung. Erforderlich, weil das Image sonst den Benutzer guest erstellen würde.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve">
+    <value>Erstes Kennwort für die Verwaltung. Erforderlich, weil das Image sonst das allgemein bekannte Kennwort guest verwenden würde.</value>
+  </data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve">
+    <value>Schlanker verteilter Cachedienst für Objekte im Arbeitsspeicher.</value>
+  </data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve">
+    <value>Offizielle schlanke Python 3.13-Runtime, ideal für Skripts und Agent-Sandboxes.</value>
+  </data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve">
+    <value>Offizielle Node.js 22 LTS-Runtime mit npm auf Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve">
+    <value>Offizieller Go 1.27-Compiler mit Toolchain auf Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve">
+    <value>Offizielle Rust- und Cargo-Toolchain auf Debian Slim.</value>
+  </data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve">
+    <value>Java-Runtime Adoptium OpenJDK 21 LTS auf Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_keycloak" xml:space="preserve">
+    <value>Lokaler OIDC- und OAuth2-Identitätsanbieter zum Testen der App-Anmeldung.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve">
+    <value>Erster Administratorbenutzername für Keycloak.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve">
+    <value>Erstes Administratorkennwort für Keycloak.</value>
+  </data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve">
+    <value>Besonders kleine Linux-Basis (~8 MB) für schnelle Tests und Agent-Sandboxes.</value>
+  </data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve">
+    <value>Offizielles Ubuntu 24.04 LTS-Basisimage für allgemeine Linux-Workloads.</value>
+  </data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve">
+    <value>Minimales Debian 13-Image (Trixie) mit apt-Werkzeugen.</value>
+  </data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve">
+    <value>Winziges Image mit UNIX-Werkzeugen in einer Binärdatei für schnelle Funktionstests.</value>
+  </data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve">
+    <value>Offizielles Fedora Linux-Basisimage, gehostet auf Quay.io.</value>
+  </data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve">
+    <value>Microsoft Dev Container-Basis mit Git und gängigen CLI-Tools für Coding-Agents.</value>
   </data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
     <value>Offizielles Docker-Image</value>
@@ -7410,22 +7572,26 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Die Live-Nutzung ist aus. PodWin liest erst wieder, wenn Sie es verlangen.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Dialogfeld geschlossen wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Fenster minimiert wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
-  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat, beendet wurde oder nicht mehr als ausgeführt bestätigt ist. Schließen Sie dieses Dialogfeld, verbinden oder prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste und wählen Sie dann erneut „Ressourcenverbrauch lesen“.</value></data>
-  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil eine Messung fehlgeschlagen ist. Angezeigte Werte sind veraltet. Schließen Sie dieses Dialogfeld, prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste, wählen Sie dann erneut „Ressourcenverbrauch lesen“ und schalten Sie die Live-Nutzung wieder ein.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat, beendet wurde oder nicht mehr als ausgeführt bestätigt ist. Prüfen Sie die Sitzung und lesen Sie dann erneut.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve"><value>Um fortzufahren, schließen Sie dieses Dialogfeld, verbinden oder prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste und wählen Sie dann erneut „Ressourcenverbrauch lesen“.</value></data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil eine Messung fehlgeschlagen ist. Angezeigte Werte sind veraltet. Prüfen Sie die Sitzung und lesen Sie dann erneut.</value></data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve"><value>Um fortzufahren, schließen Sie dieses Dialogfeld, prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste, wählen Sie dann erneut „Ressourcenverbrauch lesen“ und schalten Sie die Live-Nutzung wieder ein.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Die Live-Nutzung wurde nach {0} Minuten ohne Eingabe beendet. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Aktualisieren ist aus, solange die Live-Nutzung an ist. Schalten Sie die Live-Nutzung aus, um eine Momentaufnahme zu erstellen.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>Intervall und Aktualisieren sind aus, solange die Live-Nutzung an ist. Schalten Sie sie aus, um sie zu ändern.</value></data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve"><value>Die Live-Nutzung endet außerdem, wenn Sie dieses Dialogfeld schließen, wenn das Fenster minimiert wird, wenn eine Messung fehlschlägt, wenn sich die Sitzung ändert oder endet und nach {0} Minuten ohne Eingabe.</value></data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve"><value>PodWin ist mit einem anderen Vorgang beschäftigt und überspringt deshalb diese Messung.</value></data>
   <data name="ResourceUsageLivePause" xml:space="preserve"><value>Pausieren</value></data>
   <data name="ResourceUsageLiveResume" xml:space="preserve"><value>Fortsetzen</value></data>
   <data name="ResourceUsageLiveRowName" xml:space="preserve"><value>{0}, Container-ID {1}</value><comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment></data>
+  <data name="ResourceUsageRowName" xml:space="preserve"><value>{0}, Container-ID {1}, CPU {2}, Arbeitsspeicher {3}</value></data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve"><value>CPU</value></data>
   <data name="ResourceUsageChartMemoryLabel" xml:space="preserve"><value>Speicher</value></data>
   <data name="ResourceUsageChartText" xml:space="preserve"><value>{0}: aktuell {1}, niedrigster {2}, höchster {3}. Skala 0 bis {4}. Angezeigte Messungen: {5}.</value><comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment></data>
   <data name="ResourceUsageChartNoValues" xml:space="preserve"><value>{0}: nicht gemeldet. Angezeigte Messungen: {1}.</value><comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment></data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Ressourcenverbrauch</value></data>
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Veraltete Momentaufnahme</value></data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für genau diese PodWin-Sitzung.</value></data>
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für genau diese PodWin-Sitzung.</value></data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
   <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container-ID</value></data>
   <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
@@ -7438,11 +7604,14 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Schließen</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch schließen</value></data>
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve"><value>Live-Nutzung</value></data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve"><value>Ein</value></data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve"><value>Aus</value></data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve"><value>Live-Nutzung</value></data>
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Intervall</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Intervall der Live-Nutzung</value></data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Veraltete Werte</value></data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>Diese Werte stammen aus einem früheren Lesevorgang. Lesen Sie erneut, um sie zu aktualisieren.</value></data>
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve"><value>Veraltete Werte</value></data>
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve"><value>Diese Werte stammen aus einem früheren Lesevorgang. Lesen Sie erneut, um sie zu aktualisieren.</value></data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve"><value>Einzelheiten</value></data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live-Ressourcenverbrauch nach Container</value></data>
   <!-- AUD-19 (Track 4) -->
   <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Befehl</value></data>

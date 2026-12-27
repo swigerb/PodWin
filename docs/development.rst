@@ -1965,8 +1965,7 @@ line takes the text that it finds when its dialog opens for old news. So the win
 confirms live usage and starts nothing: ``ConfirmLiveAsync`` returns the exact confirmed
 session, the next ``ContainerResourceUsageDialog`` gets it, and the dialog calls
 ``StartLive`` after its content has loaded (``ContentLoadedGate``), while it is still
-open and the window is not closing. The **Old values** bar has no ``LiveSetting`` and no
-``InfoBarVoice``, so a failed reading is said once, by the status line. The reading
+open and the window is not closing. The **Old values** label has no ``LiveSetting``, so a failed reading is said once, by the status line. The reading
 that fails calls ``RefreshContext``, which the window runs as ``AppShutdown`` late work.
 ``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
 confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
@@ -1975,7 +1974,8 @@ failed reading drops its Running evidence, and the window-like refresh finds the
 unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease and a
 harmless child process. ``-OwnedSession`` proves the journey against a scripted
 fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
-that says how to go on, run 3 is stopped by a
+that says how to go on, with **Details** opened and closed by Space and a whole row at the
+900 x 640 window, run 3 is stopped by a
 minimized window and run 4 by closing the dialog. One live-region listener serves the
 runs. It must hear the start, pause, resume and stop of run 1, and the start and the failed
 reading of run 2, from ``ContainerResourceUsageStatus``, once each and in order, and

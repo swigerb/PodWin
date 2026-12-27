@@ -40,7 +40,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("IsKeyboardFocusable", journey, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'session-events-owner-loss'", journey,
             StringComparison.Ordinal);
-        Assert.Contains("The 100 most recent events are shown", journey, StringComparison.Ordinal);
+        Assert.Contains("Newest 100 events shown.", journey, StringComparison.Ordinal);
         Assert.Contains("the stream ended", journey, StringComparison.Ordinal);
         Assert.Contains("the session or owner changed.", journey, StringComparison.Ordinal);
         Assert.Contains("Watch stopped.", journey, StringComparison.Ordinal);
