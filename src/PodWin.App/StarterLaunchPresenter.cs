@@ -17,7 +17,11 @@ internal static class StarterLaunchPresenter
             return;
         var readInDialog = InventoryRefresh.NotRun;
         if (result.Run is { Status: ContainerRunFlowStatus.Completed, Result: not null } run)
+        {
             readInDialog = await ContainerRunResultDialog.PresentAsync(xamlRoot, pages, result.Target, run);
+            if (readInDialog == InventoryRefresh.Succeeded)
+                result = result with { Run = run.WithLaterRead(pages.Main.Containers.InventoryItems) };
+        }
         if (pages.AppLifetimeToken.IsCancellationRequested)
             return;
         if (StarterLaunchOutcome.For(pages.Strings, result) is { } banner)

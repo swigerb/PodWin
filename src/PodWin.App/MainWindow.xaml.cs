@@ -1505,6 +1505,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var form = runFormServices with
         {
             CurrentVolumeNames = () => viewModel.Volumes.CurrentVolumeNames(target),
+            CurrentContainerNames = () => target == connectedSession && viewModel.Containers.IsListCurrent
+                ? inventory?.Containers.Select(container => container.Name).ToArray()
+                : null,
 #if !PODWIN_UI_SMOKE
             FolderPicker = new WindowRunFolderPicker(() => AppWindow.Id)
 #endif
@@ -1543,6 +1546,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 });
             outcome = await ContainerRunComposition.RunAsync(
                 containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
+            if (outcome.Result is { } result && ContainerRunDiagnostics.EventFor(result) is { } diagnosticEvent)
+                diagnostics.Record(diagnosticEvent, result.NativeHResult);
         });
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),

@@ -3320,15 +3320,17 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>The PodWin session is not running on the selected target. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Run is not available on this PC or build. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin could not check the image. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedSettingsMessage" xml:space="preserve"><value>PodWin could not prepare the settings for this container. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Run is unavailable in this build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>This build is not qualified to create and start ordinary containers. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image changed</value></data>
   <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>The image changed or was removed. Nothing was created.</value></data>
   <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>Container could not be created</value></data>
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin could not create the container.</value></data>
-  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>The container name is already in use. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>The container name is already in use. Nothing was created. A stopped container keeps its name, so check Containers or choose another name.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>The requested host port is already in use. Nothing was created.</value></data>
   <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin could not make a private file for the environment values. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreateImageMissingMessage" xml:space="preserve"><value>WSLc could not find the image. Nothing was created.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container created but could not start</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>The container was created and left in place.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container is running</value></data>
@@ -3339,8 +3341,19 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Container run outcome is unknown</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin lost contact with the operation. Check Containers before trying another action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container ID: {0}.</value></data>
+  <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>View in Containers</value></data>
+  <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Error code: {0}.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Exit code 0 means that its command finished without an error. An image that starts a shell stops at once, because Run gives it no terminal.</value></data>
+  <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>A host port is already in use.</value></data>
+  <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin could not check whether a container was left behind. Look for this name in Containers.</value></data>
+  <data name="ContainerRunOutcomeTraceNone" xml:space="preserve"><value>PodWin found no container with this name. Other containers that use this image aren't from this Run.</value></data>
+  <data name="ContainerRunOutcomeTraceOlder" xml:space="preserve"><value>A container with this name was already there before the Run, so it isn't from this Run.</value></data>
+  <data name="ContainerRunOutcomeTraceNew" xml:space="preserve"><value>A container with this name appeared after the Run started. PodWin can't prove that this Run created it. Check it in Containers before you try anything else.</value></data>
+  <data name="ContainerRunOutcomeCreateReportedErrorMessage" xml:space="preserve"><value>WSLc reported an error while creating the container.</value></data>
+  <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Container may have been created</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Enter a container name.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>A container in this session, running or stopped, already has this name. Choose another name, or refresh the list if you removed that container outside PodWin.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Line {0} is blank. Enter an argument or remove the line.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>The first argument can't be blank, and arguments can't contain null or invalid characters.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>This image has no name or tag. Tag it before you run it.</value></data>

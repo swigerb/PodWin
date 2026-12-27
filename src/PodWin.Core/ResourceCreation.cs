@@ -146,7 +146,7 @@ internal static partial class ResourceCreateOutcome
 
     // The code on the last line that has the shape of the code line. The message comes first, and it can have that
     // shape too ("Name: data"), so the last such line is the code.
-    private static string? ErrorCodeOf(string standardError)
+    internal static string? ErrorCodeOf(string standardError)
     {
         string? code = null;
         foreach (var line in standardError.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
