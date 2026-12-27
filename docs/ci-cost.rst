@@ -38,6 +38,10 @@ jobs of at most thirteen. A run that has started always finishes. Of the pushes 
 behind it, only the newest runs. Its 15 jobs run beside the four of ``Build and test``;
 GitHub Free runs 20 jobs at once and queues the rest.
 
+A change to ``docs/user-guide.rst`` also runs the short ``User guide`` workflow
+(``.github/workflows/user-guide.yml``) on ``ubuntu-latest``. It converts the guide with a
+pinned docutils and fails on any message.
+
 The full NativeSmoke UIA journeys of ``Build and test``, which add ARM64 and the legacy
 Direct checks, are restricted to ``workflow_dispatch``. They run on both native hosted architectures and cover
 navigation, themes, consent, prerequisite recovery, close behavior, retained
