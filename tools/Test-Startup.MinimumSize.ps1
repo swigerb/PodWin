@@ -232,7 +232,8 @@ function Assert-WholeRowAtMinimumWindow([string] $ListId, [string] $RowText, [st
         $row = Wait-InViewport { Find-RowByTextAnywhere (By-Id $ListId) $RowText } "a whole row of $Description at 900 x 640"
         Assert-FocusWithin $ListId "a whole row of $Description at 900 x 640"
         Save-DetailsScreenshot $Screenshot
-        Write-Host "PASS: $Description shows a whole row at 900 x 640; row=$($row.Current.BoundingRectangle)."
+        $bounds = Get-UiDiagnosticValue { $row.Current.BoundingRectangle }
+        Write-Host "PASS: $Description shows a whole row at 900 x 640; row=$bounds."
     } $Description
 }
 
