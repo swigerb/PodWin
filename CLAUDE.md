@@ -37,8 +37,9 @@ GitHub Copilot ignores this section and keeps using those entries.
 | Lead (Ripley) and `podwin-architect` | Claude Opus 5.6 | `opus` |
 | Developers and testers (Dallas, Lambert, Parker, Brett, Ash), `podwin-builder`, Rai, Ralph, and Fact Checker | Claude Sonnet 5.6 | `sonnet` |
 | Scribe | Claude Haiku 5.5 | `haiku` |
+| Any member, for documentation-only, release-note, or changelog work that changes no code or tests | Claude Haiku 5.5 | `haiku` |
 
-Always pass `model` when spawning a member. Do not raise a member to a more expensive
+The documentation row wins over the member's own row. Always pass `model` when spawning a member. Do not raise a member to a more expensive
 model unless the user asks.
 
 <!-- squad:begin (managed by Squad; do not edit between markers) -->
