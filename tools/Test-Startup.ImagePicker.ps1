@@ -204,7 +204,8 @@ function Assert-ImagePickerTextWhole([string] $Id, [string] $Label) {
     $element = $script:imagePickerWholeText
     Assert-TextElementFits $element $Label
     # A text that did not wrap is wider than the area that shows it, so its drawn lines, and not only its element, have to be inside.
-    $viewport = (By-Id 'ImagePickerScroll').Current.BoundingRectangle
+    $scroll = By-Id 'ImagePickerScroll'
+    $viewport = $scroll.Current.BoundingRectangle
     $range = $element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
     foreach ($line in @($range.GetBoundingRectangles())) {
         if ($line.Left -lt $viewport.Left - 8 -or $line.Right -gt $viewport.Right + 8 -or
@@ -243,7 +244,8 @@ function Assert-ImagePickerStartNewListWhole {
 # The next steps start from the top of the dialog, as a person finds it.
 function Reset-ImagePickerScroll {
     if ($script:imagePickerNoticePercent -eq 0) { return }
-    (By-Id 'ImagePickerScroll').GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+    $scroll = By-Id 'ImagePickerScroll'
+    $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
         [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
 }
 

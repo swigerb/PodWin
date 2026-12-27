@@ -72,9 +72,10 @@ function Assert-UserGuideTopicWhole([switch] $Last) {
     }
     $topicName = Get-UiDiagnosticValue { $topic.Current.Name }
     Assert-ButtonTextFits $topic "the topic $topicName"
-    $view = (By-Id 'UserGuideSections').Current.BoundingRectangle
+    $sections = By-Id 'UserGuideSections'
+    $view = $sections.Current.BoundingRectangle
     $position = By-Id 'UserGuideTopicPosition'
-    if ((Get-UserGuideStripDirection (By-Id 'UserGuideSections')) -eq [uint16] 0x28) {
+    if ((Get-UserGuideStripDirection $sections) -eq [uint16] 0x28) {
         if ($position) { throw 'The wide layout of the user guide shows the text that says which topic this is.' }
         Write-Host "PASS: the topic $topicName is whole in the list of topics."
         return
@@ -89,7 +90,8 @@ function Assert-UserGuideTopicWhole([switch] $Last) {
         throw "The strip of topics says '$positionText'."
     }
     Assert-TextElementFits $position 'the text that says which topic this is'
-    if ($position.Current.BoundingRectangle.IntersectsWith((By-Id 'UserGuideFilter').Current.BoundingRectangle) -or
+    $filter = By-Id 'UserGuideFilter'
+    if ($position.Current.BoundingRectangle.IntersectsWith($filter.Current.BoundingRectangle) -or
         -not (Test-RectInside $position.Current.BoundingRectangle $window.Current.BoundingRectangle)) {
         throw 'The text that says which topic this is overlaps the filter or leaves the window.'
     }
