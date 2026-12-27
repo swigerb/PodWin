@@ -405,7 +405,7 @@ network that you just created, PodWin does not move the list, so the new row sta
 you scrolled away from the row that has the keyboard focus, the focus goes to the row that you
 selected. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
 On Networks, a row that gets the keyboard focus is scrolled until you see all of it, also after a refresh
-or when a dialog closes.
+or when a dialog closes. The list is empty while PodWin reads, and then the row gets the focus back.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.

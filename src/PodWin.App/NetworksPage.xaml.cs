@@ -360,6 +360,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             return;
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
+        var focusedRow = FocusedRowReveal.ItemWithFocus(NetworksList) as NetworkListItem;
+        var before = interactions;
         try
         {
             var context = new RuntimeCapabilityContext(
@@ -374,6 +376,35 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 NetworksStatusLine);
         }
         finally { activeRead = null; }
+        if (focusedRow is not null)
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                AppShutdown.Run(NetworksList, () => ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)));
+    }
+
+    // The list is empty while a read asks and runs, so a row that had the focus loses it to the title bar or to nothing. It gets
+    // the focus back when it is still there, unless the person or a screen reader put the focus somewhere in the meantime.
+    private void ReturnFocusToRow(string key, int before)
+    {
+        if (XamlRoot is not { } root || !OutcomeFocus.ShouldMoveToRefresh(
+                before, interactions, ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()))
+            return;
+        var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
+        if (!ReferenceEquals(focused, NetworksList) && VisualTree.IsWithin(focused, this))
+            return;
+        var index = NetworksList.Items.Cast<NetworkListItem>().ToList()
+            .FindIndex(item => string.Equals(InventoryRowIdentity.KeyOf(item), key, StringComparison.Ordinal));
+        if (index < 0)
+            return;
+        // A row that is far out of view after the read isn't drawn yet, and only a row that is drawn can take the focus.
+        NetworksList.UpdateLayout();
+        if (NetworksList.ContainerFromIndex(index) is null)
+        {
+            NetworksList.ScrollIntoView(NetworksList.Items[index]);
+            NetworksList.UpdateLayout();
+        }
+
+        if (NetworksList.ContainerFromIndex(index) is Control row)
+            row.Focus(FocusState.Programmatic);
     }
 
     public async Task<bool> ConfirmAsync(RuntimeSession target, CancellationToken cancellationToken)

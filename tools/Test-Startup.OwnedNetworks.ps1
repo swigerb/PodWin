@@ -1116,7 +1116,8 @@ function Assert-NetworkLastNetworkWarningInView([string] $Warning) {
     }
     $line = Wait-ForUi { By-Id 'ConsentConsequence' } 'the last-network warning'
     $view = $viewer.Current.BoundingRectangle
-    Write-Host "MEASURED: last-network warning $($line.Current.BoundingRectangle) in $view"
+    $lineBounds = Get-UiDiagnosticValue { $line.Current.BoundingRectangle }
+    Write-Host "MEASURED: last-network warning $lineBounds in $view"
     Assert-VisibleBounds $line $view 'the whole last-network warning before any scrolling' -UseRoundingTolerance
     Assert-VisibleBounds $line $window.Current.BoundingRectangle 'the last-network warning in the window'
     $id = By-Id 'ConsentFieldValue2'

@@ -43,6 +43,8 @@ public sealed class FocusedRowPlaceTests
     {
         Assert.Contains("FocusedRowReveal.Attach(NetworksList);", SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"),
             StringComparison.Ordinal);
+        Assert.Contains("ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)",
+            SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
         var reveal = SourceTree.Read(@"src\PodWin.App\Controls\FocusedRowReveal.cs");
         Assert.Contains("FocusState: not FocusState.Pointer", reveal, StringComparison.Ordinal);
         Assert.Contains("AppShutdown.Run(list", reveal, StringComparison.Ordinal);

@@ -35,6 +35,11 @@ internal static class FocusedRowReveal
         };
     }
 
+    /// <summary>The item of the row that has the focus, itself or in one of its controls, or null.</summary>
+    public static object? ItemWithFocus(ListView list) =>
+        list.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
+        RowOf(list, focused) is { } row ? list.ItemFromContainer(row) : null;
+
     private static void Show(ListView list, UIElement focused)
     {
         // The focus may have moved on, and then the row that has it now asks for itself.
