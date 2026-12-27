@@ -205,7 +205,8 @@ function Assert-DetailsByKeyboard([string] $Id, [scriptblock] $Check, [string] $
             if ($details) { $details.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $focusable) }
         } "the heading of $Description"
         Assert-FocusWithin $Id "the heading of $Description"
-        $state = (By-Id $Id).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $details = Wait-ForUi { By-Id $Id } $Description
+        $state = $details.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
         if ([string] $state.Current.ExpandCollapseState -ceq $wanted) { throw "$Description was already $wanted." }
         Send-Chord ([uint16[]] @()) ([uint16] 0x20)
         $null = Wait-ForUi {
