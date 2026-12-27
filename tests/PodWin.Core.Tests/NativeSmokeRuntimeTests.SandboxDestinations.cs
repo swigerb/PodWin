@@ -351,7 +351,9 @@ public sealed partial class NativeSmokeRuntimeTests
             Case 'one pixel, off' 459 460 $false
             Case 'two pixels, on' 459 461 $true
             Case 'two pixels, off' 459 461 $false
-            Case 'two pixels at 200 percent display, on' 918 920 $true 2
+            Case 'one pixel at 200 percent display, on' 918 920 $true 2
+            Case 'one and a half at 200 percent display, on' 918 921 $true 2
+            Case 'one and a half at 200 percent display, off' 918 921 $false 2
             """);
 
         Assert.True(run.ExitCode == 0, run.Error);
@@ -362,9 +364,17 @@ public sealed partial class NativeSmokeRuntimeTests
             "one pixel, off=timed out",
             "two pixels, on=timed out",
             "two pixels, off=gated",
-            "two pixels at 200 percent display, on=fits"
+            "one pixel at 200 percent display, on=fits",
+            "one and a half at 200 percent display, on=timed out",
+            "one and a half at 200 percent display, off=gated"
         ], run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
+
+    [Fact]
+    public void TheReadGateCheckFollowsTheToleranceOfTheGate() =>
+        Assert.Contains(FormattableString.Invariant($"(Get-ScrollOverflow $viewer $pattern) -gt {ConsentReadGate.EndTolerance + 0.05})"),
+            FunctionBody(File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n"), "function Get-ConsentScroll {"),
+            StringComparison.Ordinal);
 
     // A failure after the measurement of a dialog was reported under the name of that dialog (#368).
     [Fact]
