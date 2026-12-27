@@ -34,6 +34,26 @@ public sealed class DialogBodyLayoutTests
         double rootHeight, double textScaleFactor, double cap, double expected) =>
         Assert.Equal(expected, DialogBodyLayout.FormBodyMax(rootHeight, textScaleFactor, cap));
 
+    // What fits leaves the content as high as the body allows, so only the table scrolls. What does not fit makes the content
+    // higher than its viewport, by exactly the room of one whole row, so the person scrolls to a row that is whole.
+    [Theory]
+    [InlineData(532, 60, 200, 90, 472)]
+    [InlineData(372, 60, 300, 90, 391)]
+    [InlineData(372, 60, 300.4, 90.3, 392)]
+    [InlineData(372, 60, 300, 0, 312)]
+    [InlineData(372, 60, 500, 0, 500)]
+    [InlineData(double.PositiveInfinity, 60, 200, 90, 760)]
+    [InlineData(double.NaN, 0, 200, 90, 820)]
+    [InlineData(372, double.NaN, double.NaN, 90, 372)]
+    public void TheContentAboveATableAlwaysLeavesOneWholeRow(
+        double bodyMax, double below, double above, double row, double expected)
+    {
+        var content = DialogBodyLayout.ContentWithRowRoom(bodyMax, below, above, row);
+
+        Assert.Equal(expected, content);
+        Assert.True(row <= 0 || !double.IsFinite(above) || content - above >= row);
+    }
+
     [Fact]
     public void ADialogWithAFormBodyFitsEveryWindowThatHasRoomForTheLeastBody()
     {

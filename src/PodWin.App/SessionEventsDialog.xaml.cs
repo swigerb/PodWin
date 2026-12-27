@@ -11,6 +11,7 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
     private readonly IUiStrings strings;
     private readonly RuntimeSession target;
     private readonly DialogViewport viewport;
+    private readonly DialogRowRoom rowRoom;
     private bool disposed;
 
     public SessionEventsViewModel ViewModel { get; }
@@ -27,6 +28,7 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () => action()));
         InitializeComponent();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, EventColumns, DialogSectionsRow);
+        rowRoom = new(DialogBody, DialogContent, null, EventList);
         TableWidth.FollowHeading(EventColumns, EventList);
         XamlRoot = xamlRoot;
         RequestedTheme = DialogTheme.Of(xamlRoot);

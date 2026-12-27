@@ -116,7 +116,7 @@ public sealed class ContainerHealthPresentationTests
             lastCheck.Value);
         Assert.Equal("2026-12-23T08:00:00.0000000+00:00", lastCheck.ValueTooltip);
         Assert.Equal(
-            ["Name", "Id", "Image", "Created", "State", "Health", "HealthFailures", "HealthLastCheck", "ExitCode", "User", "WorkingDirectory"],
+            ["Name", "Id", "Image", "Created", "State", "Health", "HealthFailures", "HealthLastCheck", "User", "WorkingDirectory"],
             model.RuntimeImageRows.Select(row => row.Key));
     }
 
