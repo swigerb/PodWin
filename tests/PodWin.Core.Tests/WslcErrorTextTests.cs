@@ -34,6 +34,9 @@ public sealed class WslcErrorTextTests
     [InlineData("app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing",
         "app@sha256:0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123 is missing")]
     [InlineData("manifest for registry.example/team/token-service:1.2 not found", "manifest for registry.example/team/token-service:1.2 not found")]
+    [InlineData("open /run/secrets/token: no such file", "open /run/secrets/token: no such file")]
+    [InlineData("https://auth.docker.example/token: 401", "https://auth.docker.example/token: 401")]
+    [InlineData(@"mkdir D:\secrets: Access is denied.", @"mkdir D:\secrets: Access is denied.")]
     [InlineData("pull docker://localhost:5000/app@sha256:0123456789ab failed", "pull docker://localhost:5000/app@sha256:0123456789ab failed")]
     [InlineData(@"open C:\Users\Public\x: denied", @"open C:\Users\Public\x: denied")]
     public void TheReasonStays(string text, string expected) => Assert.Equal(expected, WslcErrorText.For(Spec()).Clean(text));
@@ -88,6 +91,10 @@ public sealed class WslcErrorTextTests
     [InlineData("pa\"ss\\word", "bad \"pa\\\"ss\\\\word\"", "bad \"[hidden]\"")]
     [InlineData("a<b>&c d", "bad \"a\\u003cb\\u003e\\u0026c d\"", "bad \"[hidden]\"")]
     [InlineData("a \"b\" c", "{\\\"m\\\":\\\"a \\\\\\\"b\\\\\\\" c\\\"}", "{\\\"m\\\":\\\"[hidden]\\\"}")]
+    [InlineData("p&w+x", "bad value p\\u0026w+x", "bad value [hidden]")]
+    [InlineData("echo \"😀 hi\"", "exec: \"echo \\\"😀 hi\\\"\"", "exec: \"[hidden]\"")]
+    [InlineData("https", "Get \"https://user:hunter!2@reg.example/v2/\"", "Get \"[hidden]://[hidden]@reg.example/v2/\"")]
+    [InlineData("/mnt/c", "open /mnt/c/Users/dana/x", "open [hidden]/Users/[user]/x")]
     [InlineData("hunter two  ", "bad line: hunter two: x", "bad line: [hidden]: x")]
     [InlineData("line one abc\nline two def", "bad: line one abc", "bad: [hidden]")]
     [InlineData("line one abc\nline two def", "bad: line one abc\r\nline two def.", "bad: [hidden] [hidden].")]

@@ -2809,7 +2809,7 @@ public sealed class LocalizationTests
     [Fact]
     public void EnglishTextUsesSentenceCaseInsteadOfAllCapitals()
     {
-        string[] acronyms = ["HTTP", "HTTPS", "JSON", "VHDX", "LOCALAPPDATA", "USERPROFILE"];
+        string[] acronyms = ["HTTP", "HTTPS", "JSON", "VHDX", "LOCALAPPDATA", "USERPROFILE", "CNCF", "AMQP", "OIDC", "UNIX"];
         var shouted = resources
             .SelectMany(pair => Regex.Matches(pair.Value, @"\b\p{Lu}{4,}\b")
                 .Where(match => !acronyms.Contains(match.Value))

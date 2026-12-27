@@ -58,8 +58,8 @@ public sealed class ContainerResourceUsageLiveUiContractTests
     }
 
     // The status line says what changes about the run, through the helper that reads a change once. A LiveSetting alone is
-    // silent on a TextBlock, and WinUI makes an InfoBar say that it opened when its automation peer exists, so the bar that
-    // marks old values has no LiveSetting and nothing gives it a peer: one voice for one event.
+    // silent on a TextBlock, and WinUI makes an InfoBar say that it opened when its automation peer exists, so what
+    // marks old values is a plain text without a LiveSetting: one voice for one event.
     [Fact]
     public void OnlyTheStatusLineAndTheSnapshotWarningSpeakSoNoValueIsAnnouncedPerReading()
     {
@@ -81,10 +81,12 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Equal(["ContainerResourceUsageStale"], live);
 
         var old = ById(dialog, "ContainerResourceUsageLiveOld");
-        Assert.Equal("InfoBar", old.Name.LocalName);
+        Assert.Equal("TextBlock", old.Name.LocalName);
         Assert.Null(old.Attribute("AutomationProperties.LiveSetting"));
         Assert.Null(LiveRegionSource.Announces(old));
-        Assert.Equal("{x:Bind ViewModel.IsLiveValuesOld, Mode=OneWay}", (string?)old.Attribute("IsOpen"));
+        Assert.Contains("Visible(ViewModel.IsLiveValuesOld)", (string?)old.Parent!.Attribute("Visibility"));
+        // The mark on old values stays outside Details, because a warning is never hidden completely.
+        Assert.DoesNotContain(old.Ancestors(), element => element.Name.LocalName == "Expander");
         var code = SourceTree.ReadCode(@"src\PodWin.App\ContainerResourceUsageDialog.xaml.cs");
         Assert.DoesNotContain("InfoBarVoice", code);
         Assert.DoesNotContain("CreatePeerForElement", code);

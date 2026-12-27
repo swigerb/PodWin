@@ -279,7 +279,7 @@ function Assert-ContainerHealthDetails([string] $Trace) {
         @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
         @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false; Icon = $true },
         @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false; Icon = $false },
-        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $false }
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $false; ExitCode = '0' }
     )
     foreach ($healthContainer in $healthContainers) {
         $containerName = [string] $healthContainer.Name
@@ -345,6 +345,19 @@ function Assert-ContainerHealthDetails([string] $Trace) {
                 throw "The last health check of $containerName reads '$lastCheckText' instead of '$notReported'."
             }
         }
+        # Only a container that has exited has an exit code. The row stands right above the user, so the user in view proves that a
+        # missing row is not only out of sight.
+        $null = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_User' } "the user of $containerName"
+        if ($healthContainer.ContainsKey('ExitCode')) {
+            $exitCodeValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_ExitCode' } "the exit code of $containerName"
+            $exitCodeText = Read-ElementText $exitCodeValue
+            if ($exitCodeText -cne $healthContainer.ExitCode) {
+                throw "The exit code of $containerName reads '$exitCodeText' instead of '$($healthContainer.ExitCode)'."
+            }
+        }
+        elseif (By-Id 'ContainerDetailsRuntimeImageValue_ExitCode') {
+            throw "The details of $containerName show an exit code, but the container runs."
+        }
         Select-DialogTab 'ContainerDetailsInspectTab'
         $healthJson = Wait-ForUi { By-Name $inspectJsonName } "the inspect JSON of $containerName"
         $healthJsonText = Read-ElementText $healthJson
@@ -360,7 +373,7 @@ function Assert-ContainerHealthDetails([string] $Trace) {
         Assert-Calls 2 $Trace
     }
     Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
-    Write-Host "PASS: Overview shows Healthy, Unhealthy, Starting, Not reported and Not running with their failures and last check, and no health output; $Trace"
+    Write-Host "PASS: Overview shows Healthy, Unhealthy, Starting, Not reported and Not running with their failures and last check, an exit code only for the stopped container, and no health output; $Trace"
 }
 
 # The health states of Details in the language of the run (-Language), where the words are longer than in English: each
@@ -540,6 +553,11 @@ function Assert-ContainerDetails {
             $value = Wait-InViewport { By-Id $valueId } "$valueId structured overview value"
             if ((Read-ElementText $value) -cne $overviewValues[$valueId]) {
                 throw "Incorrect synthetic overview value for $valueId."
+            }
+            # The runtime reports 0 for a container that still runs. The row would stand right above the user, which is in view.
+            if ($valueId -ceq 'ContainerDetailsRuntimeImageValue_User' -and
+                (By-Id 'ContainerDetailsRuntimeImageValue_ExitCode')) {
+                throw 'The Overview of a running container shows an exit code.'
             }
         }
         $schemePicker = Wait-InViewport { By-Id 'PublishedPortSchemePicker' } 'published port scheme picker'

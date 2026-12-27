@@ -464,14 +464,15 @@ Resource usage and live usage
 was minimized.**, **Live usage stopped because the session changed, ended or is no longer
 confirmed running.** and **Live usage stopped after 10 minutes without input.** name why live
 usage ended. Turn it on again to continue. Live usage never starts again by itself, and it reads
-nothing while it is stopped or paused. After a changed, ended or unconfirmed session, close the
-dialog, use the session button in the title bar to connect or check the session, then choose
+nothing while it is stopped or paused. After a changed, ended or unconfirmed session, follow the
+steps under **Details**: close the dialog, use the session button in the title bar to connect or check the session, then choose
 **Read resource usage** again.
 
 **Live usage stopped because a reading failed.** means that a reading did not work or took longer
 than 30 seconds. PodWin keeps the last values and marks them as old. It does not try again by
 itself, because a failed reading also makes PodWin lose track of whether the session is running.
-Close the dialog, use the session button in the title bar to check the session, then choose
+The status line says to check the session and read again, and **Details** has the steps: close the
+dialog, use the session button in the title bar to check the session, then choose
 **Read resource usage** and turn live usage on again.
 
 **PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a

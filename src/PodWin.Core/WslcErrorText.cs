@@ -41,17 +41,18 @@ public sealed partial class WslcErrorText
         (Email(), "[email]")
     ];
 
-    private readonly ImmutableArray<(Regex Pattern, string With)> known;
+    // Made at the first error: a Run that works never needs them.
+    private readonly Lazy<ImmutableArray<(Regex Pattern, string With)>> known;
 
     private WslcErrorText(IEnumerable<(string Value, string Label)> known, string userName) =>
         // The longest first, so a value that is a part of another one doesn't leave the rest of it behind.
-        this.known =
+        this.known = new(() =>
         [
             .. known.SelectMany(item => Spellings(item.Value).Select(value => (Value: value, item.Label)))
                 .Where(item => !string.IsNullOrWhiteSpace(item.Value)).DistinctBy(item => item.Value).OrderByDescending(item => item.Value.Length)
                 .Select(item => (Exactly(item.Value), item.Label)),
             .. string.IsNullOrWhiteSpace(userName) ? [] : ImmutableArray.Create((UserNamed(userName), "[user]"))
-        ];
+        ]);
 
     /// <summary>For a text whose request holds nothing private.</summary>
     public static WslcErrorText General { get; } = ForUser(Environment.UserName);
@@ -80,7 +81,7 @@ public sealed partial class WslcErrorText
         try
         {
             // The known values go first and from the whole text: a cut inside of a value would leave its start behind.
-            foreach (var rules in new[] { known, general })
+            foreach (var rules in new[] { known.Value, general })
             {
                 foreach (var (pattern, with) in rules)
                     clean = pattern.Replace(clean, with);
@@ -131,6 +132,9 @@ public sealed partial class WslcErrorText
                 yield return escaped;
                 yield return encoder.Encode(escaped);
             }
+
+            yield return GoEscaped(spelling, html: false);
+            yield return GoEscaped(spelling, html: true);
         }
     }
 
@@ -139,6 +143,26 @@ public sealed partial class WslcErrorText
     // The name of the person at this PC, as a folder or after a domain. Anywhere else the same word can mean something else.
     private static Regex UserNamed(string userName) => new(
         $@"(?<=\\|/Users/){Regex.Escape(userName)}(?![\w-])", options, TimeSpan.FromMilliseconds(timeout));
+
+    // Go leaves every other character as it is.
+    private static string GoEscaped(string value, bool html)
+    {
+        var escaped = new StringBuilder(value.Length);
+        foreach (var character in value)
+            escaped.Append(character switch
+            {
+                '\\' => @"\\",
+                '"' => "\\\"",
+                '\n' => @"\n",
+                '\r' => @"\r",
+                '\t' => @"\t",
+                '<' when html => @"\u003c",
+                '>' when html => @"\u003e",
+                '&' when html => @"\u0026",
+                _ => character.ToString()
+            });
+        return escaped.ToString();
+    }
 
     private static string OneLine(string text)
     {
@@ -161,7 +185,7 @@ public sealed partial class WslcErrorText
     [GeneratedRegex(@"-----BEGIN [^-]*-----.*?(?:-----END [^-]*-----|\z)", options | RegexOptions.Singleline, timeout)]
     private static partial Regex PrivateKey();
 
-    [GeneratedRegex(@"(?<start>\b[a-z][a-z0-9+.-]{0,20}://)(?:[^/\s""':@]+:[^\s""']*|[^/\s""']*)@(?!sha(?:256|512):)", options, timeout)]
+    [GeneratedRegex(@"(?<start>(?:\b[a-z][a-z0-9+.-]{0,20}|\[(?:hidden|argument)\])://)(?:[^/\s""':@]+:[^\s""']*|[^/\s""']*)@(?!sha(?:256|512):)", options, timeout)]
     private static partial Regex UrlSignIn();
 
     [GeneratedRegex(@"(?<=://[^\s""'?]*)\?[^\s""']+", options, timeout)]
@@ -177,9 +201,9 @@ public sealed partial class WslcErrorText
     private static partial Regex WebToken();
 
     // A name with a word such as "token" and its value, also in JSON and in JSON that is inside a text. The tag of an image such as
-    // "team/token-service:1.2" is not a secret.
+    // "team/token-service:1.2" is not a secret, and neither is what comes after a path.
     [GeneratedRegex(
-        @"(?<![a-z0-9_-])(?!(?<=/)[a-z0-9_-]+:[a-z0-9_])(?<name>(?:[a-z0-9_-]{0,128}?(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[a-z0-9_-]{0,64}|x-registry-(?:auth|config)|(?<="")auth(?=\\*""))(?:\\*[""'])?\s*[:=]\s*)(?:\[hidden\]|\\+""(?:(?!\\+"").)*(?:\\+""|\z)|""(?:\\.|[^""\\\r\n])*(?:""|\z)|'(?:\\.|[^'\\\r\n])*(?:'|\z)|[^\s,;]+)",
+        @"(?<![a-z0-9_-])(?!(?<=[\\/])[a-z0-9_-]+:[a-z0-9_\s])(?<name>(?:[a-z0-9_-]{0,128}?(?:password|passwd|pwd|passphrase|secret|token|credentials?|api[-_ ]?key|access[-_ ]?key|account[-_ ]?key)[a-z0-9_-]{0,64}|x-registry-(?:auth|config)|(?<="")auth(?=\\*""))(?:\\*[""'])?\s*[:=]\s*)(?:\[hidden\]|\\+""(?:(?!\\+"").)*(?:\\+""|\z)|""(?:\\.|[^""\\\r\n])*(?:""|\z)|'(?:\\.|[^'\\\r\n])*(?:'|\z)|[^\s,;]+)",
         options, timeout)]
     private static partial Regex NamedSecret();
 
@@ -197,7 +221,7 @@ public sealed partial class WslcErrorText
 
     // The name of a user's folder, also as WSL mounts it. A name with spaces goes on to the next separator, or without one to a
     // mark that can't be in a name or to a verb.
-    [GeneratedRegex(@"(?<start>(?:\b[a-z]:[\\/]+|/[a-z]/|\\)Users[\\/]+)(?!(?:Public|Default)(?:[\\/""',;:]|\s*\z))(?:[^\\/:*?""<>|\r\n]*[^\\/:*?""<>|\s](?=[\\/])|[^\\/:*?""<>|\r\n,;]+?(?=[*?""<>|\r\n,;:]|'(?!\w)|\s+(?:does|do|is|are|was|were|has|had|cannot|can't|could|not|already|and|or|in|on|at|to|from|with|for|by|as|because|failed|must|will|when|while)\b|\.?\s*\z|\.\s))",
+    [GeneratedRegex(@"(?<start>(?:\b[a-z]:[\\/]+|/[a-z]/|\[(?:hidden|argument)\][\\/]+|\\)Users[\\/]+)(?!(?:Public|Default)(?:[\\/""',;:]|\s*\z))(?:[^\\/:*?""<>|\r\n]*[^\\/:*?""<>|\s](?=[\\/])|[^\\/:*?""<>|\r\n,;]+?(?=[*?""<>|\r\n,;:]|'(?!\w)|\s+(?:does|do|is|are|was|were|has|had|cannot|can't|could|not|already|and|or|in|on|at|to|from|with|for|by|as|because|failed|must|will|when|while)\b|\.?\s*\z|\.\s))",
         options, timeout)]
     private static partial Regex UserFolder();
 

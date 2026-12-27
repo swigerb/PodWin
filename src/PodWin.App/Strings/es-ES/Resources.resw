@@ -2113,6 +2113,12 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Se muestran los 100 eventos más recientes. Los eventos anteriores se descartaron de esta vista abierta.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Se muestran los {0} eventos más recientes.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Iniciar observación</value>
   </data>
@@ -3220,6 +3226,12 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
   <data name="LaunchAtSignInDescription" xml:space="preserve">
     <value>Inicie PodWin al iniciar sesión; está desactivado hasta que lo active. Windows almacena esta opción, no PodWin.</value>
   </data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve">
     <value>Configuración de inicio</value>
   </data>
@@ -4162,10 +4174,16 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>El uso en vivo se detuvo porque se minimizó la ventana. Actívelo de nuevo para continuar.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
+    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Compruebe la sesión y vuelva a leer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve">
+    <value>Para continuar, cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
-    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
+    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Compruebe la sesión y vuelva a leer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve">
+    <value>Para continuar, cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>
@@ -4175,6 +4193,9 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
     <value>El intervalo y Actualizar están desactivados mientras el uso en vivo esté activado. Desactívelo para cambiarlos.</value>
+  </data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve">
+    <value>El uso en vivo también se detiene al cerrar este cuadro de diálogo, al minimizar la ventana, si falla una lectura, cuando la sesión cambia o termina y tras {0} minutos sin actividad.</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin está ocupado con otra operación, así que omite esta lectura.</value>
@@ -4188,6 +4209,9 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ResourceUsageLiveRowName" xml:space="preserve">
     <value>{0}, ID del contenedor {1}</value>
     <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageRowName" xml:space="preserve">
+    <value>{0}, ID del contenedor {1}, CPU {2}, memoria {3}</value>
   </data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
     <value>CPU</value>
@@ -4209,7 +4233,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
     <value>Instantánea obsoleta</value>
   </data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve">
     <value>Los valores anteriores no son actuales. Para actualizar se necesita una nueva confirmación para la sesión de PodWin exacta.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
@@ -4248,6 +4272,12 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
     <value>Uso en vivo</value>
   </data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
     <value>Uso en vivo</value>
   </data>
@@ -4257,11 +4287,14 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
     <value>Intervalo del uso en vivo</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve">
     <value>Valores antiguos</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve">
     <value>Estos valores proceden de una lectura anterior. Vuelva a leer para actualizarlos.</value>
+  </data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve">
+    <value>Detalles</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Uso de recursos en vivo por contenedor</value>
@@ -5309,7 +5342,7 @@ Puertos: {5}</value>
     <value>Pausar deja de mostrar eventos. PodWin sigue leyendo y cuenta los nuevos.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>En pausa. PodWin sigue leyendo y cuenta los eventos nuevos.</value>
+    <value>En pausa. PodWin sigue leyendo.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>En pausa. Los eventos nuevos aparecen al reanudar.</value>
@@ -5321,6 +5354,12 @@ Puertos: {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>Se descartó 1 evento nuevo. La lista conserva los {0} eventos más recientes.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} eventos nuevos descartados.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 evento nuevo descartado.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} eventos nuevos desde la pausa.</value>
@@ -5562,6 +5601,150 @@ Puertos: {5}</value>
   </data>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
     <value>SO base y espacios aislados de agentes</value>
+  </data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve">
+    <value>Runtime web oficial de Microsoft para ASP.NET Core 10 LTS.</value>
+  </data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve">
+    <value>Entorno de hospedaje del runtime.</value>
+  </data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve">
+    <value>SDK oficial de .NET 10 LTS para compilar y probar aplicaciones de C# en Linux. Incluye PowerShell (pwsh).</value>
+  </data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve">
+    <value>Runtime oficial y ligero de .NET 10 LTS para aplicaciones de consola y de trabajo en segundo plano.</value>
+  </data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve">
+    <value>Visor local e independiente de OpenTelemetry para seguimientos, registros y métricas.</value>
+  </data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve">
+    <value>Microsoft SQL Server 2022 Developer Edition en Linux (solo x64). Necesita una sesión con más de 2 GB de memoria.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve">
+    <value>Su aceptación de los términos de licencia de SQL Server.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve">
+    <value>Contraseña segura de SA (8 caracteres o más, complejidad mixta).</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve">
+    <value>Identificador de la edición de SQL Server.</value>
+  </data>
+  <data name="StarterSummary_azurite" xml:space="preserve">
+    <value>Emulador de Azure Storage. Usa la cuenta de desarrollo pública de Microsoft: todo lo que acceda a él en este PC puede leer y cambiar sus datos.</value>
+  </data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve">
+    <value>Imagen base mínima de Azure Linux 3.0 mantenida por Microsoft.</value>
+  </data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve">
+    <value>Servidor HTTP y proxy inverso rápido y ligero en Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve">
+    <value>Servidor web y proxy inverso moderno con una configuración sencilla.</value>
+  </data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve">
+    <value>El clásico Apache HTTP Server (httpd) en Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_prometheus" xml:space="preserve">
+    <value>Servidor de la CNCF para recopilar y consultar métricas de series temporales.</value>
+  </data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve">
+    <value>Base de datos relacional de código abierto en Alpine Linux.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve">
+    <value>Contraseña de superusuario del rol postgres.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve">
+    <value>Nombre del superusuario predeterminado de la base de datos.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve">
+    <value>Base de datos inicial que se crea al iniciar.</value>
+  </data>
+  <data name="StarterSummary_redis_7" xml:space="preserve">
+    <value>Almacén de clave-valor en memoria, caché y agente de mensajes.</value>
+  </data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve">
+    <value>Almacén en memoria de código abierto de la Linux Foundation, compatible con Redis.</value>
+  </data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve">
+    <value>Base de datos relacional desarrollada por la comunidad y compatible con MySQL.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Contraseña de la cuenta root de MariaDB.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve">
+    <value>Base de datos inicial que se crea.</value>
+  </data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve">
+    <value>Servidor de bases de datos relacionales MySQL 8.4 con soporte a largo plazo.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve">
+    <value>Contraseña del usuario root de MySQL.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve">
+    <value>Base de datos inicial que se crea.</value>
+  </data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve">
+    <value>Servidor de bases de datos NoSQL orientado a documentos.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve">
+    <value>Nombre de usuario root. La imagen lo necesita junto con la contraseña.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Contraseña de root. La imagen la necesita junto con el nombre de usuario.</value>
+  </data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve">
+    <value>Agente de mensajes AMQP con la consola web de administración incluida.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve">
+    <value>Nombre de usuario inicial de administración. Es obligatorio porque, de lo contrario, la imagen crearía el usuario guest.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve">
+    <value>Contraseña inicial de administración. Es obligatoria porque, de lo contrario, la imagen usaría la contraseña guest, que todo el mundo conoce.</value>
+  </data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve">
+    <value>Servicio ligero y distribuido de caché de objetos en memoria.</value>
+  </data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve">
+    <value>Runtime oficial y reducido de Python 3.13, ideal para scripts y espacios aislados de agentes.</value>
+  </data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve">
+    <value>Runtime oficial de Node.js 22 LTS con npm en Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve">
+    <value>Compilador y cadena de herramientas oficiales de Go 1.27 en Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve">
+    <value>Cadena de herramientas oficial de Rust y Cargo en Debian slim.</value>
+  </data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve">
+    <value>Runtime de Java Adoptium OpenJDK 21 LTS en Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_keycloak" xml:space="preserve">
+    <value>Proveedor de identidades OIDC y OAuth2 local para probar la autenticación de aplicaciones.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve">
+    <value>Nombre de usuario inicial del administrador de Keycloak.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve">
+    <value>Contraseña inicial del administrador de Keycloak.</value>
+  </data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve">
+    <value>Base de Linux muy pequeña (~8 MB) para pruebas rápidas y espacios aislados de agentes.</value>
+  </data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve">
+    <value>Imagen base oficial de Ubuntu 24.04 LTS para cargas de trabajo generales de Linux.</value>
+  </data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve">
+    <value>Imagen mínima de Debian 13 (Trixie) con las herramientas de apt.</value>
+  </data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve">
+    <value>Imagen diminuta con utilidades UNIX en un único binario para comprobaciones rápidas.</value>
+  </data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve">
+    <value>Imagen base oficial de Fedora Linux alojada en Quay.io.</value>
+  </data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve">
+    <value>Base de Dev Container de Microsoft con git y herramientas de CLI habituales para agentes de programación.</value>
   </data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
     <value>Imagen oficial de Docker</value>

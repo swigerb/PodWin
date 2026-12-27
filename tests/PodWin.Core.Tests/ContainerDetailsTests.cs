@@ -69,6 +69,44 @@ public sealed class ContainerDetailsTests
         Assert.Equal("synthetic", networking.Single(row => row.Key == "Networks").Value);
     }
 
+    // The runtime reports 0 for a container that has not exited, and that is no result.
+    [Theory]
+    [InlineData("running", 0, null)]
+    [InlineData("Running", 0, null)]
+    [InlineData("paused", 0, null)]
+    [InlineData("restarting", 1, null)]
+    [InlineData("created", 0, null)]
+    [InlineData("exited", 0, "0")]
+    [InlineData("exited", 137, "137")]
+    [InlineData("dead", 1, "1")]
+    [InlineData("removing", 0, "Not reported")]
+    [InlineData("hibernating", 0, "Not reported")]
+    [InlineData("", 0, "Not reported")]
+    public async Task OverviewShowsTheExitCodeOnlyOfAContainerThatHasExited(string state, int code, string? expected)
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(InspectJson)!;
+        var stateNode = json.AsArray()[0]!["State"]!;
+        stateNode["Status"] = state;
+        stateNode["Running"] = state.Equals("running", StringComparison.OrdinalIgnoreCase);
+        stateNode["ExitCode"] = code;
+        var viewModel = new ContainerDetailsViewModel(
+            LocalizationTests.English, _ => Task.FromResult(json.ToJsonString()));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.HasInspect);
+        Assert.Equal(expected, viewModel.RuntimeImageRows.SingleOrDefault(row => row.Key == "ExitCode")?.Value);
+        // The text form agrees with the rows, and nothing else leaves it with the line.
+        var lines = viewModel.Overview.Split('\n');
+        Assert.Equal(expected is null ? null : $"Exit code: {expected}",
+            lines.SingleOrDefault(line => line.StartsWith("Exit code:", StringComparison.Ordinal)));
+        Assert.Equal(expected is null ? 11 : 12, lines.Length);
+        // The row keeps its place between the health and the user.
+        var keys = viewModel.RuntimeImageRows.Select(row => row.Key).ToList();
+        if (expected is not null)
+            Assert.Equal(keys.IndexOf("User") - 1, keys.IndexOf("ExitCode"));
+    }
+
     [Fact]
     public async Task InspectAndAllCopyPathsRedactUntilExplicitReveal()
     {

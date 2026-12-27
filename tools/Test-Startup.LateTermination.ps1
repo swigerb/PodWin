@@ -285,13 +285,16 @@ function Assert-EventsPauseJourney {
     $pausedStatus = Get-ResourceValue 'SessionEventsPausedStatus'
     $watchingStatus = Get-ResourceValue 'SessionEventsWatchingStatus'
     $resumeNew = Get-ResourceValue 'SessionEventsResumeNew'
+    $droppedShort = Get-ResourceValue 'SessionEventsPausedDroppedShort'
     $droppedNote = Get-ResourceValue 'SessionEventsPausedDropped'
 
     # The cap notice appears with the 101st event, so the list is full and quiet before the first Pause.
     $null = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'event cap notice before Pause'
     $pause = Wait-EventsPauseButton $pauseName 'Pause offered while the watch runs'
     if (-not $pause.Current.IsKeyboardFocusable) { throw 'The Pause button was not keyboard reachable.' }
-    $before = @(Get-EventRowNames)
+    # At large text sizes the dialog scrolls, and the list can start below what it shows, so the list gets the focus first.
+    Move-EventsList Start
+    $before = @(Wait-ForUi { $names = @(Get-EventRowNames); if ($names.Count -gt 0) { $names } } 'event rows before Pause')
     if ($before.Count -eq 0 -or $before[0] -cnotlike '*native-smoke-event-2') {
         throw "The list did not start with the oldest event that fits: '$($before -join ' | ')'."
     }
@@ -324,7 +327,7 @@ function Assert-EventsPauseJourney {
     $null = Wait-EventsPauseButton $resumeName 'Resume offered during the second pause'
     $null = Wait-ForUi { Visible-Name ($resumeNew -f 130) } 'Resume counts the 130 events of the second pause'
     $note = Wait-ForUi { By-Id 'SessionEventsPausedDropped' } 'dropped-event note'
-    $expectedNote = $droppedNote -f 30, 100
+    $expectedNote = $droppedShort -f 30
     if ($note.Current.Name -cne $expectedNote) {
         throw "Unexpected dropped-event note: '$($note.Current.Name)'; expected '$expectedNote'."
     }
@@ -332,6 +335,15 @@ function Assert-EventsPauseJourney {
         throw 'The status line changed when the held events overflowed.'
     }
     Save-DetailsScreenshot 'session-events-paused-dropped'
+    Assert-DetailsByKeyboard 'SessionEventsDetails' {
+        Assert-DetailsText 'SessionEventsPauseExplanation' (Get-ResourceValue 'SessionEventsPauseHelp')
+        Assert-DetailsText 'SessionEventsPausedDroppedDetails' ($droppedNote -f 30, 100)
+        Assert-DetailsText 'SessionEventsCapDetails' (Get-ResourceValue 'SessionEventsCapNote')
+        Save-DetailsScreenshot 'session-events-paused-dropped-details'
+    } 'Details of the paused events'
+    Move-EventsList End
+    Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-12' `
+        'session-events-paused-dropped-minimum' 'the event list with dropped events'
 
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'
@@ -377,8 +389,7 @@ function Assert-EventsJourney {
     }
     Invoke-Button 'PrimaryButton'
     $notice = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'bounded event cap notice'
-    if ((Read-ElementText $notice) -ne
-        'The 100 most recent events are shown. Older events were discarded from this open view.') {
+    if ((Read-ElementText $notice) -ne 'Newest 100 events shown.') {
         throw "Unexpected event cap notice: '$(Read-ElementText $notice)'."
     }
     $list = Wait-ForUi { By-Id 'SessionEventsList' } 'session events list'

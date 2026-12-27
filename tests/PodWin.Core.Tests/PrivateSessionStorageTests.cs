@@ -1030,6 +1030,11 @@ public sealed class PrivateSessionStorageTests
                     "Replace")] =
                     (1, "The receiver is a regular expression over the error text of WSLc."),
                 [CallKey(
+                    "src/PodWin.Presentation/StarterCatalogText.cs",
+                    "private static string KeyPart(string starterId) => starterId.Replace('-', '_');",
+                    "Replace")] =
+                    (1, "The receiver is the string ID of a starter; Replace makes it fit a resource name."),
+                [CallKey(
                     "src/PodWin.Presentation/UserGuideDocument.cs",
                     @"var lines = source.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =
