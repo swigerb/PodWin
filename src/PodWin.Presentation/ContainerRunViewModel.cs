@@ -261,7 +261,8 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     {
         Ports = inUsePorts,
         Volumes = new(services.CurrentVolumeNames?.Invoke()),
-        Folders = folders
+        Folders = folders,
+        ContainerNames = services.CurrentContainerNames?.Invoke() ?? []
     };
 
     private ContainerRunConfiguration BuildConfiguration() => new()

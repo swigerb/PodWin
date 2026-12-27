@@ -1682,12 +1682,18 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunImageChangedReference = "example.invalid/podwin/run-image-changed:fixture";
     internal const string RunImageMissingReference = "example.invalid/podwin/run-image-missing:fixture";
     internal const string RunRefreshFailedReference = "example.invalid/podwin/run-refresh-failed:fixture";
+    // A create that WSLc refuses without a cause that PodWin knows: with nothing left behind, with a container that appeared all
+    // the same, and with a list that can't be read afterwards.
+    internal const string RunCreateFailureReference = "example.invalid/podwin/run-create-failure:fixture";
+    internal const string RunCreateLeftoverReference = "example.invalid/podwin/run-create-leftover:fixture";
+    internal const string RunCreateUnreadReference = "example.invalid/podwin/run-create-unread:fixture";
 
     private static readonly string[] runReferences =
     [
         RunRunningReference, RunLoopbackReference, RunWildcardReference, RunQuickExitReference,
         RunNameConflictReference, RunPortConflictReference, RunStartFailureReference, RunSessionLostReference,
-        RunListFailureReference, RunImageChangedReference, RunImageMissingReference, RunRefreshFailedReference
+        RunListFailureReference, RunImageChangedReference, RunImageMissingReference, RunRefreshFailedReference,
+        RunCreateFailureReference, RunCreateLeftoverReference, RunCreateUnreadReference
     ];
 
     private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
@@ -1919,13 +1925,27 @@ internal sealed partial class NativeSmokeRuntime(
             fixture.Record("owned:run-create");
             int index = Interlocked.Increment(ref fixture.containerRunCreates);
             if (reference == RunNameConflictReference)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.NameConflict, unchecked((int)0x800700B7));
+                throw CreateFailure(unchecked((int)0x800700B7));
+            if (reference == RunCreateFailureReference)
+                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
+            if (reference == RunCreateUnreadReference)
+            {
+                lock (fixture.gate)
+                    fixture.failingRead = "owned:containers";
+                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
+            }
             string id = index.ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
             lock (fixture.gate)
                 fixture.runRows[id] = new(spec.Name, spec.ImageName, "created", spec.Port,
                     reference == RunWildcardReference ? "0.0.0.0" : "127.0.0.1");
+            if (reference == RunCreateLeftoverReference)
+                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
             return new RunContainer(fixture, reference, id);
         }
+
+        // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
+        private static OrdinaryRunNativeException CreateFailure(int hresult) =>
+            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult);
     }
 
     private sealed class RunContainer(NativeSmokeRuntime fixture, string reference, string id)

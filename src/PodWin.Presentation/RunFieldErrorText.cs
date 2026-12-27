@@ -14,6 +14,7 @@ public static class RunFieldErrorText
     {
         RunConfigurationErrorCode.NameRequired => "ContainerRunErrorNameRequired",
         RunConfigurationErrorCode.NameInvalid => "ContainerRunErrorNameInvalid",
+        RunConfigurationErrorCode.NameInUse => "ContainerRunErrorNameInUse",
         RunConfigurationErrorCode.CommandArgumentEmpty => "ContainerRunErrorCommandArgumentEmpty",
         RunConfigurationErrorCode.CommandArgumentInvalid => "ContainerRunErrorCommandArgumentInvalid",
         RunConfigurationErrorCode.ImageDangling => "ContainerRunErrorImageDangling",
@@ -87,7 +88,8 @@ public static class RunFieldErrorText
 
     private static RunFormField Field(RunConfigurationErrorCode code) => code switch
     {
-        RunConfigurationErrorCode.NameRequired or RunConfigurationErrorCode.NameInvalid => RunFormField.Name,
+        RunConfigurationErrorCode.NameRequired or RunConfigurationErrorCode.NameInvalid or
+            RunConfigurationErrorCode.NameInUse => RunFormField.Name,
         RunConfigurationErrorCode.CommandArgumentEmpty or RunConfigurationErrorCode.CommandArgumentInvalid =>
             RunFormField.Arguments,
         RunConfigurationErrorCode.PortContainerPortOutOfRange => RunFormField.ContainerPort,

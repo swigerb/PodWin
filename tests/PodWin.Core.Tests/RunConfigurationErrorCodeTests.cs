@@ -30,6 +30,8 @@ public sealed class RunConfigurationErrorCodeTests
         new(() => Run(Cfg(name: "-bad")), "Name",
             "Use an alphanumeric first character, followed by letters, digits, _, . or -.",
             RunConfigurationErrorCode.NameInvalid, none),
+        new(() => Run(Cfg(), host: new() { ContainerNames = [Cfg().Name!] }), "Name",
+            "Another container has this name.", RunConfigurationErrorCode.NameInUse, none),
         new(() => Run(Cfg(command: ["sh", ""])), "Command[1]",
             "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty, none),
         new(() => Run(Cfg(command: ["sh", "a\0b"])), "Command[1]",

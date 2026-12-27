@@ -17,7 +17,9 @@ public sealed class NativeSmokeRunJourneyContractTests
         NativeSmokeRuntime.RunNameConflictReference, NativeSmokeRuntime.RunPortConflictReference,
         NativeSmokeRuntime.RunStartFailureReference, NativeSmokeRuntime.RunSessionLostReference,
         NativeSmokeRuntime.RunListFailureReference, NativeSmokeRuntime.RunImageChangedReference,
-        NativeSmokeRuntime.RunImageMissingReference, NativeSmokeRuntime.RunRefreshFailedReference
+        NativeSmokeRuntime.RunImageMissingReference, NativeSmokeRuntime.RunRefreshFailedReference,
+        NativeSmokeRuntime.RunCreateFailureReference, NativeSmokeRuntime.RunCreateLeftoverReference,
+        NativeSmokeRuntime.RunCreateUnreadReference
     ];
 
     // The honest-state list: one scenario image each, and the exact resource strings that state the outcome.
@@ -33,7 +35,11 @@ public sealed class NativeSmokeRunJourneyContractTests
         (NativeSmokeRuntime.RunSessionLostReference, ["ContainerRunOutcomeUnknownTitle"]),
         (NativeSmokeRuntime.RunListFailureReference, ["ContainerRunOutcomeRefusedTitle"]),
         (NativeSmokeRuntime.RunImageChangedReference, ["ContainerRunOutcomeImageChangedTitle"]),
-        (NativeSmokeRuntime.RunRefreshFailedReference, ["ContainerRunOutcomeRunningTitle", "OutcomeRefreshNeeded"])
+        (NativeSmokeRuntime.RunRefreshFailedReference, ["ContainerRunOutcomeRunningTitle", "OutcomeRefreshNeeded"]),
+        (NativeSmokeRuntime.RunCreateFailureReference, ["ContainerRunOutcomeCreateFailedTitle", "ContainerRunOutcomeTraceNone"]),
+        (NativeSmokeRuntime.RunCreateLeftoverReference,
+            ["ContainerRunOutcomeMayBeCreatedTitle", "ContainerRunOutcomeTraceNew", "ContainerRunResultViewInContainers"]),
+        (NativeSmokeRuntime.RunCreateUnreadReference, ["ContainerRunOutcomeCreateFailedTitle", "ContainerRunOutcomeTraceNotRead"])
     ];
 
     [Fact]
@@ -251,7 +257,10 @@ public sealed class NativeSmokeRunJourneyContractTests
         {
             string reference = ReferenceOf(scenario.Image);
             var (outcome, failure, hasId) = table[reference];
-            var (title, messages) = ExpectedKeys(outcome, failure);
+            var (title, messages) = reference == NativeSmokeRuntime.RunCreateLeftoverReference
+                ? ("ContainerRunOutcomeMayBeCreatedTitle",
+                    ["ContainerRunOutcomeCreateReportedErrorMessage", "ContainerRunOutcomeTraceNew", "ContainerRunResultViewInContainers"])
+                : ExpectedKeys(outcome, failure);
 
             Assert.True(hasId == scenario.Id, $"{scenario.Name}: Id expectation {scenario.Id} contradicts the S6a fixture ({hasId}).");
             Assert.True(
@@ -466,6 +475,9 @@ public sealed class NativeSmokeRunJourneyContractTests
                 ["ContainerRunOutcomeExitedQuicklyMessage", "ContainerRunOutcomeExitedQuicklyCodeMessage"]),
             (OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.NameConflict) =>
                 ("ContainerRunOutcomeCreateFailedTitle", ["ContainerRunOutcomeCreateNameConflictMessage"]),
+            (OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.Unclassified) =>
+                ("ContainerRunOutcomeCreateFailedTitle", ["ContainerRunOutcomeCreateFailedMessage",
+                    "ContainerRunOutcomeTraceNone", "ContainerRunOutcomeTraceNotRead"]),
             (OrdinaryContainerRunOutcome.CreatedStartFailed, _) =>
                 ("ContainerRunOutcomeCreatedStartFailedTitle", ["ContainerRunOutcomeCreatedStartFailedMessage"]),
             (OrdinaryContainerRunOutcome.Unknown, _) => ("ContainerRunOutcomeUnknownTitle", ["ContainerRunOutcomeUnknownMessage"]),

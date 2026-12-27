@@ -175,7 +175,32 @@ function Assert-ContainerRunOutcome($Scenario) {
         if ($text.Contains($forbidden)) { throw "The $($Scenario.Name) outcome offered $forbidden." }
     }
     if ($Scenario.ContainsKey('RefreshFails')) { Assert-ContainerRunRefreshRecovery $Scenario }
+    elseif ($Scenario.ContainsKey('Unread')) {
+        $null = Wait-InViewport { By-Id 'ContainerRunOutcomeRefresh' } 'Refresh inventory in a failed create whose list was not read' -PreserveFocus
+        $calls = @(Get-ContainerRunCalls).Count
+        Invoke-Button 'ContainerRunOutcomeRefresh'
+        $null = Wait-ForUi {
+            $now = Get-ContainerRunDialogText
+            $now -and $now.Contains((Get-ResourceValue 'ContainerRunOutcomeTraceNone')) -and
+                -not $now.Contains((Get-ResourceValue 'ContainerRunOutcomeTraceNotRead')) -and
+                -not (By-Id 'ContainerRunOutcomeRefresh')
+        } 'the failed create compared with the list that Refresh inventory read'
+        Assert-ContainerRunCalls $calls 'Refresh inventory in the failed create'
+    }
     elseif (By-Id 'ContainerRunOutcomeRefresh') { throw "The $($Scenario.Name) outcome asked for a refresh that already worked." }
+    if ($Scenario.ContainsKey('View')) {
+        Invoke-Button 'SecondaryButton'
+        $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "View in Containers to close the $($Scenario.Name) outcome"
+        # The page shows only the container of the result: its filter holds the full ID.
+        $filterName = Get-ResourceValue 'ContainerFilter.AutomationProperties.Name'
+        $null = Wait-ForUi {
+            $edit = Get-FilterEdit 'ContainerFilter' $filterName
+            $edit -and $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -match '^[0-9a-f]{64}$'
+        } 'the container of the result in Containers'
+        Set-UiValue 'ContainerFilter' '' 'the container filter after View in Containers'
+        Select-Navigation 'NavigateImages' 'Images after View in Containers'
+        return
+    }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "the $($Scenario.Name) outcome dialog to close"
 }
@@ -750,6 +775,11 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     Invoke-ContainerRunButton 'ContainerRunPresetApply'
     $applied = (Get-ResourceValue 'ContainerRunPresetApplied') -f 'smoke-preset'
     Wait-ContainerRunMessage 'ContainerRunPresetMessage' $applied 'the message that the preset was applied'
+    # The preset brings back the name of the container that the form before it made, so Review stays off until it gets another one.
+    $taken = Get-ResourceValue 'ContainerRunErrorNameInUse'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $taken } 'the message that the name of the preset is taken'
+    $name = "$name-again"
+    Set-ContainerRunField 'ContainerRunName' $name
     $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1)) -ceq 'MODE' } 'the first environment name of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the first environment value of the preset'
@@ -835,7 +865,13 @@ function Assert-ContainerRun {
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' },
         @{ Name = 'failed refresh'; Image = "${prefix}run-refresh-failed:fixture"; Id = $true; Link = $false; RefreshFails = $true
-           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' }
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' },
+        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false
+           Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNone' },
+        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; View = $true
+           Texts = 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreateReportedErrorMessage', 'ContainerRunOutcomeTraceNew', 'ContainerRunResultViewInContainers' },
+        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Unread = $true
+           Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNotRead' }
     )
     Connect-ContainerRunOwnedSession
     Select-Navigation 'NavigateImages' 'Images for the Run journey'
