@@ -46,7 +46,7 @@ jobs:
             '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
             '-EmptyPicker -OwnedSession', '-SessionSwitch', '-LateTermination', '-LongSessionName', '-RetainedReusableClose'
             '-SandboxDestinations', '-RetainedStorage', '-StorageInsights', '-CommandPalette -RightToLeft', '-AccessKeyTips'
-            '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
+            '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePicker -PseudoLocale', '-ImagePicker -Language de-DE', '-ImagePull', '-ImagePull -PseudoLocale'
             '-ManagedPolicy', '-ManagedPolicy -MinimumSize'
             '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-ImageLoad -MinimumSize', '-ImageLoad -PseudoLocale', '-ImageTag', '-ImageTag -MinimumSize', '-ImageTag -PseudoLocale'

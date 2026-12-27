@@ -331,6 +331,8 @@ jobs:
         # -Language fr-FR (about 120 s), -ImageTag -MinimumSize (about 34 s), -ImageTag -PseudoLocale (about 35 s), -ImageLoad
         # -MinimumSize (about 49 s) and -ImageLoad -PseudoLocale (about 49 s). Together they add about 1,240 s. They run on
         # hosted x64 after every push, at three text and contrast settings.
+        # Left out for the same reason, with guesses for the seconds: -ImagePicker -PseudoLocale (about 40 s) and -ImagePicker
+        # -Language de-DE (about 40 s).
         # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
         # steps or is named here as left out.
         shell: powershell
