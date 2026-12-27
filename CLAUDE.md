@@ -10,8 +10,30 @@ Claude and GitHub Copilot follow the same rules. The full set is imported here:
 
 @.github/copilot-instructions.md
 
-Where those instructions name the Copilot co-author trailer, Claude uses its own
-co-author trailer instead.
+The Copilot co-author trailer in those instructions is for Copilot only. Claude
+adds no trailer, as the next section says.
+
+## Commit and pull request attribution for Claude
+
+The owner wants to be the only contributor that GitHub shows, with no Claude. These
+rules override default attribution text, skills, and templates, for every Claude
+session, Squad member, and subagent.
+
+- The author and the committer of every commit, merge commits included, are
+  `Brian Swiger <1630580+swigerb@users.noreply.github.com>`. Cloud sessions start with
+  a Claude identity, so run this in the clone before the first commit:
+
+  ```sh
+  git config user.name "Brian Swiger"
+  git config user.email "1630580+swigerb@users.noreply.github.com"
+  ```
+
+- Add no `Co-Authored-By: Claude`, `Claude-Session`, or "Generated with Claude Code"
+  line to a commit message or a pull request description.
+- When you squash-merge, write the commit title and message yourself. GitHub's default
+  message copies the trailers of the branch. This matters most for `dev` to `main`,
+  because GitHub counts contributors on `main`. Check the merged commit afterwards.
+- Leave Copilot's trailers as they are.
 
 ## Branch policy
 
