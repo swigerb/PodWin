@@ -422,8 +422,9 @@ While a watch runs, **Pause** stops the list from changing so that you can read 
 stops showing events, not reading them: PodWin keeps reading, holds the new events and counts
 them on the button, for example **Resume (12 new)**. **Resume** adds the held events to the
 list in the order they arrived. The list keeps the 100 newest events, and so does the held
-group. If more than 100 events arrive while you are paused, a note says how many were
-dropped. **Stop**, a watch that ends, or a changed session ends the pause and shows
+group. If more than 100 events arrive while you are paused, a note beside the status says how
+many were dropped, for example **30 new events dropped.** Open **Details** for the reason, for
+what **Pause** does and for the limit of the list. **Stop**, a watch that ends, or a changed session ends the pause and shows
 everything that PodWin read. A screen reader announces that you paused or resumed, not each new
 event that arrives while you are paused. Image events, such as a pull, tag, or delete, and event
 kinds that PodWin does not know appear as the runtime reports them.
@@ -501,7 +502,9 @@ its own icon and word.
 * Each row separates the container and image, a labeled state pill and runtime status,
   ports, and actions. The state dot is a secondary cue; the localized state text carries
   the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
-  Overview shows structured details, and Inspect shows a redacted inspect view.
+  Overview shows structured details, and Inspect shows a redacted inspect view. Overview shows
+  **Exit code** only for a container that has exited. A container that runs, is paused, restarts
+  or was only created has no such row, and **Not reported** means that PodWin can't tell.
   Environment values stay hidden until you reveal them, and closing the dialog discards
   the inspect data. The ellipsis (**More**) button offers **Copy full container ID**,
   **View container logs**, **Copy from container…** and **Copy to container…**. The last two
@@ -522,7 +525,7 @@ its own icon and word.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context, and **Details** says how to update it.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -555,6 +558,8 @@ finite read.
   stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
   dialog opens again with the run going. PodWin remembers your interval until you close PodWin.
   It asks for the confirmation every time.
+* CPU, memory and the chart texts write numbers in the format of your region, for example
+  **12,5 GiB** in German. **Copy snapshot** copies what the table shows, so it uses that format too.
 * The next reading starts one interval after the previous one ended, so readings never overlap
   and a slow reading delays the next one. If PodWin is busy with another action on the session,
   it skips that reading and says so in a note. A skipped reading is not a failure.
@@ -565,19 +570,23 @@ finite read.
 * **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
   the screen.
 * If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
-  screen, and an **Old values** bar says that they are old. PodWin does not try again by itself: a
+  screen, and an **Old values** label says that they are old. PodWin does not try again by itself: a
   failed reading also makes it lose track of whether the session is running. The status line says
   how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`__).
+  **Details** lists the steps.
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
   minimize the window, a reading fails, you change or lose the session, or you give no input for
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
-  **Interval** are off while live usage is on.
+  **Interval** are off while live usage is on. **Details** says so too, and lists what ends live
+  usage.
+* With large text or a small window, the dialog scrolls when the text above the table would leave
+  less than one whole row. **Watch session events** does the same.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. A screen reader reads the status line when live usage starts, pauses,
 resumes, or stops, and says why it stopped. After you confirm, the dialog opens again and the
 status line says that live usage is on a moment later, so that it is read. It does not read out
-the values or the charts as they change, and the **Old values** bar stays silent, because the
+the values or the charts as they change, and the **Old values** label stays silent, because the
 status line already said why the values are old. The values and the chart texts are ordinary
 text in each row, so you can read them when you want.
 
@@ -642,7 +651,8 @@ the dialog opens on **Safe starters**.
 * **Safe starters** lists a short set of public images that PodWin ships. Each row names the
   image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
   Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
-  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  its exact reference. What an image is, and what its environment values are for, is in the
+  language of PodWin. Names and references are never translated. Use the filter box and the category buttons to narrow the list. The
   category buttons are one group, named **Starter categories**: Tab reaches it once, on the
   chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
   chooses it. A row can carry

@@ -806,7 +806,9 @@ adds up.
 Every push to ``dev`` that changes more than ``.squad``, ``store-submission`` or Markdown
 files in the root starts the ``UI journeys`` workflow. It runs the Store smoke build at
 100% text, at 200% text, and at 200% text in High Contrast, on hosted x64 desktops of 1920
-by 1080 at 100% display scale. The layout has the same space as in the test VM with 3840
+by 1080 at 100% display scale. One more job runs ``-SandboxDestinations``,
+``-AgentOperationConsent``, ``-ConsentPreview`` and ``-DialogGeometry`` at 100% text in High
+Contrast. ``-f modes=HighContrast`` runs all of the list there. The layout has the same space as in the test VM with 3840
 by 2160 at 200%, and every journey checks the display scale and text size that PodWin
 really uses, and the High Contrast journeys check that PodWin sees High Contrast. The run
 does not prove 200% display scale with its rounding and images, or Windows 11, because the
@@ -1976,8 +1978,7 @@ line takes the text that it finds when its dialog opens for old news. So the win
 confirms live usage and starts nothing: ``ConfirmLiveAsync`` returns the exact confirmed
 session, the next ``ContainerResourceUsageDialog`` gets it, and the dialog calls
 ``StartLive`` after its content has loaded (``ContentLoadedGate``), while it is still
-open and the window is not closing. The **Old values** bar has no ``LiveSetting`` and no
-``InfoBarVoice``, so a failed reading is said once, by the status line. The reading
+open and the window is not closing. The **Old values** label has no ``LiveSetting``, so a failed reading is said once, by the status line. The reading
 that fails calls ``RefreshContext``, which the window runs as ``AppShutdown`` late work.
 ``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
 confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
@@ -1986,7 +1987,8 @@ failed reading drops its Running evidence, and the window-like refresh finds the
 unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease and a
 harmless child process. ``-OwnedSession`` proves the journey against a scripted
 fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
-that says how to go on, run 3 is stopped by a
+that says how to go on, with **Details** opened and closed by Space and a whole row at the
+900 x 640 window, run 3 is stopped by a
 minimized window and run 4 by closing the dialog. One live-region listener serves the
 runs. It must hear the start, pause, resume and stop of run 1, and the start and the failed
 reading of run 2, from ``ContainerResourceUsageStatus``, once each and in order, and

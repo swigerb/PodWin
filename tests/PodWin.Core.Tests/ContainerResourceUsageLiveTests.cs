@@ -1028,6 +1028,11 @@ public sealed class ContainerResourceUsageLiveTests
         model.StopLive(reason);
 
         Assert.Equal(string.Format(CultureInfo.CurrentCulture, english.GetString(key), 10), model.Status);
+        // The longer steps are behind Details for the two stops that lead back through the session, and nowhere else.
+        Assert.Equal(
+            reason is LiveStopReason.ReadingFailed or LiveStopReason.SessionChanged ? english.GetString(key + "Details") : "",
+            model.LiveStatusDetails);
+        Assert.Equal(model.LiveStatusDetails.Length > 0 || model.IsStale, model.HasUsageDetails);
         Assert.False(model.IsLive);
         Assert.Single(model.LiveRows);
         Assert.True(model.HasRows);
@@ -1042,13 +1047,16 @@ public sealed class ContainerResourceUsageLiveTests
                      "ResourceUsageLiveStoppedDialogClosed", "ResourceUsageLiveStoppedMinimized",
                      "ResourceUsageLiveStoppedInactive", "ResourceUsageLiveStoppedSessionChanged"
                  })
-            Assert.Matches("(?i)(turn it on again|connect)", english.GetString(key));
+            Assert.Matches("(?i)(turn it on again|check the session, then read again)", english.GetString(key));
+        Assert.Contains("connect or check the session", english.GetString("ResourceUsageLiveStoppedSessionChangedDetails"));
         // A failed reading also loses the session in Core, so the way forward is the way back through the session.
         var failed = english.GetString("ResourceUsageLiveStoppedFailed");
         Assert.StartsWith("Live usage stopped because a reading failed.", failed);
-        Assert.Contains("check the session", failed);
-        Assert.Contains("Read resource usage", failed);
-        Assert.Contains("turn live usage on again", failed);
+        Assert.Contains("Check the session, then read again.", failed);
+        var steps = english.GetString("ResourceUsageLiveStoppedFailedDetails");
+        Assert.Contains("check the session", steps);
+        Assert.Contains("Read resource usage", steps);
+        Assert.Contains("turn live usage on again", steps);
         Assert.Contains("only when you ask", english.GetString("ResourceUsageLiveStoppedPerson"));
     }
 
@@ -1205,6 +1213,8 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.False(model.CanRead);
         Assert.Equal(english.GetString("ResourceUsageLiveRefreshOff"), model.UnavailableReason);
         Assert.Equal(english.GetString("ResourceUsageLiveLockNote"), model.LiveLockNote);
+        Assert.Equal(Format("ResourceUsageLiveLimits", 10), model.LiveLimitsNote);
+        Assert.True(model.HasUsageDetails);
         Assert.False(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
         Assert.Equal(1, reads.Calls);
 

@@ -131,6 +131,7 @@ public sealed partial class NativeSmokeRuntimeTests
                      "ResourceUsageLiveStoppedPerson", "ResourceUsageLiveStoppedFailed",
                      "ResourceUsageLiveStoppedMinimized", "ResourceUsageLiveConsentTitle", "ResourceUsageChartCpuLabel",
                      "ResourceUsageChartMemoryLabel", "ResourceUsageChartText", "ResourceUsageLiveLockNote",
+                     "ResourceUsageLiveLimits", "ResourceUsageLiveStoppedFailedDetails", "ContainerResourceUsageLiveOldDetails.Text",
                      "ResourceUsageLiveBusyNote", "ResourceUsageRead"
                  })
             Assert.Contains($"Get-ResourceValue '{key}'", journey, StringComparison.Ordinal);
@@ -146,6 +147,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "A skipped turn was shown as a failed reading.",
             "Wait-LiveUsageHeard $paused",
             "Assert-NoLiveUsageReads 'while paused'",
+            "'Details of live usage that is on'",
             // The next step turns live usage off, which would replace the resume text before the line was still for 400 ms.
             "Wait-LiveUsageHeard $resumed",
             "Set-LiveUsageToggle $false",
@@ -155,6 +157,9 @@ public sealed partial class NativeSmokeRuntimeTests
             "a failed reading ends live usage and the text says how to go on",
             "Live usage stayed on after a failed reading.",
             "Assert-NoLiveUsageReads 'after a failed reading'",
+            "'Details of live usage that a failed reading ended'",
+            "Assert-WholeRowAtMinimumWindow 'ContainerResourceUsageLiveTable' 'smoke-live-web'",
+            // The keyboard, the explanations and the smaller window must not make the line speak again.
             "Assert-LiveUsageSaid @($started, $failed)",
             "Confirm-LiveUsageStart $consentTitle 'run 3'",
             "Assert-NoLiveUsageReads 'after the window was minimized'",
@@ -181,8 +186,8 @@ public sealed partial class NativeSmokeRuntimeTests
         }
         // The way forward that the harness waits for is the one that the text gives.
         var failed = english.GetString("ResourceUsageLiveStoppedFailed");
-        Assert.Contains("check the session", failed, StringComparison.Ordinal);
-        Assert.Contains("Read resource usage", failed, StringComparison.Ordinal);
+        Assert.Contains("Check the session", failed, StringComparison.Ordinal);
+        Assert.Contains("Read resource usage", english.GetString("ResourceUsageLiveStoppedFailedDetails"), StringComparison.Ordinal);
         Assert.Contains("[System.Windows.Automation.TogglePattern]::Pattern", journey + FunctionBody(script, "function Set-LiveUsageToggle("),
             StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $BaseTrace", journey, StringComparison.Ordinal);
@@ -558,13 +563,19 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var key in new[]
                  {
                      "SessionEventsPause", "SessionEventsResume", "SessionEventsPausedStatus",
-                     "SessionEventsWatchingStatus", "SessionEventsResumeNew", "SessionEventsPausedDropped"
+                     "SessionEventsWatchingStatus", "SessionEventsResumeNew", "SessionEventsPausedDropped",
+                     "SessionEventsPausedDroppedShort", "SessionEventsPauseHelp", "SessionEventsCapNote"
                  })
             Assert.Contains($"Get-ResourceValue '{key}'", pauseJourney, StringComparison.Ordinal);
         // The numbers follow from the fake's bursts and the buffer limit, not from a copy of them.
         Assert.Contains($"$resumeNew -f {firstHeld}", pauseJourney, StringComparison.Ordinal);
         Assert.Contains($"$resumeNew -f {secondHeld}", pauseJourney, StringComparison.Ordinal);
         Assert.Contains($"$droppedNote -f {secondHeld - SessionEventsViewModel.EventCapacity}, {SessionEventsViewModel.EventCapacity}",
+            pauseJourney, StringComparison.Ordinal);
+        Assert.Contains($"$droppedShort -f {secondHeld - SessionEventsViewModel.EventCapacity}", pauseJourney, StringComparison.Ordinal);
+        // Every explanation is found behind Details, and the list keeps a whole row at the smallest window.
+        Assert.Contains("Assert-DetailsByKeyboard 'SessionEventsDetails'", pauseJourney, StringComparison.Ordinal);
+        Assert.Contains($"Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-{firstHeld}'",
             pauseJourney, StringComparison.Ordinal);
         var oldestShown = burst - SessionEventsViewModel.EventCapacity + 1;
         Assert.Contains($"'*native-smoke-event-{oldestShown}'", pauseJourney, StringComparison.Ordinal);

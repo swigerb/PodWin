@@ -37,6 +37,25 @@ public static class DialogBodyLayout
         return (Math.Min(MinBodyHeight, max), max);
     }
 
+    /// <summary>What a data row is taken to need until the first one has been laid out.</summary>
+    public const double UnmeasuredRowHeight = 120;
+
+    /// <summary>
+    /// How high the scrolled content of a dialog with a table may be. It is what the body leaves above its buttons, or more
+    /// when the text above the table would leave less than one whole row. The content then scrolls, and the row stays whole.
+    /// </summary>
+    /// <param name="bodyMax">The height limit of the body, or infinity before the dialog opened.</param>
+    /// <param name="below">What the body shows under the scrolled content, with the space between them.</param>
+    /// <param name="above">What stands above the first data row: the explanations, the heading and the spaces.</param>
+    /// <param name="row">The height of one whole row, or 0 while the table is empty.</param>
+    public static double ContentWithRowRoom(double bodyMax, double below, double above, double row)
+    {
+        var room = Math.Min(MaxBodyHeight, double.IsNaN(bodyMax) ? MaxBodyHeight : bodyMax) - Extra(below);
+        // Half a pixel of rounding must not cut the line under the row.
+        var needed = row > 0 ? Math.Ceiling(Extra(above) + Extra(row)) + 1 : Extra(above);
+        return Math.Max(Math.Max(0, room), needed);
+    }
+
     // A height that is not a number, or is negative, takes nothing from the body.
     private static double Extra(double chromeExtra) => double.IsFinite(chromeExtra) ? Math.Max(0, chromeExtra) : 0;
 
