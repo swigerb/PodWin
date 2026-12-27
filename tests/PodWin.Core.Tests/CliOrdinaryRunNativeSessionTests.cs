@@ -141,7 +141,7 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
     [InlineData("ERROR_ALREADY_EXISTS " + secret, OrdinaryContainerRunFailure.Unclassified, 0L)]
     [InlineData("Error code: 0x8004060b", OrdinaryContainerRunFailure.Unclassified, 0x8004060BL)]
     [InlineData("Error code: RPC_E_DISCONNECTED", OrdinaryContainerRunFailure.SessionLost, 0x80010108L)]
-    public void AFailedCreateIsNamedOnlyFromTheCodeLineAndKeepsNoText(string line, OrdinaryContainerRunFailure failure, long hresult)
+    public void AFailedCreateIsNamedOnlyFromTheCodeLineAndKeepsNoValue(string line, OrdinaryContainerRunFailure failure, long hresult)
     {
         var runner = new FakeRunner { Answer = _ => new CommandResult(1, secret, "message " + secret + "\r\n" + line + "\r\nhint") };
 
@@ -329,7 +329,7 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
     {
         var runner = new FakeRunner();
         var plan = new OrdinaryContainerRunPlan(
-            target, imageName, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
+            target, imageName, "sha256:" + digest, "run-337", [secret],
             ImmutableArray<OrdinaryRunPort>.Empty, OrdinaryRunRoute.Cli, restart: OrdinaryRestartPolicy.Always);
         var native = new FakeContainer { Observation = new(OrdinaryNativeState.Exited, 3) };
         var images = new[] { new OrdinaryNativeImage(imageName, digest) };
@@ -351,6 +351,7 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
         Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, failed.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.Unclassified, failed.Failure);
         Assert.DoesNotContain(secret, failed.ToString(), StringComparison.Ordinal);
+        Assert.Equal("WSLc exited with code 1. boom [argument]", failed.WslcMessage);
     }
 
     private void AssertNoFileLeft() =>

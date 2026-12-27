@@ -30,6 +30,8 @@ public sealed class RunSecretTests : IDisposable
     [
         @"src\PodWin.App\SdkOrdinaryContainerSettings.cs",
         @"src\PodWin.Core\RunEnvironmentFiles.cs",
+        // It takes the values out of the error text of WSLc.
+        @"src\PodWin.Core\WslcErrorText.cs",
         @"src\PodWin.Presentation\ContainerRunConsentText.cs",
         @"src\PodWin.Presentation\RunFormRows.cs",
         @"src\PodWin.Presentation\RunPresetStore.cs"

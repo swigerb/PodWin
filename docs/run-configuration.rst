@@ -145,8 +145,8 @@ the values to a new file in a private folder that only the current user can read
 protected ACL, no link and no other identity. The file is made with ``CreateNew``, deleted
 when the command returns in every outcome, and swept at the next start if PodWin was killed
 in between. A value that has a line break can't be written to that file, so the restart
-policy refuses it beside its field. WSLc's own text is never kept or shown, because a
-failure to read the file could echo a line of it.
+policy refuses it beside its field. A failure to read the file could echo a line of it, so
+PodWin takes the values and the arguments out of WSLc's own text before it keeps any of it.
 
 Windows folders and volumes
 ---------------------------

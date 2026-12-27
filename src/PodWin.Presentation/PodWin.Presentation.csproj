@@ -5,6 +5,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PodWin.Core.Tests" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
     <ProjectReference Include="..\PodWin.Core\PodWin.Core.csproj" />
   </ItemGroup>
 </Project>
