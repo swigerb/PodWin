@@ -81,7 +81,7 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
     }
 
     private static OrdinaryRunNativeException NativeException(Exception exception) =>
-        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult);
+        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception);
 }
 
 internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContainer
@@ -138,5 +138,5 @@ internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContaine
     }
 
     private static OrdinaryRunNativeException NativeException(Exception exception) =>
-        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult);
+        new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception);
 }

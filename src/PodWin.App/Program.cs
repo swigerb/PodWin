@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 #if PODWIN_DIRECT && PODWIN_STORE
 #error PodWin distribution channels must be mutually exclusive.
@@ -81,7 +82,9 @@ internal static class Program
 #if PODWIN_UI_SMOKE
         NativeSmokeCrashPreview.ReportIfRequested(Environment.GetCommandLineArgs());
 #endif
-        using var diagnostics = new LocalDiagnostics(storagePaths.DiagnosticsDirectory);
+        var log = CreateLog(storagePaths.DiagnosticsDirectory);
+        using var diagnostics = new LocalDiagnostics(storagePaths.DiagnosticsDirectory) { Log = log };
+        TaskScheduler.UnobservedTaskException += (_, args) => log.Operations.UnobservedTask(args.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             CrashReporter.Report(diagnostics, DiagnosticEvent.ProcessCrash, args.ExceptionObject as Exception);
         var activation = new WindowActivation();
@@ -163,6 +166,25 @@ internal static class Program
             if (!activation.Request())
                 Console.Error.WriteLine("PodWin could not queue activation; the window is closing or its dispatcher is unavailable.");
         }
+    }
+
+    // Main returns before the cleanup thread is done, and a crash ends the process from any thread, so the log closes with the
+    // process and not with a scope.
+    private static PodWinLog CreateLog(string directory)
+    {
+        var version = System.Reflection.CustomAttributeExtensions
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)?.InformationalVersion;
+        var log = PodWinLog.Create(directory, new PodWinLogHost(
+            version?.Split('+')[0] ?? "unknown",
+            RuntimeInformation.ProcessArchitecture.ToString(),
+            Environment.OSVersion.Version.Build));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            log.Operations.Stopping(Environment.ExitCode);
+            log.Dispose();
+        };
+        log.Operations.Started();
+        return log;
     }
 
     private static void RedirectActivation(AppInstance instance, AppActivationArguments arguments)

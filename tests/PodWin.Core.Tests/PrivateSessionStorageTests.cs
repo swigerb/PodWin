@@ -1025,6 +1025,11 @@ public sealed class PrivateSessionStorageTests
                     "Replace")] =
                     (1, "The receiver is a regular expression over the text of a registry."),
                 [CallKey(
+                    "src/PodWin.Core/WslcErrorText.cs",
+                    "clean = pattern.Replace(clean, with);",
+                    "Replace")] =
+                    (1, "The receiver is a regular expression over the error text of WSLc."),
+                [CallKey(
                     "src/PodWin.Presentation/UserGuideDocument.cs",
                     @"var lines = source.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =

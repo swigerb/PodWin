@@ -294,7 +294,7 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
         Assert.Contains(
-            "new(OrdinaryContainerRunFailure.Unclassified, exception.HResult)",
+            "new(OrdinaryContainerRunFailure.Unclassified, exception.HResult, exception)",
             text);
         Assert.Contains("throw NativeException(exception)", text);
         Assert.Contains("catch (OrdinaryRunNativeException)", text);

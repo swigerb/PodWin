@@ -1612,12 +1612,16 @@ keyboard-accessible sections:
   and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
   looks up images at a registry only when you ask it to and allowed that registry,
   as `What PodWin sends`_ explains.
-  Local diagnostics use fixed event names from a closed list and numeric HRESULTs
+  The file ``diagnostics.log`` has fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
   IDs, paths, file sizes, or event content. Open shell adds one event name for each way
   that a shell launch can end, for example ``ShellOpened``; the number in those lines is a
   reason code, not a Windows result, and no container name, path or command is written.
+  The files ``podwin-<date>.log`` are fuller, stay on this PC for up to 14 days, and say what WSLc
+  answered when something failed. PodWin first takes out environment values, credentials, the
+  arguments of a Run, folder paths and IDs. WSLc's words can still name a container, an image or a
+  registry, so read them before you share them.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.

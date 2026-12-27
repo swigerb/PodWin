@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Media;
 using PodWin.App.Shell;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.ApplicationModel.DataTransfer;
@@ -1541,6 +1542,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         ? null
                         : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
                 });
+            host = RunLogging.Observe(host, diagnostics.Log?.Operations ?? OperationLog.None);
             outcome = await ContainerRunComposition.RunAsync(
                 containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
         });

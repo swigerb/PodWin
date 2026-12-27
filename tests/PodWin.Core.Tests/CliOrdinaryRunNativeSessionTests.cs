@@ -308,7 +308,7 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
     {
         var runner = new FakeRunner();
         var plan = new OrdinaryContainerRunPlan(
-            target, imageName, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
+            target, imageName, "sha256:" + digest, "run-337", [secret],
             ImmutableArray<OrdinaryRunPort>.Empty, OrdinaryRunRoute.Cli, restart: OrdinaryRestartPolicy.Always);
         var native = new FakeContainer { Observation = new(OrdinaryNativeState.Exited, 3) };
         var images = new[] { new OrdinaryNativeImage(imageName, digest) };
@@ -330,6 +330,7 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
         Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, failed.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.Unclassified, failed.Failure);
         Assert.DoesNotContain(secret, failed.ToString(), StringComparison.Ordinal);
+        Assert.Equal("WSLc exited with code 1. boom [argument]", failed.WslcMessage);
     }
 
     private void AssertNoFileLeft() =>
