@@ -1,0 +1,37 @@
+name: User guide
+# Converts docs/user-guide.rst with a pinned docutils and fails on any message. Nothing here is built into PodWin.
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - docs/user-guide.rst
+      - tools/check_user_guide.py
+      - tools/user-guide-requirements.txt
+      - .github/workflows/user-guide.yml
+  pull_request:
+    paths:
+      - docs/user-guide.rst
+      - tools/check_user_guide.py
+      - tools/user-guide-requirements.txt
+      - .github/workflows/user-guide.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: User guide markup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned docutils
+        run: |
+          python3 -m venv "$RUNNER_TEMP/docutils"
+          "$RUNNER_TEMP/docutils/bin/pip" install --require-hashes --only-binary :all: -r tools/user-guide-requirements.txt
+      - name: Check the user guide
+        run: '"$RUNNER_TEMP/docutils/bin/python" tools/check_user_guide.py'
