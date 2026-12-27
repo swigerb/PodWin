@@ -135,8 +135,11 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             RenderSelectedSection();
     }
 
-    private void Sections_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+    private void Sections_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
         ViewModel.SelectedSection = SectionList.SelectedItem as UserGuideSection;
+        ScheduleSelectedTopicIntoView();
+    }
 
     private void GuideLayout_InputRequested(object sender, RoutedEventArgs args) =>
         preserveSelectedSectionFocus = false;
@@ -178,6 +181,43 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             return;
 
         isCompactLayout = compact;
+        ScheduleSelectedTopicIntoView();
+    }
+
+    // The strip shows a few topics at a time. The selected one is brought to its middle, where it is whole and the topics on both
+    // sides of it show that there are more. The focus stays where it is; the retry above scrolls on its own while it runs.
+    private void ScheduleSelectedTopicIntoView()
+    {
+        if (!isCompactLayout || selectedSectionFocusRetryPending || lifetime.IsCancellationRequested)
+            return;
+        DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () =>
+            {
+                try
+                {
+                    if (isCompactLayout && !lifetime.IsCancellationRequested)
+                        BringSelectedTopicIntoView();
+                }
+                catch (Exception ex) when (
+                    ex is COMException or ArgumentException or InvalidOperationException)
+                {
+                    // The dialog is closing or its strip is being rebuilt. The topic stays selected, and only the scrolling is left out.
+                }
+            });
+    }
+
+    private void BringSelectedTopicIntoView()
+    {
+        if (ViewModel.SelectedSection is not { } section)
+            return;
+        SectionList.ScrollIntoView(section);
+        SectionList.UpdateLayout();
+        (SectionList.ContainerFromItem(section) as ListViewItem)?.StartBringIntoView(new BringIntoViewOptions
+        {
+            AnimationDesired = false,
+            HorizontalAlignmentRatio = 0.5
+        });
     }
 
     private void FilterBox_GotFocus(object sender, RoutedEventArgs args)
