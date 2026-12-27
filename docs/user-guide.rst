@@ -570,8 +570,8 @@ finite read.
 * If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
   screen, and an **Old values** label says that they are old. PodWin does not try again by itself: a
   failed reading also makes it lose track of whether the session is running. The status line says
-  what to do, and **Details** lists the steps
-  (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`__).
+  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`__).
+  **Details** lists the steps.
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
   minimize the window, a reading fails, you change or lose the session, or you give no input for
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
