@@ -307,6 +307,77 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Contains(id, contained, StringComparison.Ordinal);
     }
 
+    // Measured in High Contrast at 100% text (#368): the text ended 0.35 pixels below a viewport of 459, WinUI rounded the extent
+    // up to 460, and the gate opened as designed. The harness must read that as a text that fits, and 2 pixels as one that scrolls.
+    [Fact]
+    public async Task TheReadGateCheckAllowsTheOnePixelThatTheAppAllowsAndNoMore()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ScrollOverflow", "Get-ConsentScroll", "Wait-ConsentReadGate"],
+            """
+            function Get-ResourceValue([string] $Key) { 'Hint {0}' }
+            function Get-ConsentReadFacts { 'facts' }
+            function Get-NativeScale { [pscustomobject]@{ Rasterization = $script:scale } }
+            function Write-Host { }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $value = & $Condition
+                if ($value) { return $value }
+                throw 'timed out'
+            }
+            function By-Id([string] $Id) {
+                switch ($Id) {
+                    'PrimaryButton' { [pscustomobject]@{ Current = [pscustomobject]@{ IsEnabled = $script:enabled } } }
+                    'ConsentReadToEnd' { if (-not $script:enabled) { [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'Hint Allow' } } } }
+                    'ConsentContentScroll' {
+                        $viewer = [pscustomobject]@{ Current = [pscustomobject]@{
+                            BoundingRectangle = [pscustomobject]@{ Height = $script:viewport } } }
+                        $viewer | Add-Member ScriptMethod TryGetCurrentPattern {
+                            param($Kind, $Result)
+                            $Result.Value = [pscustomobject]@{ Current = [pscustomobject]@{
+                                VerticallyScrollable = $script:extent -gt $script:viewport
+                                VerticalViewSize = 100 * $script:viewport / $script:extent } }
+                            $true
+                        } -PassThru
+                    }
+                }
+            }
+            function Case([string] $Name, [double] $Viewport, [double] $Extent, [bool] $Enabled, [double] $Scale = 1) {
+                $script:viewport = $Viewport; $script:extent = $Extent; $script:enabled = $Enabled; $script:scale = $Scale
+                $state = try { Wait-ConsentReadGate 'Label' 'Allow' } catch { $_.Exception.Message }
+                "$Name=$state"
+            }
+            Case 'no overflow, on' 459 459 $true
+            Case 'one pixel, on' 459 460 $true
+            Case 'one pixel, off' 459 460 $false
+            Case 'two pixels, on' 459 461 $true
+            Case 'two pixels, off' 459 461 $false
+            Case 'two pixels at 200 percent display, on' 918 920 $true 2
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        Assert.Equal(
+        [
+            "no overflow, on=fits",
+            "one pixel, on=fits",
+            "one pixel, off=timed out",
+            "two pixels, on=timed out",
+            "two pixels, off=gated",
+            "two pixels at 200 percent display, on=fits"
+        ], run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    // A failure after the measurement of a dialog was reported under the name of that dialog (#368).
+    [Fact]
+    public void APhaseOfADialogEndsWithTheCheckOfThatDialog()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        foreach (var function in new[] { "function Assert-DialogGeometry(", "function Read-SandboxPresetConfirmation(" })
+        {
+            var body = FunctionBody(script, function);
+            AssertOrdered(body, ["$phaseBefore = $script:phase", "$script:phase = \"", "$script:phase = $phaseBefore"], function);
+        }
+    }
+
     [Fact]
     public void SandboxDestinationsHarnessPinsNegativePathsTabOrderAndMinimumWindowContainment()
     {

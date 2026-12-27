@@ -384,6 +384,8 @@ function Test-PresetConfirmationMustBeGated {
 # dialog measured: everything that a person has to read or press is inside it.
 function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [string] $Theme = '', [switch] $Measure,
     [bool] $RequireGated = $true) {
+    $phaseBefore = $script:phase
+    $script:phase = "reading $Label"
     Assert-FocusedId 'CloseButton' "$Label default focus"
     $gate = Wait-ConsentReadGate $Label $Primary -RequireGated:$RequireGated
     Assert-ConsentGateHoldsAfterOneNotch $Label $Primary
@@ -391,6 +393,7 @@ function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [str
     Assert-FocusedId 'CloseButton' "$Label default focus after reading"
     Assert-ConsentReadGateOpen $Label $gate $Primary
     if ($Theme -or $Measure) { Assert-ConsentDialogContained $Label $Theme }
+    $script:phase = $phaseBefore
 }
 
 # Settings opens on a saved Package Registries Only list from before an update: the saved hosts stay in force, and a

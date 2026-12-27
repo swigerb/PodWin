@@ -702,13 +702,24 @@ function Get-AgentOperationCount {
     }).Count
 }
 
+# How much of its text a viewer hides, in device-independent pixels. UI Automation gives the part in view as a percentage.
+function Get-ScrollOverflow($Viewer, $Pattern) {
+    $size = [double] $Pattern.Current.VerticalViewSize
+    if ($size -le 0) { return [double]::PositiveInfinity }
+    $Viewer.Current.BoundingRectangle.Height * (100 / $size - 1) / (Get-NativeScale).Rasterization
+}
+
+# The viewer that hides some of the text. WinUI rounds the height of a text up to a whole pixel, so a text that is a fraction of
+# a pixel too long makes its viewer scroll by one pixel, which hides nothing that a person could read. ConsentReadGate allows
+# that one pixel (EndTolerance), and so does this. The slack is only for the arithmetic: two pixels are a text to scroll.
 function Get-ConsentScroll {
     foreach ($id in 'ConsentContentScroll', 'ContentScrollViewer') {
         $viewer = By-Id $id
         $pattern = $null
         if ($viewer -and $viewer.TryGetCurrentPattern(
                 [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern) -and
-            $pattern.Current.VerticallyScrollable) {
+            $pattern.Current.VerticallyScrollable -and
+            (Get-ScrollOverflow $viewer $pattern) -gt 1.05) {
             return [pscustomobject]@{ Bounds = $viewer.Current.BoundingRectangle; Pattern = $pattern }
         }
     }
