@@ -1783,7 +1783,9 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["review-port-text"] = "PORT 8080 8080",
         ["review-no-port-text"] = "[ContainerRunPortNone]",
         ["review-port-omits-none"] = "True",
-        ["review-no-port-omits-explicit"] = "True"
+        ["review-no-port-omits-explicit"] = "True",
+        ["review-default-command"] = "[ContainerRunCommandImageDefault]",
+        ["review-typed-arguments"] = "sleep|300"
     };
 
     private const string behaviorHarness = """
@@ -1804,6 +1806,8 @@ public sealed class NativeSmokeRunJourneyContractTests
             [pscustomobject] @{ Current = [pscustomobject] @{ ItemStatus = ";Trace=$($script:trace);" } }
         }
         function Visible-Name($text) { $script:seen += $text; $true }
+        $script:command = @()
+        function Assert-ContainerRunReviewTexts([string[]] $Texts, [string] $What) { $script:command = $Texts }
         function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } else { "[$key]" } }
         """;
 
@@ -1828,6 +1832,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         Case 'review-no-port-text' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; @($script:seen | Where-Object { $_ -like '*PortNone*' })[0] }
         Case 'review-port-omits-none' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i'; Port = 8080 } 'n'; $script:seen -notcontains '[ContainerRunPortNone]' }
         Case 'review-no-port-omits-explicit' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; -not ($script:seen -like 'PORT*') }
+        Case 'review-default-command' { Assert-ContainerRunReview @{ Image = 'i' } 'n'; $script:command -join ',' }
+        Case 'review-typed-arguments' { Assert-ContainerRunReview @{ Image = 'i'; Arguments = 'sleep', '300' } 'n'; ($script:command -join ',') -replace "`r`n", '|' }
         """;
 
     private static string ReferenceOf(string image) =>

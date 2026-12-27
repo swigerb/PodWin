@@ -169,12 +169,12 @@ internal static partial class AppServices
             Ports = provider.GetRequiredService<IHostPortReader>(),
             Folders = provider.GetRequiredService<IRunFolderChecker>(),
             Presets = provider.GetRequiredService<RunPresetCatalog>(),
-#if !PODWIN_UI_SMOKE
-            LoadStarters = async token => (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog
-#else
+#if PODWIN_UI_SMOKE
             LoadStarters = async token => NativeSmokeRuntime.WithShellStarter(
                 (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog),
             FolderPicker = NativeSmokeRuntime.Instance.RunFolderPicker
+#else
+            LoadStarters = async token => (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog
 #endif
         });
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(
