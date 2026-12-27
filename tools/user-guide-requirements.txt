@@ -1,0 +1,2 @@
+# Used only by .github/workflows/user-guide.yml to check docs/user-guide.rst. PodWin does not ship it.
+docutils==0.23.2 --hash=sha256:6a1fd7a2f948c0f79c004e7667a1e33a7bd201c3eacdcdede797bf5d5ac23d57
