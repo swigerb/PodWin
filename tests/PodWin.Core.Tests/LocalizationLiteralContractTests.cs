@@ -276,6 +276,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\ContainersPage.xaml|Auto",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesConnectSession",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesClearFilters",
+            @"src\PodWin.App\ImagesPage.xaml.cs|ImagesEmptyStateRefresh",
             @"src\PodWin.App\ImagesPage.xaml.cs|NativeSmokeImagesSplit;Cap={};Usual={};Host={};Room={};Floor={};Result={};Viewer={};Port={};Extent={};Offset={};Clips={}",
             @"src\PodWin.App\VolumesPage.xaml.cs|WideVolumes",
             @"src\PodWin.App\VolumesPage.xaml.cs|NarrowVolumes",
@@ -324,8 +325,6 @@ public sealed class LocalizationLiteralContractTests
             }.Select(literal => $@"src\PodWin.App\Shell\TitleBarInsetCorrection.cs|{literal}"),
             @"src\PodWin.App\DirectStartup\StartupViewModel.cs|The startup confirmation could not be shown.",
             @"src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs|The Windows startup setting could not be read or changed.",
-            @"src\PodWin.Presentation\MainViewModel.cs|Runtime discovery completed.",
-            @"src\PodWin.Presentation\MainViewModel.cs|Runtime discovery failed. HResult={HResult}.",
             .. new[] { "SchemaVersion", "Theme", "Appearance", "Placement", "AgentSandboxes" }
                 .Select(property => $@"src\PodWin.Presentation\SettingsStore.cs|{property}"),
         ],

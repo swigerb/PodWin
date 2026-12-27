@@ -118,7 +118,8 @@ are deterministically omitted.
         if ($nuspec.Count -ne 1) { throw "Expected one nuspec: $id" }
         [xml]$xml = Get-Content $nuspec[0].FullName -Raw
         $license = $xml.SelectSingleNode("/*[local-name()='package']/*[local-name()='metadata']/*[local-name()='license']")
-        $sections.Add("===== Package: $id $version =====`nCopyright: $($package.Copyright)`nLicense: $($package.License)`n")
+        $copyright = $package.ContainsKey('Copyright') ? $package.Copyright : 'not stated in the package'
+        $sections.Add("===== Package: $id $version =====`nCopyright: $copyright`nLicense: $($package.License)`n")
         if ($null -ne $license -and $license.GetAttribute('type') -eq 'file') {
             $licensePath = [IO.Path]::GetFullPath((Join-Path $directory $license.InnerText))
             if (-not $licensePath.StartsWith($directory + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
@@ -139,6 +140,9 @@ are deterministically omitted.
             # Preserve the complete pinned upstream transition text, including
             # retained MIT contributions, rather than substituting generic Apache.
             Add-Source 'ModelContextProtocol.txt'
+        } elseif ("$id/$version" -in 'Serilog/4.4.2', 'Serilog.Extensions.Logging/11.0.1', 'Serilog.Sinks.File/8.0.0' -and
+                  $package.License -eq 'Apache-2.0') {
+            Add-Source 'Serilog.txt'
         } elseif ($id -eq 'Microsoft.Windows.SDK.BuildTools' -and $version -eq '10.0.28000.2957' -and
                   $package.License -eq 'https://aka.ms/WinSDKLicenseURL') {
             Add-Source 'WindowsSDK.txt'

@@ -15,6 +15,7 @@
   <data name="UserGuideDefaultSectionTitle" xml:space="preserve"><value>PodWin user guide</value></data>
   <data name="UserGuideLoading" xml:space="preserve"><value>Loading the packaged user guide...</value></data>
   <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted; HTTPS links open in your browser.</value></data>
+  <data name="UserGuideTopicPosition" xml:space="preserve"><value>Topic {0} of {1}</value></data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve"><value>No topics match "{0}".</value></data>
   <data name="UserGuideFailed" xml:space="preserve"><value>The packaged user guide could not be read. Keep the full PodWin installation together or reinstall it from your trusted source. Official Microsoft setup links remain available in the main window.</value></data>
   <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>
@@ -1392,7 +1393,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Privacy</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded.</value>
+    <value>The logs hold WSLc's error messages with real folder paths, IDs and names, but without passwords, environment values, Run arguments or your Windows user name. Files are kept for up to 14 days; nothing is uploaded.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing.</value>
@@ -2395,6 +2396,7 @@ Metadata:
   <data name="ImagePickerListsStartFailed" xml:space="preserve"><value>PodWin couldn't start a new list. Try again.</value></data>
   <data name="ImagePickerListsStarted" xml:space="preserve"><value>Started a new list.</value></data>
   <data name="ImagePickerChosenLine" xml:space="preserve"><value>Image to pull: {0}</value></data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve"><value>Still chosen: {0}</value></data>
   <data name="ImagePickerReasonChoose" xml:space="preserve"><value>Choose an image to continue.</value></data>
   <data name="ImagePickerReasonEnter" xml:space="preserve"><value>Enter an image reference to continue.</value></data>
   <data name="ImagePickerSourceMcr" xml:space="preserve"><value>Microsoft Artifact Registry</value></data>
@@ -2858,6 +2860,9 @@ Metadata:
   <data name="ImagesEmptyTitleStale" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
   <data name="ImagesEmptySubtitleStale" xml:space="preserve"><value>The last successful inventory was empty; current state is unknown.</value></data>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve"><value>No last-known images match your filters.</value></data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve"><value>Pulled. Refresh to show the image.</value></data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve"><value>The pull succeeded. PodWin hasn't read the image list since then.</value></data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve"><value>Refresh inventory</value></data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve"><value>No images</value></data>
   <data name="ImagesEmptySubtitleNoItems" xml:space="preserve"><value>This session has no images.</value></data>
   <data name="ImagesEmptyTitleNoMatches" xml:space="preserve"><value>No matching images</value></data>

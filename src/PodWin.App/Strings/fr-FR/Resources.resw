@@ -45,6 +45,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>Choisissez une section à lire. Les images sont omises ; les liens HTTPS s'ouvrent dans votre navigateur.</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>Rubrique {0} sur {1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>Aucun sujet ne correspond à « {0} ».</value>
   </data>
@@ -3550,7 +3553,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Confidentialité</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Les diagnostics locaux contiennent uniquement des noms d'opérations fixes, des horodatages et des codes d'erreur numériques. Jusqu'à trois fichiers de 256 Kio sont conservés ; rien n'est envoyé.</value>
+    <value>Les journaux contiennent les messages d'erreur de WSLc avec les vrais chemins de dossiers, identifiants et noms, mais sans mots de passe, valeurs d'environnement, arguments d'exécution ni votre nom d'utilisateur Windows. Les fichiers sont conservés 14 jours au maximum ; rien n'est envoyé.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin n'envoie pas de télémétrie et ne conserve pas les journaux de conteneur. La sortie du conteneur peut contenir des secrets ; examinez-la avant de la partager.</value>
@@ -5845,6 +5848,9 @@ Ports : {5}</value>
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>Image à extraire : {0}</value>
   </data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve">
+    <value>Toujours sélectionnée : {0}</value>
+  </data>
   <data name="ImagePickerReasonChoose" xml:space="preserve">
     <value>Choisissez une image pour continuer.</value>
   </data>
@@ -7246,6 +7252,15 @@ Ports : {5}</value>
   </data>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve">
     <value>Aucune image du dernier inventaire connu ne correspond à vos filtres.</value>
+  </data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve">
+    <value>Extraite. Actualisez pour afficher l’image.</value>
+  </data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve">
+    <value>L’extraction a réussi. PodWin n’a pas relu la liste des images depuis.</value>
+  </data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve">
+    <value>Actualiser l’inventaire</value>
   </data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve">
     <value>Aucune image</value>

@@ -89,7 +89,10 @@ internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContaine
     public void Dispose() => SdkRunCall.Invoke(container.Dispose, OrdinaryRunFailureCodes.OnStart);
 }
 
-/// <summary>Runs one SDK call. Its failure becomes a fixed reason and a number, and never carries the raw text of the exception.</summary>
+/// <summary>
+/// Runs one SDK call. Its failure becomes a fixed reason and a number. The exception of the SDK stays its cause, and its text goes
+/// on only through <see cref="WslcErrorText"/>.
+/// </summary>
 internal static class SdkRunCall
 {
     public static T Invoke<T>(Func<T> operation, Func<int, OrdinaryContainerRunFailure> classify)
@@ -104,7 +107,7 @@ internal static class SdkRunCall
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult);
+            throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult, exception);
         }
     }
 

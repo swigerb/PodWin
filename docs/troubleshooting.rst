@@ -825,6 +825,25 @@ values, command or log content, or other payload data. Records contain no raw
 exception messages or inspect payloads. Nothing is uploaded. This is limited
 diagnostic evidence, not a complete operation trace or a full crash dump.
 
+The same folder has a fuller log, ``podwin-<date>.log``, with one JSON line for each event. PodWin
+starts a new file each day, or when a file reaches 2 MB, and removes files that are older than 14
+days or beyond the newest 20. This log also has the lines of ``diagnostics.log``. To find out why
+something failed:
+
+1. Choose **Settings > Privacy and diagnostics > Open logs folder**.
+2. Open the newest ``podwin-<date>.log`` in Notepad and search for ``WSLc said``.
+3. Read ``RenderedMessage`` in that line. It names the step that failed, the Windows error code and
+   what WSLc said. A failed Run has the steps ``ListImages``, ``Create``, ``ReadId``, ``Start`` and
+   ``Observe``.
+
+Folder paths, IDs and the names of containers, images, networks, volumes and registries are the real
+ones, so that you can find the cause. PodWin takes out what is secret or personal before it writes a
+line: environment values and credentials are ``[hidden]``, an argument of a Run is ``[argument]``,
+your Windows user name in a path is ``[user]``, and an email address is ``[email]``. Read a line
+before you share it. For an error of PodWin itself, the log has its type, its message and the names of
+the code that it went through. It has no message when that could repeat container output, inspect data
+or the values of a Run.
+
 **Logs folder unavailable** asks you to check local storage permissions and
 File Explorer. An absent log does not prove no failure: startup or storage
 problems can prevent recording.

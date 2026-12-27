@@ -401,5 +401,7 @@
     <x:Double x:Key="PodWinUserGuideCompactTopicMaxWidth">320</x:Double>
     <GridLength x:Key="PodWinUserGuideSectionPaneWidth">200</GridLength>
     <Thickness x:Key="PodWinUserGuideStatusPadding">8</Thickness>
+    <!-- Topics that stand side by side need space between their texts, where topics in rows have a row edge. -->
+    <Thickness x:Key="PodWinUserGuideCompactTopicPadding">12,8</Thickness>
     <x:Double x:Key="PodWinEnvironmentTwoColumnMinWidth">960</x:Double>
 </ResourceDictionary>

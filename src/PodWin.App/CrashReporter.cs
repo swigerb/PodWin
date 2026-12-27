@@ -37,6 +37,7 @@ internal static class CrashReporter
             NativeSmokeCrashRecord.Write(operation.ToString(), exception);
 #endif
             var saved = diagnostics.Record(operation, exception?.HResult);
+            diagnostics.Log?.Operations.Unhandled(operation, exception);
             var guidance = CrashGuidance.Create(saved, diagnostics.DirectoryPath, Directory.Exists);
             var choice = ShowDialog(
                 guidance, ShouldUseDarkDialog(settingsDirectory ?? configuredSettingsDirectory));

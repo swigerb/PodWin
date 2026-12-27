@@ -238,6 +238,12 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
 
     public string ReviewReferenceSuffix => ChosenLineParts().Suffix;
 
+    /// <summary>
+    /// Whether the lookup that is on screen failed and the reference above the buttons is from before it. Review pull… still acts on
+    /// exactly that reference, so the line keeps it and says that it is the earlier choice.
+    /// </summary>
+    public bool KeepsEarlierChoice { get; private set; }
+
     /// <summary>Raised when the state of a row that is shown changes, so the page can refresh the name it gave that row.</summary>
     public event EventHandler<ImagePickerRow>? RowChanged;
 
@@ -689,6 +695,9 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         switch (e.PropertyName)
         {
             case nameof(ImagePullViewModel.Reference):
+                // A choice made after a failure isn't the earlier one, also when it is the same image again.
+                foreach (var registry in liveRegistries.Values)
+                    registry.ReferenceAtError = "";
                 RefreshShownRows();
                 RefreshChosenTags();
                 UpdateReview();
@@ -739,7 +748,20 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
             startersByReference.TryGetValue(reference, out var starter) && starter.LaunchKind == StarterLaunchKind.Service
             ? starter
             : null;
-        ReviewAnnouncement = reviewable ? string.Join(' ', ChosenLine(chosen), ReviewNotice).Trim() : reason;
+        UpdateEarlierChoice();
+        ReviewAnnouncement = reviewable ? string.Join(' ', Format("ImagePickerChosenLine", chosen), ReviewNotice).Trim() : reason;
+        OnPropertyChanged(nameof(ReviewReferencePrefix));
+        OnPropertyChanged(nameof(ReviewReferenceSuffix));
+    }
+
+    private void UpdateEarlierChoice()
+    {
+        var keeps = ReviewReference.Length > 0 && Live.IsError &&
+            string.Equals(current?.ReferenceAtError, ReviewReference, StringComparison.Ordinal);
+        if (keeps == KeepsEarlierChoice)
+            return;
+        KeepsEarlierChoice = keeps;
+        OnPropertyChanged(nameof(KeepsEarlierChoice));
         OnPropertyChanged(nameof(ReviewReferencePrefix));
         OnPropertyChanged(nameof(ReviewReferenceSuffix));
     }
@@ -766,11 +788,13 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     private string ArchitectureName(bool arm64) =>
         strings.GetString(arm64 ? "ImagePickerArchNameArm64" : "ImagePickerArchNameX64");
 
-    private string ChosenLine(string reference) => Format("ImagePickerChosenLine", reference);
+    private string ChosenLineKey => KeepsEarlierChoice ? "ImagePickerStillChosenLine" : "ImagePickerChosenLine";
+
+    private string ChosenLine(string reference) => Format(ChosenLineKey, reference);
 
     private (string Prefix, string Suffix) ChosenLineParts()
     {
-        var format = strings.GetString("ImagePickerChosenLine");
+        var format = strings.GetString(ChosenLineKey);
         var at = format.IndexOf("{0}", StringComparison.Ordinal);
         return at < 0 ? (format, "") : (format[..at], format[(at + 3)..]);
     }

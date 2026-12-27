@@ -9,8 +9,8 @@ namespace PodWin.Core;
 /// </summary>
 /// <remarks>
 /// No value is ever on the command line: the environment values go to a private file that WSLc reads, and the file is gone
-/// when the command returns, whatever the outcome. The text that WSLc prints is never kept or shown, because a failure to read
-/// the file could echo a line of it. Only the exit code and the name of a known error code are used.
+/// when the command returns, whatever the outcome. A failure to read the file could echo a line of it, so the text that
+/// WSLc prints leaves this class only through <see cref="WslcErrorText"/>, which knows the values and takes them out.
 /// </remarks>
 public sealed partial class CliOrdinaryRunNativeSession(
     IOrdinaryRunNativeSession sdk,
@@ -63,9 +63,9 @@ public sealed partial class CliOrdinaryRunNativeSession(
             var result = runner.RunAsync(arguments, CancellationToken.None).GetAwaiter().GetResult();
             if (result.ExitCode != 0)
             {
-                // Only the number of the code is used. Nothing else that WSLc printed is kept.
                 var code = OrdinaryRunFailureCodes.FromPrinted(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
-                throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code);
+                throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code,
+                    new WslcCommandException(result.ExitCode, WslcErrorText.For(spec).Clean(result.StandardError) ?? ""));
             }
 
             // A command that succeeded without an ID may still have created a container, so this is not a failed create.
