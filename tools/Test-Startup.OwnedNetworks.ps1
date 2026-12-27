@@ -839,6 +839,103 @@ function Assert-NetworkCreateJourney([string] $TraceAfterDelete) {
 # Connect and Disconnect. Both start from a network: from its actions menu, and Disconnect also from its endpoint list. A
 # dialog lists the containers of the session, a review follows, and only a confirmed review dispatches a command, once.
 # NativeSmokeNetworkAttachTests pins every trace below on the same fake and the same services.
+# Where Networks leaves its list at the smallest window, in three cases that are checked by themselves: the first open, a
+# refresh with the focus in a row, and a dialog that closes. Each one prints its offset, viewport, scrollable height and row,
+# so that a list that kept its scroll position is told apart from a layout that cuts a row off. UI Automation can report only
+# the visible part of a row, so a row is whole when its height is also the height of a row that is known to be whole.
+function Get-NetworksPlace($Row) {
+    $title = Wait-ForUi { By-Id 'PageTitle' } 'the scroll position of the Networks list'
+    $status = [string] $title.Current.ItemStatus
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list'
+    [pscustomobject]@{
+        Offset = Get-InventoryOffset $status 'NetworkInventory'
+        Viewport = (Get-InventoryViewport $status 'NetworkInventory').Height
+        Scrollable = Get-InventoryScrollableHeight $status 'NetworkInventory'
+        List = $list.Current.BoundingRectangle
+        Row = $Row.Current.BoundingRectangle
+    }
+}
+
+function Assert-NetworksRowWhole([string] $Case, [string] $Name, [double] $WholeHeight = 0) {
+    $null = Wait-ForStableOffset 'NetworkInventory'
+    $row = Wait-ForUi {
+        $list = By-Id 'NetworkInventory'
+        if ($list) { Find-RowByTextAnywhere $list $Name }
+    } "the row of $Name ($Case)"
+    $place = Get-NetworksPlace $row
+    Write-Host "MEASURED: Networks at 900 x 640, ${Case}: offset=$($place.Offset); viewport=$($place.Viewport); scrollable=$($place.Scrollable); row $Name=$($place.Row); list=$($place.List)"
+    Assert-VisibleBounds $row $place.List "the row of $Name in Networks ($Case)" -UseRoundingTolerance
+    if ($WholeHeight -gt 0 -and $place.Row.Height -lt $WholeHeight - 2) {
+        throw "Networks cut off the row of $Name ($Case): $($place.Row.Height) of $WholeHeight pixels showed."
+    }
+    $place
+}
+
+# The title bar can shorten the session state. Its whole text is the name of the button, and its tooltip.
+function Assert-SessionStateSaidWhole([string] $Expected) {
+    $button = Wait-ForUi { By-Id 'SessionStatusButton' } 'the session button at 900 x 640'
+    if (-not $button.Current.Name.Contains((Get-ExpectedUiText $Expected))) {
+        throw "The session button was named '$($button.Current.Name)' at 900 x 640, without '$Expected'."
+    }
+    if (-not $button.Current.IsKeyboardFocusable) { throw 'The session button did not take the keyboard focus.' }
+}
+
+# Case 1. The read that fills the list for the first time runs at the smallest window, so nothing has scrolled it.
+function Assert-NetworksFirstOpenPlace {
+    $place = Assert-NetworksRowWhole 'first open' 'podwin-empty'
+    if ($place.Offset -ne 0) { throw "Networks opened its first list scrolled to $($place.Offset)." }
+    Assert-SessionStateSaidWhole 'Session running (detached)'
+    Save-DetailsScreenshot 'networks-minimum-first-open'
+    Write-Host 'PASS: Networks at 900 x 640, first open: the list started at its first row, and that row was whole.'
+}
+
+# Cases 2 and 3, on the last row of a list that is longer than what shows. The row is scrolled partly out of view first, and
+# the button that opens its menu keeps the focus of the dialog.
+function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
+    $row = Get-NetworkRow $Name
+    $row.SetFocus()
+    $whole = (Assert-NetworksRowWhole 'focus in the row' $Name).Row.Height
+
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list'
+    $scroll = $null
+    if ($list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $place = Get-NetworksPlace $row
+        $third = $whole / (Get-NativeScale).Rasterization / 3
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll,
+            [Math]::Max(0, 100 * ($place.Offset - $third) / $place.Scrollable))
+        $null = Wait-ForStableOffset 'NetworkInventory'
+        $cut = Get-NetworksPlace $row
+        Write-Host "MEASURED: Networks at 900 x 640, scrolled before the dialog: offset=$($cut.Offset); row $Name=$($cut.Row)"
+    }
+    $actions = Wait-ForUi { Find-DescendantByIdPrefix $row 'NetworkActions_' -IncludeOffscreen } "the actions button of $Name"
+    $suffix = $actions.Current.AutomationId.Replace('NetworkActions_', '')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { By-Id "NetworkConnect_$suffix" } "the actions menu of $Name"
+    Invoke-Button "NetworkConnect_$suffix" -Popup
+    $null = Wait-ForUi { By-Id 'NetworkAttachDialog' } "the Connect dialog of $Name"
+    Close-NetworkAttachPicker 'Connect'
+    Assert-FocusWithin 'NetworkInventory' 'the focus back in the row after the dialog closed'
+    $null = Assert-NetworksRowWhole 'a dialog closed' $Name $whole
+    Save-DetailsScreenshot 'networks-minimum-dialog-closed'
+    Write-Host 'PASS: Networks at 900 x 640, a dialog closed: the row that got the focus back was whole.'
+
+    $row = Get-NetworkRow $Name
+    $row.SetFocus()
+    $before = Assert-NetworksRowWhole 'before a refresh' $Name $whole
+    Invoke-NamedButton (Get-ExpectedUiText 'Refresh networks of the PodWin session')
+    $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent at 900 x 640'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (Visible-Name (Get-OutcomeText 'NetworksConfirmTitle')) } 'the network read consent to close at 900 x 640'
+    Assert-FocusWithin 'NetworkInventory' 'the focus back in the row after the refresh'
+    # The list is put back for up to 1.5 seconds after the read (InventoryRefreshRestore.SettleMilliseconds).
+    Start-Sleep -Milliseconds 1800
+    $after = Assert-NetworksRowWhole 'a refresh' $Name $whole
+    Write-Host "MEASURED: Networks at 900 x 640, a refresh: offset before=$($before.Offset); after=$($after.Offset)"
+    Save-DetailsScreenshot 'networks-minimum-refreshed'
+    Write-Host 'PASS: Networks at 900 x 640, a refresh: the row that has the focus was whole.'
+}
+
 # The full ID that the fake gives each container of the journey.
 function Get-AttachContainerId([string] $Name) {
     $ids = @{
@@ -1248,6 +1345,10 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
         (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect to the network that the container was made on'
     Assert-Calls 0 $backTrace
 
-    $script:networkAttachFinalTrace = $backTrace
+    $script:phase = 'Networks at the smallest window'
+    Invoke-AtMinimumWindowSize { Assert-NetworksKeepTheFocusedRowWhole 'zz-refresh-fails' } 'place of the network list'
+    $placeTrace = "$backTrace,gate:NetworkInspect,info,$read"
+    Assert-Calls 0 $placeTrace
+    $script:networkAttachFinalTrace = $placeTrace
     Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged, a failed refresh, and a container that left the network that it was made on and joined it again.'
 }

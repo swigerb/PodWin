@@ -335,7 +335,8 @@ the container, its short ID, its state and, for a container that can't be chosen
 reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
 announced by ``controls:LiveText``),
 outside the scroll area. For an alias it names the field, and the link after it (``NetworkAttachReviewLink``) goes there. A
-message is announced once, after typing pauses. Verify in the native app, at 200 percent
+message is announced once, after typing pauses. In the list of networks, a row that takes the focus is shown whole
+(``FocusedRowReveal``), also after a dialog closes, and a click moves nothing. Verify in the native app, at 200 percent
 text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
 the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
 endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.

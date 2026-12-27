@@ -347,6 +347,12 @@ The default scenario (default 1200 x 800 effective-pixel window) also asserts, o
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
 ``-ContainerDetails`` runs alone except with ``-PseudoLocale`` or ``-Language <locale>``. A run with a language, or with the pseudo-locale, also reads the health value of a container in the details card: it has to sit inside the card, with its icon in a column of its own beside the text. The icon is text in the icon font, so it grows with the text size as the word does (a ``FontIcon`` keeps its size, and at 200 percent text a tiny icon stood high beside a large word). The harness reads the width of the icon from where the word starts, less the gap that the app leaves behind the icon, and requires at least 12 DIP times the text scale, in ``Get-HealthIconProblem``.
 
+``-OwnedSession`` checks where Networks leaves its list at 900 x 640 in three cases, each by itself and each with the offset,
+the viewport, the scrollable height and the row in the log (``MEASURED: Networks at 900 x 640``). On the first open the list
+has to start at offset 0 with its first row whole, and the session button has to say the whole session state in its name when
+the title bar shortens it. After a dialog closes, and after a refresh, the row that has the focus has to be whole. The last
+row is scrolled partly out of view before the dialog opens, so a list that only keeps its offset fails the check.
+
 The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-ImagePicker``, ``-ManagedPolicy``, ``-Volumes``,
 ``-AgentSandboxes``, ``-AgentSandboxKill``, ``-AgentSandboxMcpEnable``,

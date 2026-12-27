@@ -356,7 +356,13 @@ public sealed class NativeSmokeNetworkAttachTests
         Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint connected to podwin-smoke", "Inventory refreshed.", false),
             model.Outcome.Current);
         AssertHarnessHas("Assert-Calls 0 $backTrace");
-        AssertHarnessHas("$script:networkAttachFinalTrace = $backTrace");
+        // The journey ends with one more read, which the check of the row that keeps its place asks for.
+        clock.Advance();
+        await ReadAsync(connection, model);
+        var placeRead = Delta(fake, ref trace);
+        Assert.Equal($"gate:NetworkInspect,info,{Read(4)}", placeRead);
+        AssertHarnessHas($"$placeTrace = \"$backTrace,{Script(placeRead)}\"");
+        AssertHarnessHas("$script:networkAttachFinalTrace = $placeTrace");
 
         // Eight commands were dispatched, once for every change, and no container list of the other pages was read.
         Assert.Equal(mutationsBefore + 8, fake.NetworkMutations);

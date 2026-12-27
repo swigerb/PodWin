@@ -44,6 +44,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         // Create scrolls to the new row, so a read that brings that row must not put the list back.
         refreshPlace = new(this, NetworksList, item => InventoryRowIdentity.KeyOf((NetworkListItem)item),
             RefreshRowsPolicy.SameRowsOnly);
+        FocusedRowReveal.Attach(NetworksList);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
         // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
         // navigation pane too, not only this page. The window's content is known once the page is in it.

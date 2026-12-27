@@ -707,7 +707,11 @@ function Assert-OwnedSessionJourney {
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'PrimaryButton'
+    Invoke-AtMinimumWindowSize {
+        Invoke-Button 'PrimaryButton'
+        $null = Wait-ForUi { By-Id 'NetworkInventory' } 'the first list of Networks at 900 x 640'
+        Assert-NetworksFirstOpenPlace
+    } 'first open of Networks'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
         if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }
