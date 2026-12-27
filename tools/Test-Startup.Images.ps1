@@ -726,6 +726,19 @@ function Assert-ImagePullJourney {
                 $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
         } 'the Pull image button and result notice share one viewport'
     }
+    # A pull that succeeded doesn't read like a list that failed. Rows of the last read stay, so the empty state is there only without them.
+    $emptyTitle = By-Id 'ImagesEmptyStateTitle'
+    if ($emptyTitle) {
+        $pulledTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagesEmptyTitlePulled')
+        if ($emptyTitle.Current.Name -cne $pulledTitle) {
+            throw "The empty list after a completed pull says '$($emptyTitle.Current.Name)' instead of '$pulledTitle'."
+        }
+        Write-Host "PASS: the empty list after a completed pull says '$pulledTitle'."
+    }
+    else { Write-Host 'MEASURED: the list keeps its rows after the completed pull, so it has no empty state.' }
+    if (By-Name (Get-ExpectedUiText (Get-ResourceValue 'ImagesEmptyTitleStale'))) {
+        throw 'The unavailable inventory title showed directly after a completed pull.'
+    }
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace
     if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }

@@ -40,6 +40,13 @@ public sealed partial class ImagePullViewModel(
     [NotifyPropertyChangedFor(nameof(OpenButtonText))]
     public partial bool IsPulling { get; private set; }
 
+    /// <summary>
+    /// The last pull succeeded. A failed, canceled or running pull clears it. A later read of the list does not, so the page
+    /// uses it only while the pull is the reason that the list is out of date.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasSucceeded { get; private set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     public partial bool IsCancelRequested { get; private set; }
@@ -157,6 +164,7 @@ public sealed partial class ImagePullViewModel(
         latestProgress = null;
         outcome.Dismiss();
         IsCancelRequested = false;
+        HasSucceeded = false;
         IsPulling = true;
         Status = strings.GetString("ImagePullStarting");
         // The reference that was confirmed, whatever the text box holds when the pull ends.
@@ -192,6 +200,7 @@ public sealed partial class ImagePullViewModel(
             IsPulling = false;
             Status = strings.GetString("ImagePullUnavailable");
             StatusPhase = "";
+            HasSucceeded = finished;
         }
         // The pull never reads the list on its own, so the result asks for that read.
         if (!(finished && continuesOnSuccess))

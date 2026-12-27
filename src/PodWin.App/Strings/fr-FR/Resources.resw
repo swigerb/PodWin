@@ -7037,6 +7037,15 @@ Ports : {5}</value>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve">
     <value>Aucune image du dernier inventaire connu ne correspond à vos filtres.</value>
   </data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve">
+    <value>Extraite. Actualisez pour afficher l’image.</value>
+  </data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve">
+    <value>L’extraction a réussi. PodWin n’a pas relu la liste des images depuis.</value>
+  </data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve">
+    <value>Actualiser l’inventaire</value>
+  </data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve">
     <value>Aucune image</value>
   </data>

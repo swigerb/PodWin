@@ -794,7 +794,9 @@ start the pull, or **Cancel** to stop without changes. If the image or the sessi
 that dialog is open, PodWin starts nothing and asks again.
 While a pull runs, the pull status area below the toolbar shows a progress bar and the
 layer progress. A pull never reads the list on its own, so its result offers
-**Refresh inventory** and the list is marked as last known until you refresh it.
+**Refresh inventory** and the list is marked as last known until you refresh it. If the list
+has no images to show, it says **Pulled. Refresh to show the image.** If that refresh fails,
+the image is still pulled, and PodWin doesn't pull it again.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh

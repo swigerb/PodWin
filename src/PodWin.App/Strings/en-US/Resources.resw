@@ -2788,6 +2788,9 @@ Metadata:
   <data name="ImagesEmptyTitleStale" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
   <data name="ImagesEmptySubtitleStale" xml:space="preserve"><value>The last successful inventory was empty; current state is unknown.</value></data>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve"><value>No last-known images match your filters.</value></data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve"><value>Pulled. Refresh to show the image.</value></data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve"><value>The pull succeeded. PodWin hasn't read the image list since then.</value></data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve"><value>Refresh inventory</value></data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve"><value>No images</value></data>
   <data name="ImagesEmptySubtitleNoItems" xml:space="preserve"><value>This session has no images.</value></data>
   <data name="ImagesEmptyTitleNoMatches" xml:space="preserve"><value>No matching images</value></data>

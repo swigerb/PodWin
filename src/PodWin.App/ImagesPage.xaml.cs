@@ -206,6 +206,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
         EmptyStateActionKind.ClearFilters => "ImagesClearFilters",
+        EmptyStateActionKind.Refresh => "ImagesEmptyStateRefresh",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
         _ => ""
     };
@@ -221,6 +222,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
                 ViewModel.ClearFiltersCommand.Execute(null);
                 if (XamlRoot is not null)
                     ImagesSearch.Focus(FocusState.Programmatic);
+                break;
+            case EmptyStateActionKind.Refresh:
+                Refresh_Click(sender, e);
                 break;
         }
     }
