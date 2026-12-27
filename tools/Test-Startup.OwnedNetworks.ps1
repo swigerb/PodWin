@@ -547,11 +547,53 @@ function Get-FormTextCount([string] $DialogId, [string] $Text) {
     $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition).Count
 }
 
+# How high the visible part of an element in a form is, or 0 while none of it shows.
+function Get-FormVisibleHeight([string] $ScrollId, [string] $Id) {
+    $viewer = By-Id $ScrollId
+    $element = By-Id $Id
+    if ($viewer -and $element -and
+        (Test-VisibleBounds $element $viewer.Current.BoundingRectangle -UseRoundingTolerance)) {
+        $element.Current.BoundingRectangle.Height
+    } else { 0.0 }
+}
+
+# How high an element in a form is as a whole. UI Automation reports only the visible part, so the form is scrolled in small
+# steps, up for an element that may be cut off at the top and down for one that may be cut off at the bottom, until that
+# edge of the element is clear of the edge of the form or the form is at its end.
+function Measure-FormWholeHeight([string] $ScrollId, [string] $Id, [ValidateSet('Up', 'Down')] [string] $Way) {
+    $step = 16 * (Get-NativeScale).Rasterization
+    $highest = 0.0
+    foreach ($attempt in 1..150) {
+        $viewer = Wait-ForUi { By-Id $ScrollId } "the scrolling part $ScrollId"
+        $view = $viewer.Current.BoundingRectangle
+        $height = Get-FormVisibleHeight $ScrollId $Id
+        $highest = [Math]::Max($highest, $height)
+        if ($height -gt 0) {
+            $element = Wait-ForUi { By-Id $Id } "$Id while the form is measured"
+            $bounds = $element.Current.BoundingRectangle
+            if ($Way -eq 'Up' -and $bounds.Top -gt $view.Top + 1) { return $highest }
+            if ($Way -eq 'Down' -and $bounds.Bottom -lt $view.Bottom - 1) { return $highest }
+        }
+        $scroll = $null
+        if (-not $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -or
+            -not $scroll.Current.VerticallyScrollable) { return $highest }
+        $percent = $scroll.Current.VerticalScrollPercent
+        if (($Way -eq 'Up' -and $percent -le 0.01) -or ($Way -eq 'Down' -and $percent -ge 99.99)) { return $highest }
+        $range = $view.Height * (100 / $scroll.Current.VerticalViewSize - 1)
+        $change = 100 * $step / $range
+        $next = if ($Way -eq 'Up') { $percent - $change } else { $percent + $change }
+        $scroll.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll, [Math]::Min(100, [Math]::Max(0, $next)))
+        Start-Sleep -Milliseconds 120
+    }
+    throw "The whole height of $Id could not be measured."
+}
+
 # A field that is refused, in any of the three forms. The reason is shown once, beside the field, and the help of the field
 # gives way to it. The line next to Review names the field, and its link goes there from anywhere in the form: the focus is
 # put on Cancel first and the form is scrolled away from the field, the link is chosen, and then the field has the focus and
-# lies wholly in view with its reason. Only a field and a reason that are too tall together for the form, as measured, may show
-# the whole reason with a part of the field. $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
+# lies wholly in view with its reason. Only where the two are taller than the form, as measured, is the whole reason enough.
+# $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
 function Assert-FormFieldRefused(
     [string] $FormPrefix, [string] $Field, [string] $Message, [string] $LabelKey, [string] $Label) {
     $fieldId = "$FormPrefix$Field"
@@ -591,35 +633,29 @@ function Assert-FormFieldRefused(
     Assert-FocusedId $linkId "the link of the $Label takes the focus"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     Assert-FocusWithin $fieldId "the field of the $Label after its link"
-    $raster = (Get-NativeScale).Rasterization
-    $shows = {
-        try {
-            $viewer = By-Id $scrollId
-            $view = if ($viewer) { $viewer.Current.BoundingRectangle }
-            $box = By-Id $fieldId
-            $reason = By-Id $errorId
-            if (-not $view -or -not $box -or -not $reason -or
-                -not (Test-VisibleBounds $reason $view -UseRoundingTolerance)) { return $false }
-            if (Test-VisibleBounds $box $view -UseRoundingTolerance) {
-                $boxBounds = $box.Current.BoundingRectangle
-                # UI Automation reports only the visible part of a field, so one that starts at the edge may be cut off there.
-                if ($boxBounds.Top -gt $view.Top + 1) { return $true }
-                # The part that shows, its reason and the 4 DIP between them take all the room that the form has.
-                return $boxBounds.Height + $reason.Current.BoundingRectangle.Height + 8 * $raster -ge $view.Height
-            }
-            $false
-        }
-        catch {
-            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            $false
-        }
-    }
-    $null = Wait-ForUi $shows "the field of the $Label wholly in view with its reason after the link"
+    $null = Wait-ForUi { (Get-FormVisibleHeight $scrollId $errorId) -gt 0 } "the reason of the $Label in view after the link"
     # It has to stay there: a scroll that comes late must not carry the reason out of view again.
     Start-Sleep -Milliseconds 1000
-    if (-not (& $shows)) {
-        $viewer = By-Id $scrollId
-        throw "The reason of the $Label went out of view after the link. $(Get-UiDiagnosticValue { $viewer.Current.ItemStatus })"
+    $viewer = Wait-ForUi { By-Id $scrollId } "the scrolling part of the form of the $Label after the link"
+    $viewHeight = $viewer.Current.BoundingRectangle.Height
+    $reveal = Get-UiDiagnosticValue { $viewer.Current.ItemStatus }
+    $reasonShown = Get-FormVisibleHeight $scrollId $errorId
+    $fieldShown = Get-FormVisibleHeight $scrollId $fieldId
+    $scroll = $null
+    $canScroll = $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable
+    $place = if ($canScroll) { $scroll.Current.VerticalScrollPercent }
+    $reasonWhole = Measure-FormWholeHeight $scrollId $errorId 'Down'
+    $fieldWhole = Measure-FormWholeHeight $scrollId $fieldId 'Up'
+    if ($canScroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $place) }
+    $heights = "field $fieldShown of $fieldWhole, reason $reasonShown of $reasonWhole, form $viewHeight pixels. $reveal"
+    if ($reasonShown -le 0 -or $reasonShown -lt $reasonWhole - 2) {
+        throw "The whole reason of the $Label was not in view after the link: $heights"
+    }
+    # The field and its reason are 4 DIP apart.
+    $together = $fieldWhole + $reasonWhole + 4 * (Get-NativeScale).Rasterization
+    if ($fieldWhole -le 0 -or ($fieldShown -lt $fieldWhole - 2 -and $together -lt $viewHeight - 2)) {
+        throw "The field of the $Label was not wholly in view with its reason after the link: $heights"
     }
 }
 
