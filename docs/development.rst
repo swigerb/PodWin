@@ -1488,7 +1488,20 @@ from a closed list, and numeric HRESULTs only. Event names cover discovery,
 crash, startup and shutdown, sandbox, placement, settings migration, and
 retained-sandbox storage. Messages, exception prose, stack traces, paths,
 command lines, environment values, credentials, runtime output, container logs,
-IDs, file sizes, and event content are excluded by construction.
+IDs, file sizes, and event content are excluded by construction from ``diagnostics.log``.
+``podwin-<date>.log`` in the same folder is the fuller log (``PodWin.Presentation.Logging``): Serilog,
+one JSON line for each event, a file for each day or 2 MB, at most 20 files and 14 days. Every
+``ILogger`` of the app goes there, from Debug for ``PodWin.*`` and from Warning for other code, and
+``RecentLogEvents`` holds the newest 2,000 events in memory for a diagnostics view.
+``SafeLogFilter`` stands in front of both. It passes on sentences from ``LogTemplates`` with numbers,
+enum names, and an exception's type, HRESULT, cleaned message and method names. An exception that can
+repeat container output, inspect data or the values of a Run leaves no message. An event with any
+other text becomes its source and its number. To log something new, add a sentence to ``LogTemplates`` and a method to
+``OperationLog``. The free texts are the message of an exception and what WSLc said about a failure.
+``WslcErrorText`` takes out the environment values and arguments of the request, anything that looks
+like a credential, the Windows user name in a path or an account, and email addresses, before a text
+goes into a result or the log. Real paths, names and IDs stay, because they help to find the cause.
+Never pass on raw text of WSLc.
 No telemetry or uploads are configured. Logging is best effort when storage is
 unavailable or another process holds the local writer lock. Fatal UI, process, and startup
 exceptions attempt a crash entry, show a friendly native dialog, and exit;

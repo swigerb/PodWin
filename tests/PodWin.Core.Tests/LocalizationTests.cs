@@ -2751,7 +2751,7 @@ public sealed class LocalizationTests
             ("StoreUpdatesHeader.Text", "Microsoft Store updates"),
             ("StoreUpdatesDescription.Text", "Microsoft Store manages updates for this channel. PodWin does not check for, download, or install updates itself."),
             ("SettingsPrivacyTitle.Text", "Privacy and environment"),
-            ("SettingsDiagnosticsNote.Text", "Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded."),
+            ("SettingsDiagnosticsNote.Text", "The logs hold WSLc's error messages with real folder paths, IDs and names, but without passwords, environment values, Run arguments or your Windows user name. Files are kept for up to 14 days; nothing is uploaded."),
             ("SettingsPrivacyNote.Text", "PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing."),
         })
             Assert.Equal(english, resources[key]);

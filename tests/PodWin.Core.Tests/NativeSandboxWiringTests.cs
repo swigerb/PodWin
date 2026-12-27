@@ -294,7 +294,7 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
         Assert.Contains(
-            "throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult);",
+            "throw new OrdinaryRunNativeException(classify(exception.HResult), exception.HResult, exception);",
             text);
         // The settings and the create fail apart, and each number is read for the step that it came from.
         Assert.Contains("SdkOrdinaryContainerSettings.Build(spec), static _ => OrdinaryContainerRunFailure.SettingsRefused)", text);

@@ -43,7 +43,11 @@ public sealed record OrdinaryContainerRunResult(
     OrdinaryContainerRunFailure Failure,
     string? ContainerId,
     int? ExitCode,
-    int? NativeHResult);
+    int? NativeHResult)
+{
+    /// <summary>What WSLc said about the failure, without private parts (<see cref="WslcErrorText"/>), or nothing.</summary>
+    public string? WslcMessage { get; init; }
+}
 
 public enum OrdinaryRunQualification
 {
@@ -139,7 +143,9 @@ public sealed record OrdinaryNativeObservation(OrdinaryNativeState State, int? E
 
 public sealed class OrdinaryRunNativeException : Exception
 {
-    public OrdinaryRunNativeException(OrdinaryContainerRunFailure failure, int hresult)
+    /// <param name="cause">The error of WSLc. Its message can repeat private parts of the request, so use it only through <see cref="WslcErrorText"/>.</param>
+    public OrdinaryRunNativeException(OrdinaryContainerRunFailure failure, int hresult, Exception? cause = null)
+        : base(message: null, cause)
     {
         Failure = failure;
         HResult = hresult;
@@ -177,6 +183,7 @@ public static class OrdinaryContainerRunExecutor
                 OrdinaryContainerRunOutcome.Refused,
                 OrdinaryContainerRunFailure.CapabilityUnavailable);
 
+        var errors = WslcErrorText.For(plan);
         string digest;
         try
         {
@@ -199,7 +206,7 @@ public static class OrdinaryContainerRunExecutor
             return Result(
                 OrdinaryContainerRunOutcome.Refused,
                 OrdinaryContainerRunFailure.Unclassified,
-                nativeHResult: exception.HResult);
+                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -239,14 +246,15 @@ public static class OrdinaryContainerRunExecutor
                     _ => OrdinaryContainerRunOutcome.CreateFailed
                 },
                 exception.Failure,
-                nativeHResult: exception.HResult == OrdinaryRunFailureCodes.NoCode ? null : exception.HResult);
+                nativeHResult: exception.HResult == OrdinaryRunFailureCodes.NoCode ? null : exception.HResult,
+                wslcMessage: WslcMessageOf(exception, errors));
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return Result(
                 OrdinaryContainerRunOutcome.Unknown,
                 OrdinaryContainerRunFailure.Unclassified,
-                nativeHResult: exception.HResult);
+                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
         }
 
         using (container)
@@ -261,7 +269,7 @@ public static class OrdinaryContainerRunExecutor
                 return Result(
                     OrdinaryContainerRunOutcome.Unknown,
                     OrdinaryContainerRunFailure.Unclassified,
-                    nativeHResult: exception.HResult);
+                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
             }
 
             try
@@ -275,12 +283,12 @@ public static class OrdinaryContainerRunExecutor
                         OrdinaryContainerRunOutcome.Unknown,
                         OrdinaryContainerRunFailure.SessionLost,
                         containerId,
-                        nativeHResult: exception.HResult)
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors))
                     : Result(
                         OrdinaryContainerRunOutcome.CreatedStartFailed,
                         exception.Failure,
                         containerId,
-                        nativeHResult: exception.HResult);
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -288,7 +296,7 @@ public static class OrdinaryContainerRunExecutor
                     OrdinaryContainerRunOutcome.Unknown,
                     OrdinaryContainerRunFailure.Unclassified,
                     containerId,
-                    nativeHResult: exception.HResult);
+                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
             }
 
             var started = timeProvider.GetTimestamp();
@@ -315,7 +323,7 @@ public static class OrdinaryContainerRunExecutor
                         OrdinaryContainerRunOutcome.Unknown,
                         OrdinaryContainerRunFailure.Unclassified,
                         containerId,
-                        nativeHResult: exception.HResult);
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
                 }
 
                 if (observation.State == OrdinaryNativeState.Exited)
@@ -376,11 +384,19 @@ public static class OrdinaryContainerRunExecutor
         }
     }
 
+    /// <summary>The cleaned words of WSLc for an exception of a Run. An exception of PodWin itself has none.</summary>
+    public static string? WslcMessageOf(Exception exception, WslcErrorText errors)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        return exception is OrdinaryRunNativeException { InnerException: { } cause } ? errors.Clean(cause.Message) : null;
+    }
+
     private static OrdinaryContainerRunResult Result(
         OrdinaryContainerRunOutcome outcome,
         OrdinaryContainerRunFailure failure = OrdinaryContainerRunFailure.None,
         string? containerId = null,
         int? exitCode = null,
-        int? nativeHResult = null) =>
-        new(outcome, failure, containerId, exitCode, nativeHResult);
+        int? nativeHResult = null,
+        string? wslcMessage = null) =>
+        new(outcome, failure, containerId, exitCode, nativeHResult) { WslcMessage = wslcMessage };
 }
