@@ -3348,7 +3348,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Container may have been created</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Enter a container name.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).</value></data>
-  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>A container in this session, running or stopped, already has this name. Choose another name.</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>A container in this session, running or stopped, already has this name. Choose another name, or refresh the list if you removed that container outside PodWin.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Line {0} is blank. Enter an argument or remove the line.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>The first argument can't be blank, and arguments can't contain null or invalid characters.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>This image has no name or tag. Tag it before you run it.</value></data>

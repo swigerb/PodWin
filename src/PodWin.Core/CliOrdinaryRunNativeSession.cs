@@ -20,7 +20,6 @@ public sealed partial class CliOrdinaryRunNativeSession(
     RuntimeSession target,
     Func<RuntimeCapabilityContext> readContext) : IOrdinaryRunNativeSession
 {
-    private const int unspecifiedFailure = OrdinaryRunFailureCodes.Unspecified;
     private RuntimeCapabilityContext? context;
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
@@ -59,13 +58,13 @@ public sealed partial class CliOrdinaryRunNativeSession(
                 ContainerCreationMode.Create);
             // The arguments hold the file's path and no value, and they were checked by the same builder as the preview.
             if (preview.CliArguments is not { } arguments)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.SettingsRefused, unspecifiedFailure);
+                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.SettingsRefused, OrdinaryRunFailureCodes.NoCode);
 
             var result = runner.RunAsync(arguments, CancellationToken.None).GetAwaiter().GetResult();
             if (result.ExitCode != 0)
             {
-                // Only the number of a code name that PodWin knows is used. Nothing else that WSLc printed is kept.
-                var code = OrdinaryRunFailureCodes.FromName(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
+                // Only the number of the code is used. Nothing else that WSLc printed is kept.
+                var code = OrdinaryRunFailureCodes.FromPrinted(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
                 throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code);
             }
 
@@ -92,7 +91,7 @@ public sealed partial class CliOrdinaryRunNativeSession(
             exception is IOException or UnauthorizedAccessException or System.Security.SecurityException or
                 System.ComponentModel.Win32Exception or ArgumentException)
         {
-            throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.PrivateFileUnavailable, unspecifiedFailure);
+            throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.PrivateFileUnavailable, OrdinaryRunFailureCodes.NoCode);
         }
     }
 

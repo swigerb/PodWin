@@ -40,6 +40,93 @@ public sealed class ContainerRunFailureTests : IDisposable
         Assert.Equal(onStart, OrdinaryRunFailureCodes.OnStart(unchecked((int)hresult)));
     }
 
+    [Theory]
+    [InlineData("E_FAIL", 0x80004005L)]
+    [InlineData("ERROR_DISK_FULL", 0x80070070L)]
+    [InlineData("ERROR_TIMEOUT", 0x800705B4L)]
+    [InlineData("RPC_E_DISCONNECTED", 0x80010108L)]
+    [InlineData("0x8004060b", 0x8004060BL)]
+    [InlineData("0x80040615", 0x80040615L)]
+    [InlineData("WSLC_E_SOMETHING_NEW", 0L)]
+    [InlineData("0x1f90", 0L)]
+    [InlineData("0x00001f90", 0L)]
+    [InlineData("0x+8004060", 0L)]
+    [InlineData("0x8004060bb", 0L)]
+    [InlineData("8004060b", 0L)]
+    [InlineData("", 0L)]
+    [InlineData(null, 0L)]
+    public void APrintedCodeIsAKnownNameOrTheNumberOfAnErrorAndNothingIsMadeUp(string? printed, long expected) =>
+        Assert.Equal(unchecked((int)expected), OrdinaryRunFailureCodes.FromPrinted(printed));
+
+    [Theory]
+    [InlineData(0L, OrdinaryContainerRunOutcome.CreateFailed, null)]
+    [InlineData(0x80004005L, OrdinaryContainerRunOutcome.CreateFailed, "0x80004005")]
+    [InlineData(0x800705B4L, OrdinaryContainerRunOutcome.Unknown, "0x800705B4")]
+    [InlineData(0x80010108L, OrdinaryContainerRunOutcome.Unknown, "0x80010108")]
+    public async Task ACreateThatMayStillFinishIsUnknownAndACodeIsShownOnlyWhenWslcGaveOne(
+        long hresult, OrdinaryContainerRunOutcome outcome, string? shown)
+    {
+        var plan = ContainerRunFlowTests.CreateModel().Plan!;
+        var code = unchecked((int)hresult);
+
+        var result = await OrdinaryContainerRunExecutor.RunAsync(plan, OrdinaryRunQualification.Qualified,
+            () => new RefusingSession(plan, new(OrdinaryRunFailureCodes.OnCreate(code), code)), TimeProvider.System, default);
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(shown is null ? null : code, result.NativeHResult);
+        var detail = ContainerRunOutcomePresenter.Report(LocalizationTests.English, result).Detail;
+        if (shown is null)
+            Assert.DoesNotContain("0x", detail, StringComparison.Ordinal);
+        else
+            Assert.Contains($"Error code: {shown}.", detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, ContainerRunTraceState.NoMatch)]
+    [InlineData(true, ContainerRunTraceState.NewMatch)]
+    public async Task ALaterReadAnswersWhatTheFailedReadCouldNot(bool leftBehind, ContainerRunTraceState expected)
+    {
+        var (flow, _, _) = await RunFlowAsync(unclassified, [], after: null);
+        Assert.Equal(ContainerRunTraceState.NotRead, flow.WithLaterRead(null).Trace.State);
+
+        var later = flow.WithLaterRead(leftBehind ? [Container("c-new")] : []);
+
+        Assert.Equal(expected, later.Trace.State);
+        Assert.Equal(leftBehind ? "c-new" : null, later.Trace.Container?.Id);
+        Assert.Same(unclassified, later.Result);
+    }
+
+    [Fact]
+    public async Task ANameThatIsTakenByAContainerThatTheListDoesNotHaveSaysSo()
+    {
+        var conflict = new OrdinaryContainerRunResult(
+            OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.NameConflict, null, null, unchecked((int)0x800700B7));
+        var (flow, _, _) = await RunFlowAsync(conflict, [], []);
+
+        var report = ContainerRunOutcomePresenter.Report(LocalizationTests.English, conflict, flow.Trace);
+
+        Assert.EndsWith(T("ContainerRunOutcomeTraceNone"), report.Detail, StringComparison.Ordinal);
+        Assert.False(report.MayHaveChanged);
+    }
+
+    [Theory]
+    [InlineData(ContainerRunTraceState.NewMatch, OperationResult.Unknown, "StarterLaunchOutcomeUnknownTitle")]
+    [InlineData(ContainerRunTraceState.NoMatch, OperationResult.Failed, "StarterLaunchOutcomeNotStartedTitle")]
+    public void TheBannerOfAStarterIsAsUncertainAsTheResultOfItsRun(
+        ContainerRunTraceState state, OperationResult kind, string title)
+    {
+        var run = new ContainerRunFlowResult(ContainerRunFlowStatus.Completed, unclassified, null, ContainerRunPostRun.Refreshed)
+        {
+            Trace = new(state)
+        };
+
+        var banner = StarterLaunchOutcome.For(LocalizationTests.English, new(
+            StarterLaunchExit.RunNotStarted, null!, new RuntimeSession(70, "PodWin"), InventoryRefresh.Succeeded, Run: run))!;
+
+        Assert.Equal(kind, banner.Report.Result);
+        Assert.Equal(T(title), banner.Report.Title);
+    }
+
     // ---- the four ways that the list can answer after an unclassified create failure ------------------------------------------
 
     [Theory]
@@ -166,7 +253,7 @@ public sealed class ContainerRunFailureTests : IDisposable
         var plan = ContainerRunFlowTests.CreateModel().Plan!;
 
         var result = await OrdinaryContainerRunExecutor.RunAsync(plan, OrdinaryRunQualification.Qualified,
-            () => new RefusingSession(plan), TimeProvider.System, default);
+            () => new RefusingSession(plan, new(OrdinaryContainerRunFailure.SettingsRefused, unchecked((int)0x80070057))), TimeProvider.System, default);
 
         Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
         var report = ContainerRunOutcomePresenter.Report(LocalizationTests.English, result);
@@ -276,7 +363,8 @@ public sealed class ContainerRunFailureTests : IDisposable
         return (await new ContainerRunFlow().RunAsync(model, ports, default), runs, refreshes);
     }
 
-    private sealed class RefusingSession(OrdinaryContainerRunPlan plan) : IOrdinaryRunNativeSession
+    private sealed class RefusingSession(
+        OrdinaryContainerRunPlan plan, OrdinaryRunNativeException failure) : IOrdinaryRunNativeSession
     {
         public bool IsCapabilityAvailable() => true;
 
@@ -284,6 +372,6 @@ public sealed class ContainerRunFailureTests : IDisposable
             [new(plan.ImageReference, plan.ImageId["sha256:".Length..])];
 
         public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec) =>
-            throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.SettingsRefused, unchecked((int)0x80070057));
+            throw failure;
     }
 }

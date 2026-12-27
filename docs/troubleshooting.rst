@@ -553,12 +553,13 @@ Run that did not end with a running container:
 * ``ContainerRunImageCheckFailed``: the images could not be read right before the Run.
 * ``ContainerRunSettingsRefused``: the settings could not be turned into a request.
 * ``ContainerRunCreateFailed``: WSLc refused to create the container.
-* ``ContainerRunCreateUnknown``: PodWin lost contact, and a container may exist.
+* ``ContainerRunCreateUnknown``: PodWin lost contact or WSLc stopped waiting, and a container may
+  exist.
 * ``ContainerRunStartFailed``: the container was created and could not start.
 * ``ContainerRunStateUnknown``: the container was created, and its state is not known.
 * ``ContainerRunExitedQuickly``: the container started and stopped within two seconds.
 
-The number is the Windows or WSLc error, or ``none``. For example, ``-2147024713``
+The number is the Windows or WSLc error, or ``none`` when there was no readable number. For example, ``-2147024713``
 (``0x800700B7``) means that the name is taken. The event holds no name, path, command or value.
 
 Closing PodWin

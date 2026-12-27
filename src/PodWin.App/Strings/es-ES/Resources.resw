@@ -7914,7 +7914,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Es posible que se haya creado el contenedor</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Escriba un nombre de contenedor.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Empiece el nombre con una letra o un dígito. Use solo letras, dígitos, guiones bajos (_), puntos (.) o guiones (-).</value></data>
-  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Un contenedor de esta sesión, en ejecución o detenido, ya tiene este nombre. Elija otro nombre.</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Un contenedor de esta sesión, en ejecución o detenido, ya tiene este nombre. Elija otro nombre o actualice la lista si quitó ese contenedor fuera de PodWin.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>La línea {0} está en blanco. Escriba un argumento o quite la línea.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>El primer argumento no puede estar en blanco, y los argumentos no pueden contener caracteres nulos ni no válidos.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Esta imagen no tiene nombre ni etiqueta. Etiquétela antes de ejecutarla.</value></data>

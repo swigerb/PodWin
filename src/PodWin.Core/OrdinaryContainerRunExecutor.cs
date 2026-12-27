@@ -233,12 +233,13 @@ public static class OrdinaryContainerRunExecutor
             return Result(
                 exception.Failure switch
                 {
-                    OrdinaryContainerRunFailure.SessionLost => OrdinaryContainerRunOutcome.Unknown,
                     OrdinaryContainerRunFailure.SettingsRefused => OrdinaryContainerRunOutcome.Refused,
+                    OrdinaryContainerRunFailure.SessionLost => OrdinaryContainerRunOutcome.Unknown,
+                    _ when OrdinaryRunFailureCodes.LeavesCreateUnknown(exception.HResult) => OrdinaryContainerRunOutcome.Unknown,
                     _ => OrdinaryContainerRunOutcome.CreateFailed
                 },
                 exception.Failure,
-                nativeHResult: exception.HResult);
+                nativeHResult: exception.HResult == OrdinaryRunFailureCodes.NoCode ? null : exception.HResult);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

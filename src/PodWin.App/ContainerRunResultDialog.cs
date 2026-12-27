@@ -39,6 +39,7 @@ internal static class ContainerRunResultDialog
         };
         // A page that shows its own result after this dialog needs to know what the person's reads here found.
         var readHere = InventoryRefresh.NotRun;
+        Action offerContainer = () => { };
         bar.RefreshRequested += async (_, _) =>
         {
             bar.CanRead = false;
@@ -46,7 +47,13 @@ internal static class ContainerRunResultDialog
             outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
             readHere = InventoryRefreshReads.After(readHere, refresh);
             if (refresh == InventoryRefresh.Succeeded)
-                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow);
+            {
+                // The list that could not be read after the Run is here now, so it is compared like the first one would have been.
+                flow = flow.WithLaterRead(pages.Main.Containers.InventoryItems);
+                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow,
+                    ContainerRunOutcomePresenter.Report(strings, result, flow.Trace));
+                offerContainer();
+            }
             else if (refresh == InventoryRefresh.Failed)
                 outcome.NoteRefreshFailed(target);
             bar.CanRead = true;
@@ -101,10 +108,13 @@ internal static class ContainerRunResultDialog
         }
         // A Run that did not end cleanly leads to its container, to look at. A running one offers its link here instead.
         var viewsContainer = false;
-        if (result.Outcome != OrdinaryContainerRunOutcome.Running && flow.Trace.Container is not null)
+        if (result.Outcome != OrdinaryContainerRunOutcome.Running)
         {
-            dialog.SecondaryButtonText = strings.GetString("ContainerRunResultViewInContainers");
             dialog.SecondaryButtonClick += (_, _) => viewsContainer = true;
+            offerContainer = () => dialog.SecondaryButtonText = flow.Trace.Container is null
+                ? ""
+                : strings.GetString("ContainerRunResultViewInContainers");
+            offerContainer();
         }
         await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
         if (viewsContainer && flow.Trace.Container is { } container && pages.IsConnectedTo(target))

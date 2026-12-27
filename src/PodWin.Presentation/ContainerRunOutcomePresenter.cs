@@ -39,7 +39,11 @@ public static class ContainerRunOutcomePresenter
         };
 
         // WSLc reported an error, and yet a container with the name appeared. Neither "created" nor "not created" is proven.
-        var state = nothingChanged ? ContainerRunTraceState.NotNeeded : trace?.State ?? ContainerRunTraceState.NotNeeded;
+        var state = trace?.State ?? ContainerRunTraceState.NotNeeded;
+        // A proven refusal needs no list, except that a name can be taken by a container that the list doesn't have.
+        if (nothingChanged &&
+            !(result.Failure == OrdinaryContainerRunFailure.NameConflict && state == ContainerRunTraceState.NoMatch))
+            state = ContainerRunTraceState.NotNeeded;
         if (result.Outcome == OrdinaryContainerRunOutcome.CreateFailed && state == ContainerRunTraceState.NewMatch)
             (outcome, titleKey, messageKey) = (OperationResult.Unknown,
                 "ContainerRunOutcomeMayBeCreatedTitle", "ContainerRunOutcomeCreateReportedErrorMessage");

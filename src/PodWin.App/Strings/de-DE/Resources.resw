@@ -7815,7 +7815,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Container wurde möglicherweise erstellt</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Geben Sie einen Containernamen ein.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur Buchstaben, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value></data>
-  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Ein laufender oder beendeter Container in dieser Sitzung hat bereits diesen Namen. Wählen Sie einen anderen Namen.</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Ein laufender oder beendeter Container in dieser Sitzung hat bereits diesen Namen. Wählen Sie einen anderen Namen, oder aktualisieren Sie die Liste, wenn Sie den Container außerhalb von PodWin entfernt haben.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Zeile {0} ist leer. Geben Sie ein Argument ein, oder entfernen Sie die Zeile.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Das erste Argument darf nicht leer sein, und Argumente dürfen keine Nullzeichen oder ungültigen Zeichen enthalten.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Dieses Image hat keinen Namen und kein Tag. Versehen Sie es mit einem Tag, bevor Sie es ausführen.</value></data>

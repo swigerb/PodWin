@@ -7913,7 +7913,7 @@ ID: {1}
   <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>コンテナーが作成された可能性があります</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>コンテナー名を入力してください。</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>名前は文字または数字で始めてください。使用できるのは、文字、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) のみです。</value></data>
-  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>このセッションには、実行中または停止中の同じ名前のコンテナーが既にあります。別の名前を選んでください。</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>このセッションには、実行中または停止中の同じ名前のコンテナーが既にあります。別の名前を選んでください。PodWin の外でそのコンテナーを削除した場合は、一覧を更新してください。</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>{0} 行目が空白です。引数を入力するか、その行を削除してください。</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>最初の引数を空白にすることはできません。また、引数に null 文字や無効な文字を含めることはできません。</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>このイメージには名前もタグもありません。実行する前にタグを付けてください。</value></data>

@@ -12,6 +12,13 @@ public sealed record ContainerRunFlowResult(
 {
     /// <summary>What the list says about the container of a Run that did not end cleanly.</summary>
     public ContainerRunTrace Trace { get; init; } = ContainerRunTrace.NotNeeded;
+
+    /// <summary>Compares a later read of the list with the one from before the Run. Only set when the read after the Run failed.</summary>
+    public Func<IReadOnlyList<ContainerSummary>, ContainerRunTrace>? CompareLater { get; init; }
+
+    /// <summary>The same result with what a later read of the list says.</summary>
+    public ContainerRunFlowResult WithLaterRead(IReadOnlyList<ContainerSummary>? containers) =>
+        CompareLater is null || containers is null ? this : this with { Trace = CompareLater(containers) };
 }
 
 public sealed record ContainerRunFlowPorts(
@@ -128,7 +135,8 @@ public sealed class ContainerRunFlow
         {
             return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.RefreshFailed)
             {
-                Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after: null)
+                Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after: null),
+                CompareLater = later => ContainerRunTrace.Of(result, reviewed.Name, before, later)
             };
         }
         PublishedPortLink? link = null;

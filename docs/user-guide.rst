@@ -1107,7 +1107,7 @@ A failed Run also says what is known about a container:
   command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
 
 When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
-can't name the cause, the result shows the error code.
+can't name the cause, the result shows WSLc's error code, if there is one.
 
 Container logs
 --------------
