@@ -88,10 +88,15 @@ public sealed class TranslatedCatalogAndUsageTests
         }
     }
 
-    [Fact]
-    public void AStarterWithoutATranslationKeepsItsEnglishTextAndARefusalStaysARefusal()
+    // The loader of the Windows App SDK throws for a missing name, and other lookups return an empty text.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStarterWithoutATranslationKeepsItsEnglishTextAndARefusalStaysARefusal(bool lookupThrows)
     {
-        var nothing = new ResourceStrings(_ => "");
+        var nothing = new ResourceStrings(_ => lookupThrows
+            ? throw new System.Runtime.InteropServices.COMException("NamedResource Not Found.", unchecked((int)0x80073B17))
+            : "");
         var english = Shipped().Catalog!;
 
         var kept = StarterCatalogText.Localize(Shipped(), nothing).Catalog!;
@@ -102,6 +107,13 @@ public sealed class TranslatedCatalogAndUsageTests
 
         var refused = SafeStartersCatalogLoader.Load("{"u8.ToArray());
         Assert.Same(refused, StarterCatalogText.Localize(refused, Strings("de-DE")));
+    }
+
+    [Fact]
+    public void AnyOtherFailureOfTheLoaderIsNotTakenForAMissingText()
+    {
+        var broken = new ResourceStrings(_ => throw new System.Runtime.InteropServices.COMException("Broken.", unchecked((int)0x80004005)));
+        Assert.Throws<System.Runtime.InteropServices.COMException>(() => broken.GetString("StarterSummary_prometheus"));
     }
 
     [Fact]
