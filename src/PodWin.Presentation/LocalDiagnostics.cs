@@ -60,7 +60,16 @@ public enum DiagnosticEvent
     ContainerCopyToCompleted = 50,
     ContainerCopyToRefused = 51,
     ContainerCopyToFailed = 52,
-    ContainerCopyToCanceled = 53
+    ContainerCopyToCanceled = 53,
+    // Run (#357): one event per step that a Run can fail at. See ContainerRunDiagnostics.
+    ContainerRunRefused = 54,
+    ContainerRunImageCheckFailed = 55,
+    ContainerRunSettingsRefused = 56,
+    ContainerRunCreateFailed = 57,
+    ContainerRunCreateUnknown = 58,
+    ContainerRunStartFailed = 59,
+    ContainerRunStateUnknown = 60,
+    ContainerRunExitedQuickly = 61
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

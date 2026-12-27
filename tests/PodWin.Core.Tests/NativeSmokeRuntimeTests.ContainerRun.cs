@@ -47,6 +47,12 @@ public sealed partial class NativeSmokeRuntimeTests
         OrdinaryContainerRunFailure.None, true, 3, null)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
         OrdinaryContainerRunFailure.NameConflict, false, null, 0x800700B7L)]
+    [InlineData(NativeSmokeRuntime.RunCreateFailureReference, OrdinaryContainerRunOutcome.CreateFailed,
+        OrdinaryContainerRunFailure.Unclassified, false, null, 0x80004005L)]
+    [InlineData(NativeSmokeRuntime.RunCreateLeftoverReference, OrdinaryContainerRunOutcome.CreateFailed,
+        OrdinaryContainerRunFailure.Unclassified, false, null, 0x80004005L)]
+    [InlineData(NativeSmokeRuntime.RunCreateUnreadReference, OrdinaryContainerRunOutcome.CreateFailed,
+        OrdinaryContainerRunFailure.Unclassified, false, null, 0x80004005L)]
     [InlineData(NativeSmokeRuntime.RunPortConflictReference, OrdinaryContainerRunOutcome.CreatedStartFailed,
         OrdinaryContainerRunFailure.PortConflict, true, null, 0x80072740L)]
     [InlineData(NativeSmokeRuntime.RunStartFailureReference, OrdinaryContainerRunOutcome.CreatedStartFailed,
@@ -106,6 +112,9 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.RunRefreshFailedReference)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference)]
+    [InlineData(NativeSmokeRuntime.RunCreateFailureReference)]
+    [InlineData(NativeSmokeRuntime.RunCreateLeftoverReference)]
+    [InlineData(NativeSmokeRuntime.RunCreateUnreadReference)]
     [InlineData(NativeSmokeRuntime.RunPortConflictReference)]
     [InlineData(NativeSmokeRuntime.RunStartFailureReference)]
     [InlineData(NativeSmokeRuntime.RunSessionLostReference)]

@@ -593,7 +593,13 @@ public sealed class ContainerRunUiContractTests
             Assert.Contains(required, code, StringComparison.Ordinal);
         foreach (var forbidden in new[] { "Delete", "Retry", "Again", "Remove", "ContainerMutation" })
             Assert.DoesNotContain(forbidden, code, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(3, Regex.Count(code, @"ButtonText = "));
+        Assert.Equal(4, Regex.Count(code, @"ButtonText = "));
+        // The way to a container is a look at it, for a Run that isn't running, and only while its session is connected.
+        Assert.Contains("if (result.Outcome != OrdinaryContainerRunOutcome.Running)", code, StringComparison.Ordinal);
+        Assert.Contains("flow.Trace.Container is null", code, StringComparison.Ordinal);
+        // A read that the person asks for here is compared with the list from before the Run too.
+        Assert.Contains("flow = flow.WithLaterRead(pages.Main.Containers.InventoryItems);", code, StringComparison.Ordinal);
+        Assert.Contains("pages.IsConnectedTo(target))", code, StringComparison.Ordinal);
     }
 
     [Fact]
