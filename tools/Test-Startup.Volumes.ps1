@@ -788,7 +788,8 @@ function Connect-VolumesOwnedSession {
     $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'Volumes journey create consent title'
     Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'Volumes journey owned session' 'Connected · PodWin session'
+    Assert-RunningOwnedSessionFlyout 'Volumes journey owned session' (
+        (Get-ResourceValue 'SessionStatusConnected') -f (Get-ResourceValue 'SessionStatusOwnedName'))
     Close-SessionFlyout
     (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation in the PodWin session').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

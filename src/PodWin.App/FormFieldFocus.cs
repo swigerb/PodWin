@@ -10,6 +10,16 @@ namespace PodWin.App;
 /// </summary>
 internal static class FormFieldFocus
 {
+    /// <summary>
+    /// WinUI scrolls to the field that takes the focus, and by default it glides there. A glide from far away still runs when
+    /// the reveal has shown the message, and carries it out of view again. So these fields come into view at once.
+    /// </summary>
+    public static void ScrollAtOnce((Control Field, TextBlock Message)[] fieldMessages)
+    {
+        foreach (var (field, _) in fieldMessages)
+            field.BringIntoViewRequested += (_, args) => args.AnimationDesired = false;
+    }
+
     public static void GoTo(
         ContentDialog dialog, Control link, Control field, ScrollReveal reveal, (Control Field, TextBlock Message)[] fieldMessages)
     {

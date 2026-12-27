@@ -162,6 +162,7 @@ public sealed class VolumeCreateUiContractTests
         Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
         Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Contains("FormFieldFocus.ScrollAtOnce(fieldMessages);", DialogCode(), StringComparison.Ordinal);
         Assert.Contains("FormFieldFocus.GoTo(this, ReviewLink, ", Method(DialogCode(), "private void ReviewLink_Click("),
             StringComparison.Ordinal);
         Assert.DoesNotContain("Focus", Method(DialogCode(), "private void ViewModel_PropertyChanged(")

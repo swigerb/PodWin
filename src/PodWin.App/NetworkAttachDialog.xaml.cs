@@ -25,6 +25,7 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
         viewport = new(this, DialogBody);
         reveal = new(this, FormScroll);
         fieldMessages = [(AliasBox, AliasError)];
+        FormFieldFocus.ScrollAtOnce(fieldMessages);
         AutomationProperties.GetDescribedBy(AliasBox).Add(AliasError);
         announcer = new(DispatcherQueue, ReviewHint, () => ViewModel.CurrentMessages, ViewModel.IsInReviewHint,
             "NetworkAttachFieldMessage");

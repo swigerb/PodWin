@@ -21,6 +21,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
         reveal = new(this, FormScroll);
         SizeBox.Value = ViewModel.SizeGigabytes ?? double.NaN;
         fieldMessages = [(NameBox, NameError), (SizeBox, SizeError)];
+        FormFieldFocus.ScrollAtOnce(fieldMessages);
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
         AutomationProperties.GetDescribedBy(TypePicker).Add(TypeExplanation);

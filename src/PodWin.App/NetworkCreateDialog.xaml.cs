@@ -20,6 +20,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
         viewport = new(this, DialogBody);
         reveal = new(this, FormScroll);
         fieldMessages = [(NameBox, NameError), (SubnetBox, SubnetError), (GatewayBox, GatewayError), (OptionsBox, OptionsError)];
+        FormFieldFocus.ScrollAtOnce(fieldMessages);
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
         AutomationProperties.GetDescribedBy(InternalBox).Add(InternalHelp);

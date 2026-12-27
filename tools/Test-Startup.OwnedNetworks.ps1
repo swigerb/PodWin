@@ -592,7 +592,7 @@ function Assert-FormFieldRefused(
     Assert-FocusedId $linkId "the link of the $Label takes the focus"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     Assert-FocusWithin $fieldId "the field of the $Label after its link"
-    $null = Wait-ForUi {
+    $shows = {
         try {
             $view = (By-Id $scrollId).Current.BoundingRectangle
             $box = By-Id $fieldId
@@ -604,7 +604,13 @@ function Assert-FormFieldRefused(
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
             $false
         }
-    } "the field of the $Label wholly in view with its reason after the link"
+    }
+    $null = Wait-ForUi $shows "the field of the $Label wholly in view with its reason after the link"
+    # It has to stay there: a scroll that comes late must not carry the reason out of view again.
+    Start-Sleep -Milliseconds 1000
+    if (-not (& $shows)) {
+        throw "The reason of the $Label went out of view after the link. $((By-Id $scrollId).Current.ItemStatus)"
+    }
 }
 
 # One value, one message: the reason beside the field, its name next to Review, and Review stays off.
@@ -914,6 +920,9 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     $null = Wait-ForUi { By-Id "NetworkConnect_$suffix" } "the actions menu of $Name"
     Invoke-Button "NetworkConnect_$suffix" -Popup
     $null = Wait-ForUi { By-Id 'NetworkAttachDialog' } "the Connect dialog of $Name"
+    Assert-FocusWithin 'NetworkAttachDialog' "the focus in the Connect dialog of $Name"
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkAttachReviewHint' (Get-NetworkCreateText 'NetworkAttachHintChoose') } "the opened Connect dialog of $Name"
+    Start-Sleep -Milliseconds 500
     Close-NetworkAttachPicker 'Connect'
     Assert-FocusWithin 'NetworkInventory' 'the focus back in the row after the dialog closed'
     $null = Assert-NetworksRowWhole 'a dialog closed' $Name $whole

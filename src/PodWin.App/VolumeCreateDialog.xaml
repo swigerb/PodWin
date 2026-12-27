@@ -67,6 +67,7 @@
                        Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
                        Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
             <HyperlinkButton x:Name="ReviewLink" x:Uid="FormReviewLink" Click="ReviewLink_Click"
+                             Margin="-12,0,0,0"
                              AutomationProperties.AutomationId="VolumeCreateReviewLink"
                              AutomationProperties.Name="{x:Bind ViewModel.Review.LinkName, Mode=OneWay}"
                              Visibility="{x:Bind ViewModel.Review.HasLink, Mode=OneWay}" />
