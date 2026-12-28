@@ -3561,6 +3561,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Renamed the preset to “{0}”.</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Deleted the preset “{0}”.</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Filled in the form with the preset “{0}”. Nothing was run.</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>Windows can't decrypt these saved hidden values: {0}. Enter them again.</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Enter a preset name of 1 to 64 characters, without control characters.</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Another preset already has this name.</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>You can save up to 50 presets. Delete one first.</value></data>
@@ -3633,7 +3634,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Preset name</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Preset name</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Also save hidden values</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Hidden values are left out of presets. If you save them, they are written as plain text to a file that isn't encrypted.</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Hidden values are left out of presets. If you save them, Windows encrypts them for your account on this PC. Programs that run under your account can still decrypt them.</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Apply</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Save</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Rename</value></data>

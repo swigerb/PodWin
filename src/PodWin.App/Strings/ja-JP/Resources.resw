@@ -8278,6 +8278,7 @@ ID: {1}
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>プリセットの名前を「{0}」に変更しました。</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>プリセット「{0}」を削除しました。</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>プリセット「{0}」でフォームに入力しました。何も実行されていません。</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>保存された次の非表示の値を Windows が復号できません: {0}。もう一度入力してください。</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>1 ～ 64 文字で、制御文字を含まないプリセット名を入力してください。</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>この名前のプリセットは既にあります。</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>プリセットは 50 個まで保存できます。先に 1 つ削除してください。</value></data>
@@ -8350,7 +8351,7 @@ ID: {1}
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>プリセット名</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>プリセット名</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>非表示の値も保存する</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、暗号化されていないファイルにプレーン テキストとして書き込まれます。</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、Windows がこの PC のお使いのアカウント用に暗号化します。ただし、同じアカウントで実行されるプログラムは復号できます。</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>適用</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>保存</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>名前の変更</value></data>

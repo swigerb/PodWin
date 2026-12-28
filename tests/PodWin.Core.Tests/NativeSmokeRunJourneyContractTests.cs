@@ -202,7 +202,7 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains(
             "Your saved Run presets are there too, in ``run-presets.json``. A preset holds a hidden value only if you chose to " +
-            "save it, and the file isn't encrypted.", guide);
+            "save it, and Windows encrypts that value for your account on this PC.", guide);
         Assert.Contains("**WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the installed runtime.", guide);
         Assert.Contains("A restart policy can't be changed after the container is created", guide);
         Assert.Equal("run-presets.json", PodWin.Presentation.JsonRunPresetStore.FileName);

@@ -8279,6 +8279,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Le préréglage a été renommé en « {0} ».</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Le préréglage « {0} » a été supprimé.</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Le formulaire a été rempli avec le préréglage « {0} ». Rien n’a été exécuté.</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>Windows ne peut pas déchiffrer ces valeurs masquées enregistrées : {0}. Saisissez-les à nouveau.</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Saisissez un nom de 1 à 64 caractères, sans caractères de contrôle.</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Un autre préréglage porte déjà ce nom.</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>Vous pouvez enregistrer jusqu’à 50 préréglages. Supprimez-en d’abord un.</value></data>
@@ -8351,7 +8352,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Nom du préréglage</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Nom du préréglage</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Enregistrer aussi les valeurs masquées</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Les valeurs masquées ne sont pas incluses dans les préréglages. Si vous les enregistrez, elles sont écrites en texte brut dans un fichier qui n’est pas chiffré.</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Les valeurs masquées ne sont pas incluses dans les préréglages. Si vous les enregistrez, Windows les chiffre pour votre compte sur ce PC. Les programmes exécutés sous votre compte peuvent quand même les déchiffrer.</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Appliquer</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Enregistrer</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Renommer</value></data>

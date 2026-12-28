@@ -31,7 +31,7 @@ public sealed partial class ContainerRunViewModel
     [ObservableProperty]
     public partial string PresetName { get; set; } = "";
 
-    /// <summary>Unchecked each time. A hidden value is saved only when the person asks, in a file that isn't encrypted.</summary>
+    /// <summary>Unchecked each time. A hidden value is saved only when the person asks, and then it is encrypted.</summary>
     [ObservableProperty]
     public partial bool IncludeHiddenValues { get; set; }
 
@@ -149,17 +149,27 @@ public sealed partial class ContainerRunViewModel
             return new(false, PresetMessage);
         }
 
-        // A hidden value that the preset left out must be entered again. PodWin never leaves it empty by itself.
+        // A value that the preset doesn't have must be entered again. PodWin never leaves it empty by itself.
         var values = preset.Values with
         {
             Environment = [.. preset.Values.Environment.Select(variable =>
-                variable.Hidden && variable.Value is null ? variable with { Required = true } : variable)]
+                variable.Value is null ? variable with { Required = true } : variable)]
         };
         var result = Apply(values);
         PresetMessage = result.Applied
-            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerRunPresetApplied"), preset.Name)
+            ? AppliedMessage(preset)
             : result.Problem;
         return result;
+    }
+
+    // A saved value that Windows can't decrypt is named, so that the person knows why the form asks for it.
+    private string AppliedMessage(RunPreset preset)
+    {
+        var applied = Format("ContainerRunPresetApplied", preset.Name);
+        return preset.UnreadableHiddenValues.IsEmpty
+            ? applied
+            : applied + " " + Format("ContainerRunPresetUndecryptable", string.Join(
+                ", ", preset.UnreadableHiddenValues.Keys.Select(index => preset.Values.Environment[index].Name)));
     }
 
     private async Task SaveAsync(string name, bool replace, bool includeHiddenValues, CancellationToken cancellationToken)

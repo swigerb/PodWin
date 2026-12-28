@@ -8166,6 +8166,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Die Voreinstellung wurde in „{0}“ umbenannt.</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Die Voreinstellung „{0}“ wurde gelöscht.</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Das Formular wurde mit der Voreinstellung „{0}“ ausgefüllt. Es wurde nichts ausgeführt.</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>Windows kann diese gespeicherten verborgenen Werte nicht entschlüsseln: {0}. Geben Sie sie erneut ein.</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Geben Sie einen Namen mit 1 bis 64 Zeichen ein, ohne Steuerzeichen.</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Eine andere Voreinstellung hat diesen Namen bereits.</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>Sie können bis zu 50 Voreinstellungen speichern. Löschen Sie zuerst eine.</value></data>
@@ -8238,7 +8239,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Name der Voreinstellung</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Name der Voreinstellung</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Auch verborgene Werte speichern</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Verborgene Werte werden nicht in Voreinstellungen gespeichert. Wenn Sie sie speichern, werden sie als Klartext in eine Datei geschrieben, die nicht verschlüsselt ist.</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Verborgene Werte werden nicht in Voreinstellungen gespeichert. Wenn Sie sie speichern, verschlüsselt Windows sie für Ihr Konto auf diesem PC. Programme, die unter Ihrem Konto ausgeführt werden, können sie trotzdem entschlüsseln.</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Anwenden</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Speichern</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Umbenennen</value></data>

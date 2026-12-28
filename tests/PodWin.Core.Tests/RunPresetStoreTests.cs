@@ -39,8 +39,8 @@ public sealed class RunPresetStoreTests : IDisposable
         var loaded = await Store().LoadAsync(default);
 
         using var document = JsonDocument.Parse(File.ReadAllBytes(PresetFile));
-        Assert.Equal(1, document.RootElement.GetProperty("SchemaVersion").GetInt32());
-        Assert.Equal(JsonRunPresetStore.CurrentSchemaVersion, 1);
+        Assert.Equal(2, document.RootElement.GetProperty("SchemaVersion").GetInt32());
+        Assert.Equal(JsonRunPresetStore.CurrentSchemaVersion, 2);
         Assert.True(loaded.CanSave);
         AssertSame(preset, Assert.Single(loaded.Presets), expectHiddenValue: false);
     }
@@ -68,7 +68,8 @@ public sealed class RunPresetStoreTests : IDisposable
         Assert.DoesNotContain(secret, without, StringComparison.Ordinal);
         Assert.Contains("POSTGRES_PASSWORD", without, StringComparison.Ordinal);
         Assert.Contains("\"app\"", without, StringComparison.Ordinal);
-        Assert.Contains(secret, with, StringComparison.Ordinal);
+        AssertNoReadableForm(with);
+        Assert.Contains("EncryptedValue", with, StringComparison.Ordinal);
         Assert.False(loadedWithout.IncludesHiddenValues);
         Assert.Null(loadedWithout.Values.Environment[1].Value);
         Assert.True(loadedWith.IncludesHiddenValues);
@@ -157,7 +158,10 @@ public sealed class RunPresetStoreTests : IDisposable
         """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Mounts":[null]}}]}""",
         """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Ports":[null]}}]}""",
         """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Environment":[{"Name":null}]}}]}""",
-        """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Name":null}}]}"""
+        """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Name":null}}]}""",
+        """{"SchemaVersion":1,"Presets":[{"Name":"a","Values":{"Environment":[{"Name":"A","EncryptedValue":"AA==","Hidden":true}]}}]}""",
+        """{"SchemaVersion":2,"Presets":[{"Name":"a","Values":{"Environment":[{"Name":"A","Value":"plain","Hidden":true}]}}]}""",
+        """{"SchemaVersion":2,"Presets":[{"Name":"a","Values":{"Environment":[{"Name":"A","EncryptedValue":"AA==","Hidden":false}]}}]}"""
     };
 
     [Theory]
@@ -224,7 +228,7 @@ public sealed class RunPresetStoreTests : IDisposable
     public async Task ANewerFileIsReportedKeptAndNeverOverwritten()
     {
         Directory.CreateDirectory(root);
-        const string content = """{"SchemaVersion":2,"Presets":[{"Name":"future","Something":"new"}]}""";
+        const string content = """{"SchemaVersion":3,"Presets":[{"Name":"future","Something":"new"}]}""";
         File.WriteAllText(PresetFile, content);
 
         var result = await Store().LoadAsync(default);
@@ -305,7 +309,7 @@ public sealed class RunPresetStoreTests : IDisposable
     {
         var big = Enumerable.Range(0, 50).Select(index => new RunPreset("p" + index, Values() with
         {
-            Environment = [.. Enumerable.Range(0, 3).Select(item => new RunFormEnvironmentValue("V" + item, new(new string('x', RunInputRules.MaximumEnvironmentValueLength)), false))]
+            Environment = [.. Enumerable.Range(0, 6).Select(item => new RunFormEnvironmentValue("V" + item, new(new string('x', RunInputRules.MaximumEnvironmentValueLength)), false))]
         })).ToImmutableArray();
 
         await Assert.ThrowsAsync<RunPresetsTooLargeException>(() => Store().SaveAsync(big, default));
@@ -340,7 +344,135 @@ public sealed class RunPresetStoreTests : IDisposable
         Assert.DoesNotContain(secret, JsonSerializer.Serialize(preset), StringComparison.Ordinal);
     }
 
-    private JsonRunPresetStore Store() => new(root);
+    private const string oldFile =
+        """{"SchemaVersion":1,"Presets":[{"Name":"old","IncludesHiddenValues":true,"Values":{"Name":"","WorkingDirectory":"","Environment":[{"Name":"USER","Value":"app","Hidden":false},{"Name":"TOKEN","Value":"pw-marker-9e4a1c27-never-print","Hidden":true}]}}]}""";
+
+    [Fact]
+    public async Task AnOldFileWithPlainTextIsReadAndTheNextSaveEncryptsIt()
+    {
+        Directory.CreateDirectory(root);
+        File.WriteAllText(PresetFile, oldFile);
+
+        var loaded = await Store().LoadAsync(default);
+        Assert.Equal(oldFile, File.ReadAllText(PresetFile));
+        await Store().SaveAsync(loaded.Presets, default);
+
+        Assert.Equal(secret, Assert.Single(loaded.Presets).Values.Environment[1].Value!.Reveal());
+        AssertNoReadableForm(File.ReadAllText(PresetFile));
+        Assert.Equal(secret, Assert.Single((await Store().LoadAsync(default)).Presets).Values.Environment[1].Value!.Reveal());
+    }
+
+    [Fact]
+    public async Task AValueFromAnotherUserLeavesTheRestAloneAndSurvivesASaveUntilItsOwnerReadsItAgain()
+    {
+        await Store(new FakeHiddenValueProtector(1)).SaveAsync([WithSecret("shared")], default);
+
+        var other = await Store(new FakeHiddenValueProtector(2)).LoadAsync(default);
+
+        var preset = Assert.Single(other.Presets);
+        Assert.True(other.CanSave);
+        Assert.Equal("app", preset.Values.Environment[0].Value!.Reveal());
+        Assert.Null(preset.Values.Environment[1].Value);
+        Assert.Equal([1], preset.UnreadableHiddenValues.Keys);
+        await Store(new FakeHiddenValueProtector(2)).SaveAsync([preset with { Name = "renamed" }, Full("more")], default);
+        var back = await Store(new FakeHiddenValueProtector(1)).LoadAsync(default);
+        Assert.Equal(secret, back.Presets[0].Values.Environment[1].Value!.Reveal());
+        Assert.Empty(back.Presets[0].UnreadableHiddenValues);
+    }
+
+    [Theory]
+    [InlineData("not base64!")]
+    [InlineData("")]
+    [InlineData("AAAA")]
+    public async Task ADamagedEncryptedValueIsOnlyThatValueAndNeverAnEmptyOne(string damaged)
+    {
+        Directory.CreateDirectory(root);
+        File.WriteAllText(PresetFile, JsonSerializer.Serialize(new
+        {
+            SchemaVersion = 2,
+            Presets = new[]
+            {
+                new { Name = "a", IncludesHiddenValues = true, Values = new { Name = "kept", WorkingDirectory = "", Environment = new[] { new { Name = "TOKEN", EncryptedValue = damaged, Hidden = true } } } }
+            }
+        }));
+
+        var result = await Store().LoadAsync(default);
+
+        var preset = Assert.Single(result.Presets);
+        Assert.Equal(RunPresetLoadNotice.None, result.Notice);
+        Assert.Equal("kept", preset.Values.Name);
+        Assert.Null(preset.Values.Environment[0].Value);
+        Assert.Equal([0], preset.UnreadableHiddenValues.Keys);
+    }
+
+    [Fact]
+    public async Task AValueThatCanNotBeEncryptedIsNotSavedAndTheOldFileAndTheErrorDoNotShowIt()
+    {
+        await Store().SaveAsync([Full("one")], default);
+        var before = File.ReadAllBytes(PresetFile);
+
+        var failure = await Assert.ThrowsAsync<IOException>(
+            () => Store(new FakeHiddenValueProtector { FailToProtect = true }).SaveAsync([WithSecret("two")], default));
+
+        Assert.DoesNotContain(secret, failure.ToString(), StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(PresetFile));
+        Assert.Empty(Directory.GetFiles(root, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task AHiddenValueBeyondTheLimitsOrNotWellFormedIsRefusedBeforeItIsEncrypted()
+    {
+        foreach (var bad in new[] { new string('v', RunInputRules.MaximumEnvironmentValueLength + 1), "lone\ud800surrogate" })
+            await Assert.ThrowsAsync<RunPresetsTooLargeException>(() => Store().SaveAsync([WithSecret("a", bad)], default));
+
+        Assert.False(File.Exists(PresetFile));
+    }
+
+    [Fact]
+    public async Task AnEmptyHiddenValueThatWasSavedComesBackEmptyAndIsNotUnreadable()
+    {
+        await Store().SaveAsync([WithSecret("a", "")], default);
+
+        var preset = Assert.Single((await Store().LoadAsync(default)).Presets);
+
+        Assert.Equal("", preset.Values.Environment[1].Value!.Reveal());
+        Assert.Empty(preset.UnreadableHiddenValues);
+    }
+
+    // The real Windows data protection, which exists only there. It writes nothing outside the throwaway folder.
+    [Fact]
+    public async Task WindowsEncryptsAndDecryptsForThisUserAndRefusesDamagedData()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var windows = new WindowsHiddenValueProtector();
+
+        await Store(windows).SaveAsync([WithSecret("real"), WithSecret("empty", "")], default);
+        var loaded = (await Store(windows).LoadAsync(default)).Presets;
+
+        AssertNoReadableForm(File.ReadAllText(PresetFile));
+        Assert.Equal(secret, loaded[0].Values.Environment[1].Value!.Reveal());
+        Assert.Equal("", loaded[1].Values.Environment[1].Value!.Reveal());
+        var encrypted = windows.Protect(Encoding.UTF8.GetBytes(secret));
+        encrypted[^1] ^= 1;
+        Assert.Null(windows.Unprotect(encrypted));
+        Assert.Null(windows.Unprotect([]));
+    }
+
+    private static void AssertNoReadableForm(string file)
+    {
+        Assert.DoesNotContain(secret, file, StringComparison.OrdinalIgnoreCase);
+        foreach (var bytes in new[] { Encoding.UTF8.GetBytes(secret), Encoding.Unicode.GetBytes(secret) })
+        {
+            Assert.DoesNotContain(Convert.ToBase64String(bytes).TrimEnd('='), file, StringComparison.Ordinal);
+            Assert.DoesNotContain(Convert.ToHexString(bytes), file, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static RunPreset WithSecret(string name, string value = secret) => new(
+        name, Values() with { Environment = [new("USER", new("app"), false), new("TOKEN", new(value), true)] }, IncludesHiddenValues: true);
+
+    private JsonRunPresetStore Store(IHiddenValueProtector? protector = null) => new(root, protector ?? new FakeHiddenValueProtector());
 
     private static RunFormValues Values() => new()
     {
