@@ -8320,6 +8320,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Argumentos</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Argumentos, uno por línea</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Un argumento por línea. Sin shell.</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>Esta imagen inicia un shell. La ejecución no le da un terminal, por lo que el contenedor se detiene enseguida. Para que siga en ejecución, escriba un comando: por ejemplo, sleep y 300 en líneas separadas.</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publicar un puerto solo en este PC</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Activado</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Desactivado</value></data>
