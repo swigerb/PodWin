@@ -149,7 +149,7 @@
                           VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
                           AutomationProperties.AutomationId="LogViewerEntry">
                 <ItemsControl ItemsSource="{x:Bind ViewModel.SelectedFields, Mode=OneWay}" IsTabStop="False"
-                              Margin="{StaticResource PodWinScrollBarGutter}">
+                              Margin="{StaticResource PodWinLogEntryMargin}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}" />
