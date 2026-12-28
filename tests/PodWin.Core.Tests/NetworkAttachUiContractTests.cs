@@ -442,6 +442,31 @@ public sealed class NetworkAttachUiContractTests
     }
 
     [Fact]
+    public void ADialogThatAMenuOpenedGivesTheFocusBackToTheButtonOfTheSameRow()
+    {
+        var code = PageCode();
+        Assert.Contains("rowActionsOpener = menu.Target as Control;", Method(code, "private void RowActions_Opening("),
+            StringComparison.Ordinal);
+        foreach (var (method, opener) in new[]
+                 {
+                     ("private async void Delete_Click(", "var opener = rowActionsOpener;"),
+                     ("private async Task ChooseAndChangeAsync(", "var opener = rowActionsOpener;"),
+                     ("private async void DisconnectEndpoint_Click(", "var opener = openEndpointsFlyout?.Target as Control;")
+                 })
+        {
+            var click = Method(code, method);
+            var taken = click.IndexOf(opener, StringComparison.Ordinal);
+            var wait = click.IndexOf("await ", StringComparison.Ordinal);
+            // The menu can close and another can open while the dialog is up, so its button is taken first.
+            Assert.True(taken > 0 && wait > taken, method);
+            Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row);", StringComparison.Ordinal) > wait, method);
+        }
+
+        // A changed list can show another network at the same button.
+        Assert.Contains("!ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryStarterWaitsForTheOperationOfTheWindowAndTheFlowsRunInsideItWithoutAskingAgain()
     {
         var attach = SourceTree.Read(@"src\PodWin.Presentation\NetworksViewModel.Attach.cs");

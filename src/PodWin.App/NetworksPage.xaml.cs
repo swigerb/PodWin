@@ -172,6 +172,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is not MenuFlyout menu)
             return;
+        rowActionsOpener = menu.Target as Control;
         // Every action waits for another operation of the window, so each item is checked again as the menu opens. The
         // items tell themselves apart by the automation ID that their row gave them.
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
@@ -208,9 +209,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanStartDelete(row))
             return;
+        var opener = rowActionsOpener;
         await Task.Yield();
         var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
+        ReturnFocusToOpener(opener, row);
         // The person may have gone elsewhere while the delete ran, and focus stays where they put it. A key or a click in
         // the window says so, and so does focus that is now outside this page. WinUI moves focus by itself when the list
         // closes with the focused row, to the title bar control or to nothing, and that says nothing about what they want.
@@ -219,6 +222,16 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
     }
 
+    // WinUI gives the focus back to what had it when a dialog opened. A dialog that a menu opens can come before the menu has
+    // let go of the focus, and then its item is remembered, which is gone by the end, and the focus drops on the title bar.
+    // The button that opened the menu gets it then. A list that changed meanwhile has other rows, and the button may show one
+    // of those, so only the row that was asked about gets the focus back.
+    private void ReturnFocusToOpener(Control? opener, NetworkListItem row) =>
+        FocusRestorer.RestoreAfterDialog(opener, () => XamlRoot, () =>
+            pages.AppLifetimeToken.IsCancellationRequested ||
+            !ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance));
+
+    private Control? rowActionsOpener;
     private int createInFlight;
     private int attachInFlight;
     private FlyoutBase? openEndpointsFlyout;
@@ -245,6 +258,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } ||
             Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
             return;
+        var opener = rowActionsOpener;
         try
         {
             if (ViewModel.AttachmentPicker(row, action) is not { } picker)
@@ -265,6 +279,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         finally
         {
             Volatile.Write(ref attachInFlight, 0);
+            ReturnFocusToOpener(opener, row);
         }
     }
 
@@ -275,6 +290,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             !ViewModel.CanStartDisconnect(endpoint) || ViewModel.NetworkOf(endpoint) is not { } row ||
             Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
             return;
+        var opener = openEndpointsFlyout?.Target as Control;
         try
         {
             openEndpointsFlyout?.Hide();
@@ -287,6 +303,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         finally
         {
             Volatile.Write(ref attachInFlight, 0);
+            ReturnFocusToOpener(opener, row);
         }
     }
 
