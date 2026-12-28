@@ -52,15 +52,17 @@ public static class ContainerRunOutcomePresenter
                 result.ExitCode is { } exitCode
             ? string.Format(CultureInfo.CurrentCulture, strings.GetString(messageKey), exitCode)
             : strings.GetString(messageKey);
-        if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(result.NativeHResult)) is { } reasonKey)
+        // A policy or an update that is needed says all that a person can do, so that refusal stays without a number.
+        var refusalKey = WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(result.NativeHResult));
+        if (refusalKey is { } reasonKey)
             message = string.Concat(message, " ", strings.GetString(reasonKey));
         else if (ReasonKey(result) is { } resultReasonKey)
             message = string.Concat(message, " ", strings.GetString(resultReasonKey));
-        // The step and the number stay beside a cause that PodWin can name, so that a report has all that WSLc gave.
+        // The step and the number stay beside any other cause that PodWin can name, so that a report has all that WSLc gave.
         if (result.FailedStep is { } step)
             message = string.Concat(message, " ", string.Format(
                 CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeFailedStep"), strings.GetString(StepKey(step))));
-        if (result.NativeHResult < 0)
+        if (refusalKey is null && result.NativeHResult < 0)
             message = string.Concat(message, " ", string.Format(
                 CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeErrorCode"),
                 string.Create(CultureInfo.InvariantCulture, $"0x{result.NativeHResult:X8}")));

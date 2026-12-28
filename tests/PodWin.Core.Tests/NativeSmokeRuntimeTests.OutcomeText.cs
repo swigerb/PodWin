@@ -142,7 +142,7 @@ public sealed partial class NativeSmokeRuntimeTests
     public async Task TheRunResultIsReadOnceItsDialogSaysAllThatItShould()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-ContainerRunOutcome", "Wait-ForUiOptional"],
+            ["Assert-ContainerRunOutcome", "Assert-ContainerRunFacts", "Wait-ForUiOptional"],
             """
             $TimeoutSeconds = 1
             function Assert-Running { }

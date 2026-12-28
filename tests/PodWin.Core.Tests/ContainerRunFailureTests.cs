@@ -264,6 +264,23 @@ public sealed class ContainerRunFailureTests : IDisposable
         Assert.DoesNotContain(T("ContainerRunOutcomeExitedQuicklyZeroReason"), failed.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(OrdinaryContainerRunStep.ListImages, "LogStepListImages")]
+    [InlineData(OrdinaryContainerRunStep.Create, "LogStepCreate")]
+    [InlineData(OrdinaryContainerRunStep.ReadId, "LogStepReadId")]
+    [InlineData(OrdinaryContainerRunStep.Start, "LogStepStart")]
+    [InlineData(OrdinaryContainerRunStep.Observe, "LogStepObserve")]
+    public void EveryFailedStepHasTheNameThatTheLogViewerGivesIt(OrdinaryContainerRunStep step, string key)
+    {
+        var detail = ContainerRunOutcomePresenter.Report(LocalizationTests.English, new OrdinaryContainerRunResult(
+            OrdinaryContainerRunOutcome.Unknown, OrdinaryContainerRunFailure.SessionLost, null, null, unchecked((int)0x800706BA))
+        {
+            FailedStep = step
+        }).Detail;
+
+        Assert.Contains($"Step that failed: {T(key)}. Error code: 0x800706BA.", detail, StringComparison.Ordinal);
+    }
+
     // The SDK gives no exit code for a container without a first process, such as alpine with no arguments. Its inspect does.
     [Theory]
     [InlineData(null, "exited", 0, 0)]
