@@ -319,6 +319,7 @@ function Assert-HumanSandboxTrialProbesJourney {
     } 'the message of the engine in the output of the missing program'
     $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'missing program Stop action'
     if (-not $stop.Current.IsEnabled) { throw 'The result of a missing program did not keep an enabled Stop action.' }
+    Save-DetailsScreenshot 'human-trial-probes-result'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'probes result dialog to close'
     Write-Host 'PASS: HumanTrialProbes review, remembered choice and missing program journey.'
@@ -398,6 +399,7 @@ function Assert-HumanSandboxTrialJourney([string] $Scenario) {
             "$Scenario result dialog"
     }
     Assert-HumanSandboxTrialResult $Scenario
+    Save-DetailsScreenshot "human-trial-$($Scenario.Substring('HumanTrial'.Length).ToLowerInvariant())-result"
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } `
         "$Scenario result dialog to close"

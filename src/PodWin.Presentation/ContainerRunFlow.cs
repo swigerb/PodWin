@@ -10,6 +10,9 @@ public sealed record ContainerRunFlowResult(
     PublishedPortLink? Link,
     ContainerRunPostRun PostRun)
 {
+    /// <summary>Whether the Run got as far as WSLc. If not, the log has no entry that says why it failed.</summary>
+    public bool Dispatched { get; init; }
+
     /// <summary>What the list says about the container of a Run that did not end cleanly.</summary>
     public ContainerRunTrace Trace { get; init; } = ContainerRunTrace.NotNeeded;
 
@@ -124,7 +127,7 @@ public sealed class ContainerRunFlow
             return Complete(OrdinaryContainerRunFailure.StalePlan);
         ports.ResultCaptured(result);
         if (cancellationToken.IsCancellationRequested)
-            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.Skipped);
+            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.Skipped) { Dispatched = dispatched };
 
         IReadOnlyList<ContainerSummary> after;
         try
@@ -135,6 +138,7 @@ public sealed class ContainerRunFlow
         {
             return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.RefreshFailed)
             {
+                Dispatched = dispatched,
                 Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after: null),
                 CompareLater = later => ContainerRunTrace.Of(result, reviewed.Name, before, later)
             };
@@ -156,6 +160,7 @@ public sealed class ContainerRunFlow
         }
         return new(ContainerRunFlowStatus.Completed, result, link, ContainerRunPostRun.Refreshed)
         {
+            Dispatched = dispatched,
             Trace = ContainerRunTrace.Of(result, reviewed.Name, before, after)
         };
     }

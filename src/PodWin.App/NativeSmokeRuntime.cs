@@ -8,6 +8,7 @@ using PodWin.Core.Archives;
 using PodWin.Core.Catalog;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -1228,6 +1229,9 @@ internal sealed partial class NativeSmokeRuntime(
             Changed?.Invoke();
             return true;
         }
+        // Copy details of the log. A copy with the value that must never leave the log is refused, so the scenario fails.
+        if (text.Contains(RunWslcText, StringComparison.Ordinal))
+            return !text.Contains(LogSecretCanary, StringComparison.Ordinal);
         if (text.Contains('\t'))
         {
             ResourceUsageClipboardText = text;
@@ -1677,6 +1681,9 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunQuickExitReference = "example.invalid/podwin/run-quick-exit:fixture";
     internal const string RunNameConflictReference = "example.invalid/podwin/run-name-conflict:fixture";
     internal const string RunPortConflictReference = "example.invalid/podwin/run-port-conflict:fixture";
+    /// <summary>What the fake WSLc says about a Run that it can't create or start. The result shows it as it is.</summary>
+    internal const string RunWslcText =
+        @"Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90";
     internal const string RunStartFailureReference = "example.invalid/podwin/run-start-failure:fixture";
     internal const string RunSessionLostReference = "example.invalid/podwin/run-session-lost:fixture";
     internal const string RunListFailureReference = "example.invalid/podwin/run-list-failure:fixture";
@@ -1797,7 +1804,7 @@ internal sealed partial class NativeSmokeRuntime(
     private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
-            plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
+            plan, OrdinaryRunQualification.Qualified, () => RunLogging.Observe(new RunSession(this, plan.ImageReference), plan, runLog),
             runTimeProvider, cancellationToken, RunFolderChecker, RunPortReader);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
@@ -1937,7 +1944,7 @@ internal sealed partial class NativeSmokeRuntime(
             if (reference == RunNameConflictReference)
                 throw CreateFailure(unchecked((int)0x800700B7));
             if (reference == RunCreateFailureReference)
-                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
+                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified, runWslcRawMessage);
             if (reference == RunCreateUnreadReference)
             {
                 lock (fixture.gate)
@@ -1954,8 +1961,8 @@ internal sealed partial class NativeSmokeRuntime(
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
-        private static OrdinaryRunNativeException CreateFailure(int hresult) =>
-            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult);
+        private static OrdinaryRunNativeException CreateFailure(int hresult, string said = RunWslcText) =>
+            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult, new IOException(said, hresult));
     }
 
     private sealed class RunContainer(
@@ -1979,7 +1986,7 @@ internal sealed partial class NativeSmokeRuntime(
                 _ => null
             };
             if (failure is { } known)
-                throw new OrdinaryRunNativeException(known.Failure, known.HResult);
+                throw new OrdinaryRunNativeException(known.Failure, known.HResult, new IOException(RunWslcText, known.HResult));
             lock (fixture.gate)
             {
                 fixture.runRows[id] = fixture.runRows[id] with

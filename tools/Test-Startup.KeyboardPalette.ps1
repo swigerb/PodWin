@@ -592,6 +592,12 @@ function Assert-AccessKeyTipBounds([string] $Label) {
             throw "An access-key tip for $Label leaves the PodWin window."
         }
     }
+    # A tip is a window of its own, which PrintWindow leaves out, so the picture is a copy of the screen. One destination for
+    # each layout and theme is enough: the tips are those of the navigation, which every destination shares.
+    if ($Label.EndsWith('/Containers', [StringComparison]::Ordinal)) {
+        Save-HoverTooltipScreenshot "access-key-tips-$(($Label -replace '/Containers$' -replace '/', '-').ToLowerInvariant())" `
+            $tips[0].Element.Current.BoundingRectangle
+    }
     Write-Host "PASS: $Label access-key tips stay inside $main; windows=$($tips.Count); keys=$($keys -join ',')."
     Toggle-AccessKeyTips
     $null = Wait-ForUi {

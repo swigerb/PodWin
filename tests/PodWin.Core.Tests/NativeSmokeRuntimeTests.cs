@@ -190,13 +190,18 @@ public sealed partial class NativeSmokeRuntimeTests
             source,
             StringComparison.Ordinal);
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Scroll-ElementIntoView", "Resolve-OverviewElement"],
+            ["Scroll-ElementIntoView", "Resolve-OverviewElement", "Wait-ForUiOptional"],
             """
             $script:scrolled = $false
+            $script:missing = 0
+            function Assert-Running { }
             function Scroll-ElementIntoView($Element, [string] $Description) {
+                # The scroll to the row itself takes the row out of UI Automation for the next look.
+                if ($script:scrolled) { $script:missing = 1 }
                 $script:scrolled = $true
             }
             function By-Id([string] $Id) {
+                if ($script:missing -gt 0) { $script:missing--; return $null }
                 if ($script:scrolled) { return [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'RuntimeName' } } }
                 return $null
             }

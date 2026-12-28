@@ -65,6 +65,10 @@ public static class ContainerRunOutcomePresenter
         if (!string.IsNullOrEmpty(result.ContainerId))
             message = string.Concat(message, " ", string.Format(
                 CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeContainerId"), result.ContainerId));
+        // The words of WSLc stand on their own line, whole and after what PodWin says about them.
+        if (!string.IsNullOrEmpty(result.WslcMessage))
+            message = string.Concat(message, Environment.NewLine, string.Format(
+                CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeWslcSaid"), result.WslcMessage));
 
         return new(outcome, strings.GetString(titleKey), message, nothingChanged);
     }

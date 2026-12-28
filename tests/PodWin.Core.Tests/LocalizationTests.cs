@@ -22,6 +22,8 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "LogLevelFilterDetails", "LogLevelInformation", "LogLevelDetails", "LogSourcePodWin", "LogSourceWslc",
+            "LogFieldCode",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
@@ -45,6 +47,7 @@ public sealed class LocalizationTests
             "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
+            "LogLevelError", "LogSourcePodWin", "LogSourceWslc",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
@@ -61,6 +64,8 @@ public sealed class LocalizationTests
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
+            "LogViewerSourceHeader.Text", "LogViewerMessageHeader.Text", "LogLevelInformation", "LogSourcePodWin", "LogSourceWslc",
+            "LogFieldSource", "LogFieldCause", "LogFieldCode", "LogFieldException",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
@@ -90,6 +95,7 @@ public sealed class LocalizationTests
             "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
+            "LogSourcePodWin", "LogSourceWslc",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
@@ -2961,7 +2967,7 @@ public sealed class LocalizationTests
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
             "FirstRunSessionStatus", "FirstRunBlockingStoragePath", "FirstRunCopyPath",
             "FirstRunSessionAction", "FirstRunConnectedStatus",
-            "PageContent"];
+            "PageContent", "LogsButton"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
         Assert.Equal(expectedAutomationIds, automationIds);

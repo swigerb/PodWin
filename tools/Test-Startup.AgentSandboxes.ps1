@@ -370,6 +370,7 @@ function Assert-AgentSandboxesJourney {
             }
         }
         Assert-Calls 2 $connectedTrace
+        Save-DetailsScreenshot "agent-sandboxes-$($theme.ToLowerInvariant())"
         Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the sandbox copy, container copy, and Kill Switch focus order; Stopping skipped Kill and no action was invoked."
     }
     Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with the bounded fixture inventory and Logs shortcut."
@@ -1215,6 +1216,7 @@ function Assert-AgentSandboxKillJourney {
         throw 'The confirmed stop did not say that the sandbox stopped.'
     }
     Assert-Calls 0 $successTrace
+    Save-DetailsScreenshot 'agent-sandbox-kill-stopped-dark'
     Write-Host "PASS: Agent Sandbox Kill Switch confirmed one exact stop-only dispatch, removed its card, and dispatched no Destroy; $successTrace"
 
     Show-Element $remaining
@@ -1243,6 +1245,7 @@ function Assert-AgentSandboxKillJourney {
         throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
     }
     Assert-Calls 0 $failureTrace
+    Save-DetailsScreenshot 'agent-sandbox-kill-failed-dark'
     Write-Host "PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; $failureTrace"
 }
 

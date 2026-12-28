@@ -84,6 +84,10 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Matches("^[0-9a-f]{64}$", result.ContainerId!);
         Assert.Equal(exitCode, result.ExitCode);
         Assert.Equal(hresult is null ? (int?)null : unchecked((int)hresult.Value), result.NativeHResult);
+        // WSLc said something about each failed create and start. A list that can't be read before the create has no such text here.
+        Assert.Equal(
+            hresult is null || outcome == OrdinaryContainerRunOutcome.Refused ? null : NativeSmokeRuntime.ShownRunWslcText(reference),
+            result.WslcMessage);
     }
 
     // The journey proves with this that the arguments arrive exactly as they were typed.

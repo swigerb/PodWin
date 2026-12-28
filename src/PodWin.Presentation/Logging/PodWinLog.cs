@@ -71,6 +71,35 @@ public sealed class PodWinLog : IDisposable
         return new PodWinLog(configuration.CreateLogger(), recent, host);
     }
 
+    /// <summary>
+    /// The entry that says why the Run that ended last did not work: the first step of it that failed, or else its result.
+    /// Nothing when there was no Run, or when memory no longer has it.
+    /// </summary>
+    public LogEntryKey? LastRunFailure()
+    {
+        LogEvent? result = null;
+        LogEvent? step = null;
+        foreach (var logEvent in Recent.Snapshot().Reverse())
+        {
+            // The first line of the Run. What came before it is from other work.
+            if (logEvent.MessageTemplate.Text == LogTemplates.RunRequested)
+                return (step ?? result) is { } found ? KeyOf(found) : null;
+            var sentence = logEvent.MessageTemplate.Text;
+            if (sentence.StartsWith("Run stage ", StringComparison.Ordinal) && logEvent.Level >= LogEventLevel.Error)
+                step = logEvent;
+            else if (sentence.StartsWith("Run finished.", StringComparison.Ordinal))
+                result ??= logEvent;
+        }
+
+        return null;
+    }
+
+    private static LogEntryKey KeyOf(LogEvent logEvent) => new(logEvent.Timestamp.ToUniversalTime(),
+        logEvent.Properties.TryGetValue("ProcessId", out var process) && process is ScalarValue { Value: int id } ? id : 0,
+        logEvent.Properties.TryGetValue(SafeLogFilter.SequenceField, out var number) && number is ScalarValue { Value: long sequence }
+            ? sequence
+            : 0);
+
     // Main returns before the cleanup thread is done, and a crash ends the process from any thread, so the log of the app closes
     // with the process and not with a scope.
     public void CloseWithProcess() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>

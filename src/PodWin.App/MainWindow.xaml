@@ -689,10 +689,26 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="SnapshotText"
                                Style="{StaticResource PodWinCaptionStyle}" AutomationProperties.LiveSetting="Polite" />
                     <ProgressRing x:Name="BusyRing" x:Uid="ShellBusyRing" Grid.Column="1" IsActive="False" Width="20" Height="20" />
+                    <Button x:Name="LogsButton" Grid.Column="2" Click="Logs_Click" VerticalAlignment="Center"
+                            Margin="{StaticResource PodWinFooterButtonMargin}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{x:Bind newLogErrors.AccessibleName, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind newLogErrors.AccessibleName, Mode=OneWay}"
+                            AutomationProperties.AutomationId="LogsButton">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <FontIcon Glyph="&#xE9D9;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <InfoBadge Value="{x:Bind newLogErrors.Count, Mode=OneWay}"
+                                       Style="{ThemeResource CriticalValueInfoBadgeStyle}"
+                                       Visibility="{x:Bind newLogErrors.HasNew, Mode=OneWay}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
                 </Grid>
             </Grid>

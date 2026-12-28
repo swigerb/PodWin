@@ -1124,8 +1124,12 @@ A failed Run also says what is known about a container:
   as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
   command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
 
-When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
-can't name the cause, the result shows WSLc's error code, if there is one.
+When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
+a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
+IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
+addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
+there is one. **View logs** closes the result and opens the log at the entry of this failure. A Run
+that PodWin stopped before it reached WSLc has no such entry, so the log then opens at its list.
 
 Container logs
 --------------
@@ -1659,7 +1663,9 @@ keyboard-accessible sections:
   answered when something failed. PodWin first takes out environment values, credentials, the
   arguments of a Run, email addresses and your Windows user name. Folder paths, IDs and the names of
   containers, images and registries stay, because they help to find the cause, so read a line before
-  you share it.
+  you share it. The **Logs and diagnostics** button at the lower right of the window shows this log
+  with a search, a filter by level, **Copy details** and **Export**. See `Settings and local
+  diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`__.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.
