@@ -35,6 +35,25 @@ function Initialize-ContainerRunForm($Scenario, [string] $Name) {
     $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
     $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
     if ($Scenario.ContainsKey('Port')) { Set-ContainerRunPort $Scenario.Port }
+    Assert-ContainerRunShellNote $Scenario
+}
+
+# Only an image that is known to start a shell has the note, and only while Arguments is empty. PodWin never fills them in.
+function Assert-ContainerRunShellNote($Scenario) {
+    $isShell = $Scenario.Image.EndsWith('/run-shell:fixture', [StringComparison]::Ordinal)
+    if (-not $isShell) {
+        if (By-Id 'ContainerRunArgumentsNote') { throw "The $($Scenario.Name) form said that its image starts a shell." }
+        return
+    }
+    $note = Get-ResourceValue 'ContainerRunArgumentsShellNote'
+    $null = Wait-ForUi { $text = By-Id 'ContainerRunArgumentsNote'; $text -and $text.Current.Name -ceq $note } 'the note of an image that starts a shell'
+    $box = Wait-ForUi { By-Id 'ContainerRunArguments' } 'the empty Arguments box'
+    $typed = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if ($typed) { throw "The form filled in the arguments of a shell image: $typed" }
+    if ($Scenario.ContainsKey('Arguments')) {
+        Set-ContainerRunArguments ($Scenario.Arguments -join "`r`n")
+        $null = Wait-ForUi { -not (By-Id 'ContainerRunArgumentsNote') } 'the note to go once Arguments has a command'
+    }
 }
 
 function Set-ContainerRunPort([int] $Port) {
@@ -93,12 +112,14 @@ function Assert-ContainerRunReview($Scenario, [string] $Name) {
     }
     else { Get-ResourceValue 'ContainerRunPortNone' }
     foreach ($text in @($Scenario.Image, $Name,
-            (Get-ResourceValue 'ContainerRunCommandImageDefault'),
             (Get-ResourceValue 'ContainerRunNetworkBridged'),
             $port,
             (Get-ResourceValue 'ContainerRunConsentExplanation'))) {
         $null = Wait-ForUi { Visible-Name $text } "review text '$text'"
     }
+    $command = if ($Scenario.ContainsKey('Arguments')) { $Scenario.Arguments -join "`r`n" }
+    else { Get-ResourceValue 'ContainerRunCommandImageDefault' }
+    Assert-ContainerRunReviewTexts @($command) 'the arguments of the review'
 }
 
 function Get-ContainerRunDialogText {
@@ -854,6 +875,11 @@ function Assert-ContainerRun {
            Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
+        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false
+           Texts = 'ContainerRunOutcomeExitedQuicklyTitle', 'ContainerRunOutcomeExitedQuicklyZeroReason' },
+        # The fixture keeps running only when it gets exactly these arguments.
+        @{ Name = 'shell image with arguments'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; Arguments = 'sleep', '300'
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
         @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
         @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false

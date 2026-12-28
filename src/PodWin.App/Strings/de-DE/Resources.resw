@@ -8177,6 +8177,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Argumente</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Argumente, eines pro Zeile</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Ein Argument pro Zeile. Keine Shell.</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>Dieses Image startet eine Shell. Die Ausführung stellt kein Terminal bereit, daher wird der Container sofort beendet. Damit er weiterläuft, geben Sie einen Befehl ein: zum Beispiel sleep und 300 in getrennten Zeilen.</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Einen Port nur auf diesem PC veröffentlichen</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Ein</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Aus</value></data>
