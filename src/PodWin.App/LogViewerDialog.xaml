@@ -1,0 +1,179 @@
+<ContentDialog x:Class="PodWin.App.LogViewerDialog"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:controls="using:PodWin.App.Controls"
+               xmlns:local="using:PodWin.App"
+               xmlns:logging="using:PodWin.Presentation.Logging"
+               x:Uid="LogViewerDialog"
+               Opened="Dialog_Opened">
+    <Grid x:Name="DialogBody" MinWidth="{StaticResource PodWinDetailsDialogBodyWidth}">
+        <!-- The list. It scrolls as a whole only when large text or a small window would leave less than one whole row. -->
+        <ScrollViewer x:Name="ListScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      Visibility="{x:Bind local:LogViewerDialog.Hidden(ViewModel.HasSelection), Mode=OneWay}"
+                      AutomationProperties.AutomationId="LogViewerListScroll">
+            <Grid x:Name="DialogContent" Margin="{StaticResource PodWinScrollBarGutter}" RowSpacing="{StaticResource PodWinSpaceSmall}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="DialogSectionsRow" Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceSmall}">
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                      RowSpacing="{StaticResource PodWinSpaceSmall}">
+                        <TextBox x:Name="SearchBox" x:Uid="LogViewerSearch" controls:WrapRow.FillFrom="240"
+                                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.AutomationId="LogViewerSearch" />
+                        <ComboBox x:Name="LevelBox" x:Uid="LogViewerLevel" SelectionChanged="LevelBox_SelectionChanged"
+                                  ItemsSource="{x:Bind ViewModel.LevelChoices}"
+                                  AutomationProperties.AutomationId="LogViewerLevel" />
+                    </controls:WrapRow>
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                      RowSpacing="{StaticResource PodWinSpaceSmall}">
+                        <Button x:Name="RefreshButton" x:Uid="LogViewerRefresh" Click="Refresh_Click"
+                                AutomationProperties.AutomationId="LogViewerRefresh" />
+                        <Button x:Name="OpenFolderButton" x:Uid="LogViewerOpenFolder" Click="OpenFolder_Click"
+                                ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                AutomationProperties.AutomationId="LogViewerOpenFolder" />
+                        <Button x:Name="ExportButton" x:Uid="LogViewerExport" Click="Export_Click"
+                                IsEnabled="{x:Bind ViewModel.CanExport, Mode=OneWay}"
+                                AutomationProperties.AutomationId="LogViewerExport" />
+                        <ProgressRing x:Uid="LogViewerReading" Width="20" Height="20"
+                                      IsActive="{x:Bind ViewModel.IsReading, Mode=OneWay}"
+                                      Visibility="{x:Bind local:LogViewerDialog.Visible(ViewModel.IsReading), Mode=OneWay}"
+                                      AutomationProperties.AutomationId="LogViewerReading" />
+                    </controls:WrapRow>
+                    <InfoBar x:Uid="LogViewerTargetMissing" Severity="Warning" IsClosable="False"
+                             IsOpen="{x:Bind ViewModel.IsTargetMissing, Mode=OneWay}"
+                             AutomationProperties.AutomationId="LogViewerTargetMissing"
+                             AutomationProperties.LiveSetting="Polite" />
+                    <InfoBar x:Uid="LogViewerWarning" Severity="Warning" IsClosable="False"
+                             IsOpen="{x:Bind ViewModel.HasWarning, Mode=OneWay}"
+                             Message="{x:Bind ViewModel.Warning, Mode=OneWay}"
+                             AutomationProperties.AutomationId="LogViewerWarning"
+                             AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}"
+                               controls:LiveText.Announces="Polite" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               AutomationProperties.AutomationId="LogViewerSummary" />
+                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                               Visibility="{x:Bind local:LogViewerDialog.Visible(ViewModel.HasStatus), Mode=OneWay}"
+                               controls:LiveText.Announces="Polite" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="LogViewerStatus" />
+                    <TextBlock Text="{x:Bind ViewModel.EmptyMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:LogViewerDialog.Visible(ViewModel.ShowsEmpty), Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource BodyTextBlockStyle}"
+                               AutomationProperties.AutomationId="LogViewerEmpty" />
+                </StackPanel>
+                <Grid x:Name="LogColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
+                      Margin="{StaticResource PodWinTableHeaderOverSmallSpaceMargin}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource PodWinLogTimeColumnWidth}" />
+                        <ColumnDefinition Width="{StaticResource PodWinLogLevelColumnWidth}" />
+                        <ColumnDefinition Width="{StaticResource PodWinLogSourceColumnWidth}" />
+                        <ColumnDefinition Width="{StaticResource PodWinLogMessageColumnWidth}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Uid="LogViewerTimeHeader" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Uid="LogViewerLevelHeader" Grid.Column="1" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Uid="LogViewerSourceHeader" Grid.Column="2" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Uid="LogViewerMessageHeader" Grid.Column="3" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                </Grid>
+                <ListView x:Name="EntryList" x:Uid="LogViewerList" Grid.Row="2"
+                          ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
+                          ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
+                          SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="EntryList_ItemClick"
+                          ContainerContentChanging="EntryList_ContainerContentChanging"
+                          AutomationProperties.AccessibilityView="Content"
+                          AutomationProperties.AutomationId="LogViewerList"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          ScrollViewer.HorizontalScrollMode="Disabled">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="logging:LogEntryRow">
+                            <Grid Style="{StaticResource PodWinTableRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource PodWinLogTimeColumnWidth}" />
+                                    <ColumnDefinition Width="{StaticResource PodWinLogLevelColumnWidth}" />
+                                    <ColumnDefinition Width="{StaticResource PodWinLogSourceColumnWidth}" />
+                                    <ColumnDefinition Width="{StaticResource PodWinLogMessageColumnWidth}" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Time}" TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}" />
+                                <!-- The word says the level. The icon only helps to find it. -->
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                    <TextBlock Text="{x:Bind Level}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <FontIcon Glyph="&#xEA39;" FontFamily="Segoe Fluent Icons" FontSize="16" HorizontalAlignment="Left"
+                                              Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                              Visibility="{x:Bind IsError}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <FontIcon Glyph="&#xE7BA;" FontFamily="Segoe Fluent Icons" FontSize="16" HorizontalAlignment="Left"
+                                              Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                              Visibility="{x:Bind IsWarning}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{x:Bind Source}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <!-- The whole message is one key press away, in the entry. -->
+                                <TextBlock Grid.Column="3" Text="{x:Bind Message}" TextWrapping="Wrap" MaxLines="3"
+                                           TextTrimming="CharacterEllipsis" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </ScrollViewer>
+        <!-- One entry. The buttons stay in place while its fields scroll. -->
+        <Grid RowSpacing="{StaticResource PodWinSpaceMedium}"
+              Visibility="{x:Bind local:LogViewerDialog.Visible(ViewModel.HasSelection), Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                    <Button x:Name="BackButton" x:Uid="LogViewerBack" Click="Back_Click"
+                            AutomationProperties.AutomationId="LogViewerBack" />
+                    <Button x:Name="CopyDetailsButton" x:Uid="LogViewerCopyDetails" Click="CopyDetails_Click"
+                            AutomationProperties.AutomationId="LogViewerCopyDetails" />
+                </controls:WrapRow>
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                           Visibility="{x:Bind local:LogViewerDialog.Visible(ViewModel.HasStatus), Mode=OneWay}"
+                           controls:LiveText.Announces="Polite" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="LogViewerEntryStatus" />
+                <TextBlock Text="{x:Bind ViewModel.SelectedTitle, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinSectionTitleStyle}"
+                           AutomationProperties.HeadingLevel="Level2"
+                           AutomationProperties.AutomationId="LogViewerEntryTitle" />
+            </StackPanel>
+            <ScrollViewer x:Name="EntryScroll" Grid.Row="1" IsTabStop="True" x:Uid="LogViewerEntry"
+                          HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.AutomationId="LogViewerEntry">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.SelectedFields, Mode=OneWay}" IsTabStop="False"
+                              Margin="{StaticResource PodWinScrollBarGutter}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="logging:LogEntryField">
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           Visibility="{x:Bind local:LogViewerDialog.Hidden(IsBlock)}"
+                                           Style="{StaticResource BodyTextBlockStyle}"
+                                           AutomationProperties.AutomationId="{x:Bind Id}" />
+                                <Border Style="{StaticResource PodWinValueWellStyle}"
+                                        Visibility="{x:Bind local:LogViewerDialog.Visible(IsBlock)}">
+                                    <TextBlock Text="{x:Bind Value}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                               FontFamily="{StaticResource PodWinMonospaceFont}"
+                                               AutomationProperties.AutomationId="{x:Bind Id}" />
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</ContentDialog>

@@ -827,14 +827,21 @@ diagnostic evidence, not a complete operation trace or a full crash dump.
 
 The same folder has a fuller log, ``podwin-<date>.log``, with one JSON line for each event. PodWin
 starts a new file each day, or when a file reaches 2 MB, and removes files that are older than 14
-days or beyond the newest 20. This log also has the lines of ``diagnostics.log``. To find out why
-something failed:
+days or beyond the newest 20. This log also has the lines of ``diagnostics.log``. PodWin shows it in
+a window of its own, so to find out why something failed:
 
-1. Choose **Settings > Privacy and diagnostics > Open logs folder**.
-2. Open the newest ``podwin-<date>.log`` in Notepad and search for ``WSLc said``.
-3. Read ``RenderedMessage`` in that line. It names the step that failed, the Windows error code and
-   what WSLc said. A failed Run has the steps ``ListImages``, ``Create``, ``ReadId``, ``Start`` and
-   ``Observe``.
+1. Choose the **Logs and diagnostics** button at the lower right of the window. A number on it counts
+   the errors that are new since you last looked. After a failed Run, **View logs** in the result
+   opens the entry of that failure.
+2. Search the log, or choose **Errors** in the list of levels.
+3. Choose an entry to see its time, step, cause, code and next step, and what WSLc said. PodWin says so
+   when it doesn't know the cause or the code.
+4. **Copy details** copies the entry. **Export** saves the entries that the list shows as a text file.
+
+The window only reads the log. A warning in it says when the folder, a file or a line can't be read,
+and then an empty list does not mean that there were no errors. The list has the newest 5,000 entries;
+**Open log folder** leads to the files. **This entry is no longer in the log** means that PodWin has
+deleted the old file with that entry, or that the file can't be read.
 
 Folder paths, IDs and the names of containers, images, networks, volumes and registries are the real
 ones, so that you can find the cause. PodWin takes out what is secret or personal before it writes a

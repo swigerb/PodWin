@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly MainViewModel viewModel;
     private readonly SettingsViewModel settings;
     private readonly LocalDiagnostics diagnostics;
+    private readonly NewLogErrors newLogErrors;
     private readonly WindowPlacementCoordinator windowPlacement;
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
@@ -128,6 +129,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.navigation = navigation;
         this.firstRun = firstRun;
         this.diagnostics = diagnostics;
+        newLogErrors = new(diagnostics.Log?.Recent, strings, action => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing)
+                action();
+        }));
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.UseLog(diagnostics.Log?.Operations ?? OperationLog.None);
+#endif
         this.sessionFlow = sessionFlow;
         this.sessionStatus = sessionStatus;
         this.strings = strings;
@@ -175,6 +184,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             OpenSessionControls = () => sessionFlyout.Open(),
             SwitchToPodWinSession = SwitchToPodWinSession,
             SessionSwitch = sessionSwitch,
+            LastRunFailure = () => diagnostics.Log?.LastRunFailure(),
+            ShowLogsAsync = ShowLogsAsync,
             ShowContainer = ShowContainer,
             CreatePortLinks = createPortLinks,
             ChannelCapabilities = channelCapabilities,
@@ -545,6 +556,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (disposed)
             return;
         disposed = true;
+        newLogErrors.Dispose();
         lifetime.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -2962,19 +2974,53 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ApplyAppearance();
     }
 
+    private async void Logs_Click(object sender, RoutedEventArgs e) => await ShowLogsAsync(null);
+
+    /// <summary>
+    /// Opens the log at an entry, or at the list. It only reads the log, so it works while an operation runs and without a session.
+    /// </summary>
+    private async Task ShowLogsAsync(LogEntryKey? entry)
+    {
+        var token = lifetime.Token;
+        if (Root.XamlRoot is not { } xamlRoot || token.IsCancellationRequested)
+            return;
+#if PODWIN_UI_SMOKE
+        ILogFiles files = NativeSmokeRuntime.Instance.LogFiles;
+#else
+        ILogFiles files = new LogFolder(diagnostics.DirectoryPath);
+#endif
+        newLogErrors.Seen();
+        try
+        {
+            await ContentDialogPresenter.ShowOwnedAsync(xamlRoot,
+                () => new LogViewerDialog(new(new(files, diagnostics.Log?.Recent), strings, entry), strings,
+                    TryOpenLogsFolderAsync, () => AppWindow.Id) { XamlRoot = xamlRoot },
+                prepare: null, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog.
+        }
+    }
+
     private async Task OpenLogsFolderAsync()
+    {
+        if (!await TryOpenLogsFolderAsync())
+            SetNotice(InfoBarSeverity.Error, strings.GetString("ShellLogsFolderTitle"),
+                strings.GetString("ShellLogsFolderMessage"));
+    }
+
+    private async Task<bool> TryOpenLogsFolderAsync()
     {
         try
         {
             Directory.CreateDirectory(diagnostics.DirectoryPath);
             var folder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(diagnostics.DirectoryPath);
-            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
-                throw new IOException();
+            return await Windows.System.Launcher.LaunchFolderAsync(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            SetNotice(InfoBarSeverity.Error, strings.GetString("ShellLogsFolderTitle"),
-                strings.GetString("ShellLogsFolderMessage"));
+            return false;
         }
     }
 

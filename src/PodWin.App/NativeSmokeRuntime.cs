@@ -7,6 +7,7 @@ using PodWin.Core;
 using PodWin.Core.Archives;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -1227,6 +1228,9 @@ internal sealed partial class NativeSmokeRuntime(
             Changed?.Invoke();
             return true;
         }
+        // Copy details of the log. A copy with the value that must never leave the log is refused, so the scenario fails.
+        if (text.Contains(RunWslcMessage, StringComparison.Ordinal))
+            return !text.Contains(LogSecretCanary, StringComparison.Ordinal);
         if (text.Contains('\t'))
         {
             ResourceUsageClipboardText = text;
@@ -1787,7 +1791,7 @@ internal sealed partial class NativeSmokeRuntime(
     private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
-            plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
+            plan, OrdinaryRunQualification.Qualified, () => RunLogging.Observe(new RunSession(this, plan.ImageReference), plan, runLog),
             runTimeProvider, cancellationToken, RunFolderChecker, RunPortReader);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
@@ -1927,7 +1931,7 @@ internal sealed partial class NativeSmokeRuntime(
             if (reference == RunNameConflictReference)
                 throw CreateFailure(unchecked((int)0x800700B7));
             if (reference == RunCreateFailureReference)
-                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
+                throw CreateFailure(OrdinaryRunFailureCodes.Unspecified, new InvalidOperationException(runWslcRawMessage));
             if (reference == RunCreateUnreadReference)
             {
                 lock (fixture.gate)
@@ -1944,8 +1948,8 @@ internal sealed partial class NativeSmokeRuntime(
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
-        private static OrdinaryRunNativeException CreateFailure(int hresult) =>
-            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult);
+        private static OrdinaryRunNativeException CreateFailure(int hresult, Exception? cause = null) =>
+            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult, cause);
     }
 
     private sealed class RunContainer(NativeSmokeRuntime fixture, string reference, string id)

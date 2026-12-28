@@ -1651,7 +1651,9 @@ keyboard-accessible sections:
   answered when something failed. PodWin first takes out environment values, credentials, the
   arguments of a Run, email addresses and your Windows user name. Folder paths, IDs and the names of
   containers, images and registries stay, because they help to find the cause, so read a line before
-  you share it.
+  you share it. The **Logs and diagnostics** button at the lower right of the window shows this log
+  with a search, a filter by level, **Copy details** and **Export**. See `Settings and local
+  diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`__.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.
