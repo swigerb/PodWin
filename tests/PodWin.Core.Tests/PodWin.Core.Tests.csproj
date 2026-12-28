@@ -82,7 +82,7 @@
     <Compile Include="..\..\src\PodWin.App\FocusRestoration.cs" Link="FocusRestoration.cs" />
     <Compile Include="..\..\src\PodWin.App\OperationErrorBoundary.cs" Link="OperationErrorBoundary.cs" />
     <None Include="..\..\src\PodWin.App\MainWindow.xaml" Link="ShellSource\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\src\PodWin.App\MainWindow.xaml.cs" Link="ShellSource\MainWindow.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\MainWindow.xaml.cs;..\..\src\PodWin.App\MainWindow.ContainerCopy.cs" Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\OperationErrorBoundary.cs;..\..\src\PodWin.App\ContentDialogPresenter.cs"
           Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\UserGuideDialog.xaml.cs" Link="ShellSource\UserGuideDialog.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
