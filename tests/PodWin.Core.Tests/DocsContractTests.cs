@@ -1940,7 +1940,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 1089 | 1,500 characters |",
+            "| What's new | 1102 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,

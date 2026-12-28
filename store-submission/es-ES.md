@@ -92,14 +92,14 @@ Guía del usuario integrada que funciona sin conexión (en inglés)
 PodWin 2.0.2 le dice por qué ha fallado algo y qué puede hacer a continuación.
 
 • Cuando falla la ejecución de un contenedor, PodWin muestra el paso, el motivo si se conoce y el mensaje original de WSLc. También comprueba si ha quedado un contenedor.
-• Abra el nuevo registro con un botón situado en la parte inferior de la ventana. Puede buscar en él, filtrarlo y copiar o exportar entradas. El registro permanece en su equipo, y PodWin quita los secretos conocidos y los datos personales.
+• Abra el nuevo registro con un botón situado en la parte inferior de la ventana. Puede buscar en él, filtrarlo y copiar o exportar entradas. El registro permanece en su equipo, y PodWin quita los secretos y los datos personales que reconoce.
 • El formulario de ejecución avisa cuando una imagen inicial se detendría de inmediato y muestra un ejemplo para que siga en ejecución.
 • Al buscar y extraer imágenes se explica con más claridad qué ha ocurrido, por ejemplo, cuando no hay conexión.
 • Los formularios de redes y volúmenes muestran cada error una sola vez, junto a su campo, y le llevan a ese campo.
 • Cuando desconecta un contenedor de su última red, la advertencia aparece ahora en primer lugar.
 • Los detalles del contenedor muestran un código de salida solo cuando el contenedor ha terminado.
 • Las imágenes iniciales, los interruptores y los valores de CPU siguen su idioma y su formato de números.
-• Con un tamaño de texto del 200 %, se ven completos más mensajes y listas, y el uso en directo y los eventos conservan espacio para sus datos.
+• Con un tamaño de texto del 200 %, se ven completos más mensajes y listas, y el uso en vivo y los eventos conservan espacio para sus datos.
 ```
 
 ## Previous release notes (2.0.1)
