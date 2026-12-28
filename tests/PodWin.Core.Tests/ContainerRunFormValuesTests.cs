@@ -376,6 +376,46 @@ public sealed class ContainerRunFormValuesTests
         Assert.Contains(T("ContainerRunErrorEnvironmentValueRequired", "DB_PASSWORD"), model.ReviewHint, StringComparison.Ordinal);
     }
 
+    // Saving the form again before the value is entered must not turn "missing" into a saved empty value.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AValueThatWasNotEnteredAgainIsStillAskedForAfterThePresetIsReplaced(bool stillHidden)
+    {
+        var folder = Directory.CreateTempSubdirectory("podwin-presets-");
+        try
+        {
+            using (var first = new RunPresetCatalog(new JsonRunPresetStore(folder.FullName, new FakeHiddenValueProtector(user: 1))))
+            {
+                await first.LoadAsync(CancellationToken.None);
+                Assert.Equal(RunPresetResult.Saved, await first.SaveAsync("db", new RunFormValues
+                {
+                    Name = "db",
+                    Environment = [new("DB_PASSWORD", new RunSecretText("synthetic"), Hidden: true), new("EMPTY", new RunSecretText(""), Hidden: true)]
+                }, includeHiddenValues: true, replace: false, CancellationToken.None));
+            }
+
+            for (var pass = 0; pass < 2; pass++)
+            {
+                using var catalog = new RunPresetCatalog(new JsonRunPresetStore(folder.FullName, new FakeHiddenValueProtector(user: 2)));
+                var model = Create(new RunFormServices { Presets = catalog });
+                await model.LoadPresetsAsync();
+                model.SelectedPreset = "db";
+                Assert.True(model.ApplySelectedPreset().Applied);
+                Assert.True(model.EnvironmentValues[0].Required);
+                Assert.Contains(T("ContainerRunErrorEnvironmentValueRequired", "DB_PASSWORD"), model.ReviewHint, StringComparison.Ordinal);
+
+                model.EnvironmentValues[0].IsHidden = stillHidden;
+                Assert.Equal(RunPresetResult.Replaced, await catalog.SaveAsync(
+                    "db", model.GetValues(), includeHiddenValues: true, replace: true, CancellationToken.None));
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ApplyingAPresetFillsInTheFormRunsNothingAndAsksAgainForAHiddenValueThatWasLeftOut()
     {

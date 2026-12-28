@@ -309,7 +309,7 @@ public sealed class RunPresetStoreTests : IDisposable
     {
         var big = Enumerable.Range(0, 50).Select(index => new RunPreset("p" + index, Values() with
         {
-            Environment = [.. Enumerable.Range(0, 3).Select(item => new RunFormEnvironmentValue("V" + item, new(new string('x', RunInputRules.MaximumEnvironmentValueLength)), false))]
+            Environment = [.. Enumerable.Range(0, 6).Select(item => new RunFormEnvironmentValue("V" + item, new(new string('x', RunInputRules.MaximumEnvironmentValueLength)), false))]
         })).ToImmutableArray();
 
         await Assert.ThrowsAsync<RunPresetsTooLargeException>(() => Store().SaveAsync(big, default));

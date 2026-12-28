@@ -24,7 +24,8 @@ public static class RunPresetLimits
 {
     public const int MaximumPresets = 50;
     public const int MaximumNameLength = 64;
-    public const int MaximumFileBytes = 4 * 1024 * 1024;
+    // Encryption makes a value longer. The limit was 4 MiB while the values were plain text.
+    public const int MaximumFileBytes = 8 * 1024 * 1024;
     public const int MaximumTextLength = 4096;
     public const int MaximumArguments = 1000;
 

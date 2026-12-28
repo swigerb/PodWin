@@ -149,11 +149,11 @@ public sealed partial class ContainerRunViewModel
             return new(false, PresetMessage);
         }
 
-        // A hidden value that the preset left out must be entered again. PodWin never leaves it empty by itself.
+        // A value that the preset doesn't have must be entered again. PodWin never leaves it empty by itself.
         var values = preset.Values with
         {
             Environment = [.. preset.Values.Environment.Select(variable =>
-                variable.Hidden && variable.Value is null ? variable with { Required = true } : variable)]
+                variable.Value is null ? variable with { Required = true } : variable)]
         };
         var result = Apply(values);
         PresetMessage = result.Applied
