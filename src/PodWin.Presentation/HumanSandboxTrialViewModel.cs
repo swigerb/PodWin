@@ -90,7 +90,7 @@ public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
     PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null,
     IHumanSandboxTrialAvailability? availability = null,
-    HumanSandboxTrialMemory? memory = null) : ObservableObject
+    HumanSandboxTrialMemory? memory = null, SandboxPrivileges? privileges = null) : ObservableObject
 {
     public static readonly ImmutableArray<string> Command = SandboxTrialProbes.Default.Argv;
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
@@ -229,7 +229,8 @@ public sealed partial class HumanSandboxTrialViewModel(
                 SetError(refusal);
                 return;
             }
-            var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember, closes);
+            var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember, closes,
+                privileges?.ForReview() ?? SandboxPrivilegeState.Unknown);
             HumanSandboxTrialProposal? confirmed;
             try
             {

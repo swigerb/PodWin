@@ -37,7 +37,10 @@ PodWin is an agent sandbox runtime. Reports in scope include sandbox isolation
 or network deny-all bypass, MCP request handling (the opt-in local named pipe and
 its confirmation requirement), consent bypass for create, execute, or destroy,
 secret or environment-value leakage into logs or diagnostics, and unsafe command
-construction. The Microsoft Store delivers every update. The native sandbox path has not been
+construction. With WSLc 3.1.0 or later, PodWin removes every Linux capability from the
+container of an agent or trial sandbox. With an older WSLc the container keeps the default
+ones, and the review says so before you agree. Removing them narrows what code in the
+sandbox can do. It does not prove isolation. The Microsoft Store delivers every update. The native sandbox path has not been
 live-qualified; do not run exploit attempts against real WSL sessions or Docker
 Desktop.
 

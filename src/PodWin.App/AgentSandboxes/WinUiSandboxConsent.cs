@@ -25,6 +25,9 @@ public sealed class WinUiSandboxConsent(
     // that the reading of an agent request asks as well, and each dialog asks it at the moment that it is built.
     public SandboxDestinationsAvailability? DestinationsAvailable { get; init; }
 
+    // What a Create dialog says about the Linux privileges of the new sandbox.
+    public SandboxPrivileges? Privileges { get; init; }
+
     private bool Destinations => DestinationsAvailable?.IsAvailable == true;
 
     public Task<bool> ConfirmEnableAsync(CancellationToken token) =>
@@ -68,7 +71,8 @@ public sealed class WinUiSandboxConsent(
             return false;
         return await ConfirmAsync(
             AgentMcpText.Operation(
-                strings, operation, config, id, existing?.ContainerId, argv, channelCapabilities.Channel, destinations),
+                strings, operation, config, id, existing?.ContainerId, argv, channelCapabilities.Channel, destinations,
+                operation == SandboxOperation.Create ? Privileges?.ForReview() ?? SandboxPrivilegeState.Unknown : default),
             token);
     }
 

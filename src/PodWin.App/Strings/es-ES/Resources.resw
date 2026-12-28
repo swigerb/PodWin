@@ -8016,6 +8016,10 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Comando fijo</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Red de la carga de trabajo</value></data>
   <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Denegar todo</value></data>
+  <data name="SandboxFieldPrivileges" xml:space="preserve"><value>Privilegios de Linux (capabilities)</value><comment>A field of the review of an agent sandbox and of a sandbox trial. Capabilities is the Linux term.</comment></data>
+  <data name="SandboxValuePrivilegesRemoved" xml:space="preserve"><value>Todos quitados</value><comment>The value of SandboxFieldPrivileges.</comment></data>
+  <data name="SandboxValuePrivilegesKept" xml:space="preserve"><value>No se quitan. Para ello se necesita WSLc 3.1.0 o posterior.</value><comment>The value of SandboxFieldPrivileges with an older WSLc.</comment></data>
+  <data name="SandboxValuePrivilegesUnknown" xml:space="preserve"><value>Solo se quitan con WSLc 3.1.0 o posterior. PodWin aún no conoce la versión de este equipo.</value><comment>The value of SandboxFieldPrivileges before the WSLc version was read.</comment></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Tiempo de vida del espacio aislado</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Tiempo de espera del comando</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Límite de salida del comando</value></data>

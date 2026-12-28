@@ -56,7 +56,8 @@ public static class HumanSandboxTrialText
     // closes names the stopped sandbox of the last trial when the review also lets it go first. The last field says so, with the
     // short ID that the list of retained sandbox data shows, and where its storage can be removed.
     internal static ConsentContent Consent(
-        IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv, HumanSandboxTrialSandbox? closes = null)
+        IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv, HumanSandboxTrialSandbox? closes = null,
+        SandboxPrivilegeState privileges = SandboxPrivilegeState.Unknown)
     {
         return new(
             strings.GetString("HumanSandboxTrialConsentTitle"),
@@ -67,6 +68,7 @@ public static class HumanSandboxTrialText
                 new(strings.GetString("HumanSandboxTrialFieldCommand"), string.Join(" ", argv), true),
                 new(strings.GetString("HumanSandboxTrialFieldNetwork"),
                     strings.GetString("HumanSandboxTrialValueDenyAll")),
+                SandboxPrivileges.Field(strings, privileges),
                 new(strings.GetString("HumanSandboxTrialFieldTtl"), Format(
                     strings, "HumanSandboxTrialValueSeconds", config.Limits.RuntimeTtlSeconds)),
                 new(strings.GetString("HumanSandboxTrialFieldTimeout"), Format(
@@ -105,10 +107,11 @@ public static class HumanSandboxTrialText
     // of the proposals names and lets go of first.
     internal static HumanSandboxTrialProposal Proposal(
         IUiStrings strings, SandboxConfig config, SandboxTrialProbe initial,
-        Action<SandboxTrialProbe>? onChosen = null, HumanSandboxTrialSandbox? closes = null)
+        Action<SandboxTrialProbe>? onChosen = null, HumanSandboxTrialSandbox? closes = null,
+        SandboxPrivilegeState privileges = SandboxPrivilegeState.Unknown)
     {
         HumanSandboxTrialProposal Build(SandboxTrialProbe probe) =>
-            new(config, probe.Argv, Consent(strings, config, probe.Argv, closes))
+            new(config, probe.Argv, Consent(strings, config, probe.Argv, closes, privileges))
             { Probe = probe, OnProbeChosen = onChosen, Closes = closes };
         return Build(initial) with
         {

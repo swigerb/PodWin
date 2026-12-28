@@ -20,8 +20,8 @@ namespace PodWin.App.AgentSandboxes
 {
     internal sealed class SdkSandboxOwnerFactory
     {
-        public SdkSandboxOwnerFactory(PodWinChannelCapabilities capabilities) =>
-            _ = capabilities;
+        public SdkSandboxOwnerFactory(PodWinChannelCapabilities capabilities, SandboxPrivileges privileges) =>
+            _ = (capabilities, privileges);
     }
 
     internal sealed class SandboxOwnerScopeFactory(
@@ -58,6 +58,7 @@ namespace PodWin.App.AgentSandboxes
         PodWinChannelCapabilities capabilities) : IAgentSandboxDialogs, IHumanSandboxTrialConfirmation
     {
         public SandboxDestinationsAvailability? DestinationsAvailable { get; init; }
+        public SandboxPrivileges? Privileges { get; init; }
 
         private readonly Func<ISandboxManager> getManager =
             getManager ?? throw new ArgumentNullException(nameof(getManager));
