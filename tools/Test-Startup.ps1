@@ -1202,6 +1202,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.LogViewer.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
@@ -1860,8 +1862,12 @@ try {
         return
     }
     if ($ContainerRun) {
+        $phase = 'synthetic log viewer'
+        Assert-LogViewer
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        $phase = 'synthetic log viewer from a failed Run'
+        Assert-LogViewerFromRun
         return
     }
     if ($ContainerCopy) {

@@ -721,6 +721,7 @@ public sealed class AccessibilityPageSourceContractTests
         "PublishedPortLinksViewModel.RowAccessibleName")]
     [InlineData("UserGuideDialog", "SectionList_ContainerContentChanging", "UserGuideViewModel.RowAccessibleName")]
     [InlineData("SessionEventsDialog", "EventList_ContainerContentChanging", "SessionEventsViewModel.RowAccessibleName")]
+    [InlineData("LogViewerDialog", "EntryList_ContainerContentChanging", "LogViewerViewModel.RowAccessibleName")]
     public void RowListViewsNameRowsWhenRealizedAndClearRecycledRows(string page, string handler, string formatter)
     {
         var markup = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", page + ".xaml"));

@@ -508,7 +508,7 @@ public sealed class NativeSmokeRunJourneyContractTests
             @"(?m)^    if \(\$ContainerRun\) \{ \$startInfo\.Arguments = '" + Regex.Escape(NativeSmokeRuntime.ContainerRunArgument) + @"' \}$"));
         Assert.Equal(1, Regex.Count(startup, @"\bAssert-ContainerRun\b"));
         Assert.Contains(
-            "if ($ContainerRun) { $phase = 'synthetic container run' Assert-ContainerRun return }",
+            "if ($ContainerRun) { $phase = 'synthetic log viewer' Assert-LogViewer $phase = 'synthetic container run' Assert-ContainerRun $phase = 'synthetic log viewer from a failed Run' Assert-LogViewerFromRun return }",
             Flat(startup), StringComparison.Ordinal);
         // The app accepts the argument alone, so the resolver must refuse -UnknownArchitecture before any journey runs.
         Assert.Contains(

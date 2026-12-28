@@ -86,7 +86,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(hresult is null ? (int?)null : unchecked((int)hresult.Value), result.NativeHResult);
         // WSLc said something about each failed create and start. A list that can't be read before the create has no such text here.
         Assert.Equal(
-            hresult is null || outcome == OrdinaryContainerRunOutcome.Refused ? null : NativeSmokeRuntime.RunWslcText, result.WslcMessage);
+            hresult is null || outcome == OrdinaryContainerRunOutcome.Refused ? null : NativeSmokeRuntime.ShownRunWslcText(reference),
+            result.WslcMessage);
     }
 
     // The journey proves with this that the arguments arrive exactly as they were typed.

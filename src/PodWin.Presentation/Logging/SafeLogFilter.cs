@@ -37,6 +37,9 @@ internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : 
     internal const string WslcMessageField = "WslcMessage";
     internal const string ImageField = "Image";
     internal const string ContainerField = "Container";
+
+    /// <summary>The number of the event in its PodWin process. With the time and the process, it names one line of the log.</summary>
+    internal const string SequenceField = "Sequence";
     private const int maxNameLength = 255;
     private const string otherSource = "Other";
     private const int maxSourceLength = 200;
@@ -58,6 +61,8 @@ internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : 
         new("ProcessId", new ScalarValue(Environment.ProcessId))
     ];
 
+    private long sequence;
+
     public void Emit(LogEvent logEvent)
     {
         ArgumentNullException.ThrowIfNull(logEvent);
@@ -65,7 +70,8 @@ internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : 
         List<LogEventProperty> properties =
         [
             new(Constants.SourceContextPropertyName, new ScalarValue(SourceOf(logEvent))),
-            .. hostFacts
+            .. hostFacts,
+            new(SequenceField, new ScalarValue(Interlocked.Increment(ref sequence)))
         ];
         if (listed.TryGetValue(logEvent.MessageTemplate.Text, out var template))
         {
@@ -98,7 +104,7 @@ internal sealed class SafeLogFilter(ILogEventSink target, PodWinLogHost host) : 
             _ => null
         };
 
-    private static string NameOrNothing(string name) =>
+    internal static string NameOrNothing(string name) =>
         name.Length is > 0 and <= maxNameLength &&
         name.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '/' or ':' or '@') &&
         name.Split("@sha256:").All(part => !part.Contains('@', StringComparison.Ordinal))

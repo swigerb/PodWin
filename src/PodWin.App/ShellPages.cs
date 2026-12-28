@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using PodWin.Core;
 using PodWin.Core.Catalog;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -28,6 +29,9 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     // Every entry point of Switch to PodWin session calls this one command; it runs the review itself.
     internal Action SwitchToPodWinSession { get; init; } = null!;
     internal SessionSwitchViewModel SessionSwitch { get; init; } = null!;
+    // The entry of the log that says why the last Run failed, and the log itself, opened there or at its list.
+    internal Func<LogEntryKey?> LastRunFailure { get; init; } = null!;
+    internal Func<LogEntryKey?, Task> ShowLogsAsync { get; init; } = null!;
     internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ImageTagViewModel> CreateImageTagViewModel { get; init; } = null!;

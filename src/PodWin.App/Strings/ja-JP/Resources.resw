@@ -8556,4 +8556,119 @@ ID: {1}
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>シェルを開始できませんでした。理由は上のメッセージに表示されています。</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>このウィンドウを閉じるには Enter キーを押してください。</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>シェルを開けませんでした。確認後に、コンテナーまたは接続が変更された可能性があります。</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}。{1}。{2}。{3}</value></data>
+  <data name="LogsButtonName" xml:space="preserve"><value>ログと診断</value></data>
+  <data name="LogsButtonOneNewName" xml:space="preserve"><value>ログと診断。新しいエラー 1 件</value></data>
+  <data name="LogsButtonNewName" xml:space="preserve"><value>ログと診断。新しいエラー {0} 件</value></data>
+  <data name="LogViewerDialog.Title" xml:space="preserve"><value>ログと診断</value></data>
+  <data name="LogViewerDialog.CloseButtonText" xml:space="preserve"><value>閉じる</value></data>
+  <data name="LogViewerSearch.PlaceholderText" xml:space="preserve"><value>ログを検索</value></data>
+  <data name="LogViewerSearch.AutomationProperties.Name" xml:space="preserve"><value>ログを検索</value></data>
+  <data name="LogViewerLevel.AutomationProperties.Name" xml:space="preserve"><value>レベル</value></data>
+  <data name="LogViewerRefresh.Content" xml:space="preserve"><value>更新</value></data>
+  <data name="LogViewerRefresh.AutomationProperties.Name" xml:space="preserve"><value>更新: ログを読み直す</value></data>
+  <data name="LogViewerOpenFolder.Content" xml:space="preserve"><value>ログ フォルダーを開く</value></data>
+  <data name="LogViewerOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>ログ フォルダーを開く</value></data>
+  <data name="LogViewerExport.Content" xml:space="preserve"><value>エクスポート…</value></data>
+  <data name="LogViewerExport.AutomationProperties.Name" xml:space="preserve"><value>エクスポート… 一覧の項目をファイルに保存</value></data>
+  <data name="LogViewerCopyDetails.Content" xml:space="preserve"><value>詳細をコピー</value></data>
+  <data name="LogViewerCopyDetails.AutomationProperties.Name" xml:space="preserve"><value>詳細をコピー: この項目</value></data>
+  <data name="LogViewerBack.Content" xml:space="preserve"><value>すべての項目</value></data>
+  <data name="LogViewerBack.AutomationProperties.Name" xml:space="preserve"><value>すべての項目: 一覧に戻る</value></data>
+  <data name="LogViewerTimeHeader.Text" xml:space="preserve"><value>時刻</value></data>
+  <data name="LogViewerLevelHeader.Text" xml:space="preserve"><value>レベル</value></data>
+  <data name="LogViewerSourceHeader.Text" xml:space="preserve"><value>ソース</value></data>
+  <data name="LogViewerMessageHeader.Text" xml:space="preserve"><value>メッセージ</value></data>
+  <data name="LogViewerList.AutomationProperties.Name" xml:space="preserve"><value>ログの項目 (新しい順)</value></data>
+  <data name="LogViewerReading.AutomationProperties.Name" xml:space="preserve"><value>ログを読み取り中</value></data>
+  <data name="LogViewerWarning.Title" xml:space="preserve"><value>PodWin はログ全体を読み取れませんでした</value></data>
+  <data name="LogViewerTargetMissing.Title" xml:space="preserve"><value>この項目はもうログにありません</value></data>
+  <data name="LogViewerTargetMissing.Message" xml:space="preserve"><value>PodWin は古いログ ファイルを削除します。この項目は、削除されたファイルか、読み取れなかったファイルにありました。一覧には現在ある項目が表示されます。</value></data>
+  <data name="LogViewerExportFileType" xml:space="preserve"><value>テキスト ファイル</value></data>
+  <data name="ContainerRunResultViewLogs" xml:space="preserve"><value>ログを表示</value></data>
+  <data name="LogLevelFilterAll" xml:space="preserve"><value>すべてのレベル</value></data>
+  <data name="LogLevelFilterErrors" xml:space="preserve"><value>エラー</value></data>
+  <data name="LogLevelFilterWarnings" xml:space="preserve"><value>警告</value></data>
+  <data name="LogLevelFilterInformation" xml:space="preserve"><value>情報</value></data>
+  <data name="LogLevelFilterDetails" xml:space="preserve"><value>詳細</value></data>
+  <data name="LogLevelFatal" xml:space="preserve"><value>重大</value></data>
+  <data name="LogLevelError" xml:space="preserve"><value>エラー</value></data>
+  <data name="LogLevelWarning" xml:space="preserve"><value>警告</value></data>
+  <data name="LogLevelInformation" xml:space="preserve"><value>情報</value></data>
+  <data name="LogLevelDetails" xml:space="preserve"><value>詳細</value></data>
+  <data name="LogSourcePodWin" xml:space="preserve"><value>PodWin</value></data>
+  <data name="LogSourceRun" xml:space="preserve"><value>実行</value></data>
+  <data name="LogSourceWslc" xml:space="preserve"><value>WSLc</value></data>
+  <data name="LogSummary" xml:space="preserve"><value>{1} 件中 {0} 件</value></data>
+  <data name="LogSummaryNewest" xml:space="preserve"><value>最新の {1} 件中 {0} 件。古い項目はログ フォルダーにあります。</value></data>
+  <data name="LogEmpty" xml:space="preserve"><value>ログは空です。PodWin が何かを行うと項目が追加されます。</value></data>
+  <data name="LogEmptyFilter" xml:space="preserve"><value>検索とレベルに一致する項目はありません。</value></data>
+  <data name="LogEmptyUnreadable" xml:space="preserve"><value>PodWin がログを読み取れなかったため、表示する項目がありません。エラーがなかったという意味ではありません。</value></data>
+  <data name="LogWarningFolder" xml:space="preserve"><value>ログ フォルダーを開けませんでした。一覧には、起動後に PodWin のメモリに残っている項目だけがあります。</value></data>
+  <data name="LogWarningNoFile" xml:space="preserve"><value>ログ ファイルがありません。一覧には、起動後に PodWin のメモリに残っている項目だけがあります。</value></data>
+  <data name="LogWarningFiles" xml:space="preserve"><value>読み取れなかったログ ファイル: {0}。</value></data>
+  <data name="LogWarningLines" xml:space="preserve"><value>省略された破損行: {0}。</value></data>
+  <data name="LogRefreshed" xml:space="preserve"><value>ログを読み直しました。</value></data>
+  <data name="LogCopied" xml:space="preserve"><value>詳細をコピーしました。</value></data>
+  <data name="LogCopyFailed" xml:space="preserve"><value>クリップボードを使用できません。何もコピーされませんでした。</value></data>
+  <data name="LogExported" xml:space="preserve"><value>エクスポートした項目: {0} 件。</value></data>
+  <data name="LogExportFailed" xml:space="preserve"><value>ファイルに書き込めませんでした。別のフォルダーを選んで、もう一度お試しください。</value></data>
+  <data name="LogFieldTime" xml:space="preserve"><value>時刻</value></data>
+  <data name="LogFieldLevel" xml:space="preserve"><value>レベル</value></data>
+  <data name="LogFieldSource" xml:space="preserve"><value>ソース</value></data>
+  <data name="LogFieldStep" xml:space="preserve"><value>手順</value></data>
+  <data name="LogFieldCause" xml:space="preserve"><value>原因</value></data>
+  <data name="LogFieldWslc" xml:space="preserve"><value>WSLc のメッセージ</value></data>
+  <data name="LogFieldCode" xml:space="preserve"><value>コード</value></data>
+  <data name="LogFieldNext" xml:space="preserve"><value>次の手順</value></data>
+  <data name="LogFieldMessage" xml:space="preserve"><value>ログの行</value></data>
+  <data name="LogFieldException" xml:space="preserve"><value>例外</value></data>
+  <data name="LogCodeKnown" xml:space="preserve"><value>{0}</value></data>
+  <data name="LogCodeUnknown" xml:space="preserve"><value>{0} (PodWin が認識しないコード)</value></data>
+  <data name="LogCodeExit" xml:space="preserve"><value>終了コード {0}</value></data>
+  <data name="LogStepValidate" xml:space="preserve"><value>実行前の確認</value></data>
+  <data name="LogStepListImages" xml:space="preserve"><value>イメージの確認</value></data>
+  <data name="LogStepCreate" xml:space="preserve"><value>コンテナーの作成</value></data>
+  <data name="LogStepReadId" xml:space="preserve"><value>新しいコンテナーの ID の読み取り</value></data>
+  <data name="LogStepStart" xml:space="preserve"><value>コンテナーの開始</value></data>
+  <data name="LogStepObserve" xml:space="preserve"><value>開始後のコンテナーの監視</value></data>
+  <data name="LogStepRefresh" xml:space="preserve"><value>実行後のコンテナー一覧の読み取り</value></data>
+  <data name="LogStepInspect" xml:space="preserve"><value>コンテナーの詳細の読み取り</value></data>
+  <data name="LogStepStartSession" xml:space="preserve"><value>PodWin セッションの開始</value></data>
+  <data name="LogStepEndSession" xml:space="preserve"><value>PodWin セッションの終了</value></data>
+  <data name="LogStepPullImage" xml:space="preserve"><value>イメージのプル</value></data>
+  <data name="LogStepLoadImage" xml:space="preserve"><value>イメージ アーカイブの読み込み</value></data>
+  <data name="LogStepCommand" xml:space="preserve"><value>WSLc コマンド: {0}</value></data>
+  <data name="LogStepEvent" xml:space="preserve"><value>PodWin イベント: {0}</value></data>
+  <data name="LogStepRun" xml:space="preserve"><value>コンテナーの実行</value></data>
+  <data name="LogStepPodWin" xml:space="preserve"><value>PodWin 自体</value></data>
+  <data name="LogCauseWslcRefused" xml:space="preserve"><value>WSLc がこのエラーを独自のメッセージで報告しました。PodWin は原因を特定できません。</value></data>
+  <data name="LogCauseCommand" xml:space="preserve"><value>WSLc がコマンドをエラーで終了しました。</value></data>
+  <data name="LogCausePodWin" xml:space="preserve"><value>PodWin 自体でエラーが発生しました。</value></data>
+  <data name="LogCauseUnknown" xml:space="preserve"><value>PodWin は原因を特定できません。</value></data>
+  <data name="LogCauseSessionUnavailable" xml:space="preserve"><value>PodWin セッションが実行されていませんでした。</value></data>
+  <data name="LogCauseBusy" xml:space="preserve"><value>別の PodWin の操作が実行中でした。</value></data>
+  <data name="LogCauseStale" xml:space="preserve"><value>確認後に設定またはセッションが変更されました。</value></data>
+  <data name="LogCauseCapability" xml:space="preserve"><value>この PC またはこのバージョンの PodWin では、実行を使用できません。</value></data>
+  <data name="LogCauseImageMissing" xml:space="preserve"><value>WSLc はイメージを見つけられませんでした。</value></data>
+  <data name="LogCauseImageChanged" xml:space="preserve"><value>確認後にイメージが変更または削除されました。</value></data>
+  <data name="LogCauseName" xml:space="preserve"><value>コンテナー名は既に使用されていました。</value></data>
+  <data name="LogCausePort" xml:space="preserve"><value>ホスト ポートが空いていませんでした。別のプログラムが使用中か、Windows が予約しています。</value></data>
+  <data name="LogCauseSessionLost" xml:space="preserve"><value>PodWin は作業中にセッションとの接続を失いました。</value></data>
+  <data name="LogCauseFolder" xml:space="preserve"><value>確認後に共有 Windows フォルダーが変更されました。</value></data>
+  <data name="LogCausePrivateFile" xml:space="preserve"><value>PodWin は環境変数の値用の非公開ファイルを作成できませんでした。</value></data>
+  <data name="LogCauseSettings" xml:space="preserve"><value>PodWin はこのコンテナーの設定を準備できませんでした。</value></data>
+  <data name="LogNextWslcWords" xml:space="preserve"><value>WSLc のメッセージを確認してください。解決しない場合は、詳細をコピーして問題を報告してください。</value></data>
+  <data name="LogNextNeighbors" xml:space="preserve"><value>前後の項目を確認してください。WSLc のメッセージが含まれている場合があります。</value></data>
+  <data name="LogNextReport" xml:space="preserve"><value>もう一度発生する場合は、詳細をコピーして問題を報告してください。</value></data>
+  <data name="LogNextSession" xml:space="preserve"><value>ウィンドウ上部のセッションを確認してから、もう一度 [実行] を開いてください。</value></data>
+  <data name="LogNextLater" xml:space="preserve"><value>別の操作が終わるまで待ってから、もう一度 [実行] を開いてください。</value></data>
+  <data name="LogNextReview" xml:space="preserve"><value>もう一度 [実行] を開いて、設定を確認してください。</value></data>
+  <data name="LogNextEnvironment" xml:space="preserve"><value>[環境] を開いて、この PC のバージョンを確認してください。</value></data>
+  <data name="LogNextPull" xml:space="preserve"><value>[イメージ] を更新してください。イメージがない場合は、もう一度プルしてください。</value></data>
+  <data name="LogNextName" xml:space="preserve"><value>別の名前を選んでください。停止中のコンテナーも名前を保持するため、[コンテナー] も確認してください。</value></data>
+  <data name="LogNextPort" xml:space="preserve"><value>別のホスト ポートを選ぶか、使用中のプログラムを閉じてください。</value></data>
+  <data name="LogNextContainers" xml:space="preserve"><value>別の操作を試す前に [コンテナー] を確認してください。</value></data>
+  <data name="LogNextDisk" xml:space="preserve"><value>Windows ドライブに空き領域があることを確認してから、もう一度 [実行] を開いてください。</value></data>
+  <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>項目の詳細</value></data>
 </root>
