@@ -1961,13 +1961,8 @@ internal sealed partial class NativeSmokeRuntime(
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
-<<<<<<< HEAD
         private static OrdinaryRunNativeException CreateFailure(int hresult, string said = RunWslcText) =>
             new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult, new IOException(said, hresult));
-=======
-        private static OrdinaryRunNativeException CreateFailure(int hresult) =>
-            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult, new IOException(RunWslcText, hresult));
->>>>>>> origin/dev
     }
 
     private sealed class RunContainer(
