@@ -29,6 +29,11 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         NavigationCacheMode = NavigationCacheMode.Required;
         RefreshFocusReturn.Attach(RefreshButton);
         BoundedViewport.Attach(VolumesControlsViewport, VolumesLayout);
+        // A window that shrinks after the reveal of a result ran out cuts the result off at the bottom of the controls, so
+        // the result is brought into view again whenever its room changes, unless the person took over.
+        VolumesOutcomeBar.ReframesResult = true;
+        VolumesControlsViewport.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();
+        VolumesControlsStack.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();
         InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
         rows = new(VolumeInventoryHeader, VolumeList, InventoryRowLayout.VolumesColumnsWidth,
             item => InventoryRowIdentity.For((VolumeListItem)item, pages.Strings));
