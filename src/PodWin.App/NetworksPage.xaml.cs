@@ -51,7 +51,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         NetworksRead.GettingFocus += (_, args) =>
             rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement) as NetworkListItem;
         // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
-        NetworksList.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => StopRowFocusReturn()), true);
+        PointerEventHandler listScrolled = (_, _) => StopRowFocusReturn();
+        NetworksList.AddHandler(PointerWheelChangedEvent, listScrolled, true);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
         // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
         // navigation pane too, not only this page. The window's content is known once the page is in it.
