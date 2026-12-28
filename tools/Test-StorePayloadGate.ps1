@@ -99,6 +99,11 @@ try {
         @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'SecondAliasInTheSameExtension'; Pattern = '(<desktop:ExecutionAlias Alias="podwin-mcp\.exe" />)'; Replacement = '$1<desktop:ExecutionAlias Alias="podwin-shell.exe" />'; Expected = "MCP execution alias must be 'podwin-mcp\.exe'" }
         @{ Entry = 'PodWin.ShellBroker.exe'; Mode = 'Empty'; Name = 'SeparateShellBrokerProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.ShellBroker\.exe' }
         @{ Entry = 'PodWin.Extra.exe'; Mode = 'Empty'; Name = 'ExtraPodWinProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.Extra\.exe' }
+        @{ Entry = 'PodWin.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.dll' }
+        @{ Entry = 'PodWin.Core.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.Core\.dll' }
+        @{ Entry = 'PodWin.Presentation.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.Presentation\.dll' }
+        @{ Entry = 'Microsoft.WinUI.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*Microsoft\.WinUI\.dll' }
+        @{ Entry = 'Microsoft.WinUI.dll'; Mode = 'Machine'; Expected = 'ReadyToRun code for another processor.*Microsoft\.WinUI\.dll' }
         @{ Entry = 'PodWin.McpServer.dll'; Mode = 'Feature'; Expected = 'lacks the shell broker mode' }
     )
     foreach ($case in $cases) {
@@ -111,14 +116,22 @@ try {
         $zip = [IO.Compression.ZipArchive]::new($archive, [IO.Compression.ZipArchiveMode]::Update, $true)
         try {
             $entry = $zip.GetEntry($case.Entry)
-            if ($case.Mode -eq 'Machine') {
+            if ($case.Mode -in 'Machine', 'NoNativeCode') {
                 $inputStream = $entry.Open()
                 $buffer = [IO.MemoryStream]::new()
                 try { $inputStream.CopyTo($buffer); $bytes = $buffer.ToArray() }
                 finally { $inputStream.Dispose(); $buffer.Dispose() }
-                $offset = [BitConverter]::ToInt32($bytes, 0x3C)
-                $bytes[$offset + 4] = 0
-                $bytes[$offset + 5] = 0
+                if ($case.Mode -eq 'Machine') {
+                    $offset = [BitConverter]::ToInt32($bytes, 0x3C)
+                    $bytes[$offset + 4] = 0
+                    $bytes[$offset + 5] = 0
+                }
+                else {
+                    # An ordinary assembly has no native header: clear its address and size in the .NET header.
+                    $image = [Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new($bytes))
+                    try { [Array]::Clear($bytes, $image.PEHeaders.CorHeaderStartOffset + 64, 8) }
+                    finally { $image.Dispose() }
+                }
             }
             elseif ($case.Mode -eq 'Manifest') {
                 $reader = [IO.StreamReader]::new($entry.Open(), [Text.Encoding]::UTF8)
