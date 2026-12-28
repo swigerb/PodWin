@@ -1219,6 +1219,15 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   - **Checks on real PCs.** The owner does them later, by hand or with an agent on the PC. The steps, the expected results and a prompt are in #380 for 2.0.2 and in #377 for 2.1.0. The prompt is written for both the Scout desktop app and Claude Code. No other issue waits for them. Pasting a prompt approves exactly the changes that it lists, on that PC.
 - **Less waiting for the owner (verbatim).** "We need to reduce the need for "me" in this loop process of development and automate as much as possible."
 
+### 2026-12-27: Only the owner is shown as a contributor on GitHub, not Claude
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that made the change
+**Status:** Accepted
+
+- **Owner decision (verbatim).** "I only want to see me as the Contributor on GitHub, not Claude at all."
+- **Rule.** Claude commits as Brian Swiger with the GitHub no-reply address and adds no Claude trailer, session link or "Generated with" line. The full rule is in `CLAUDE.md`, and `.claude/settings.json` turns the default text off. Copilot's trailers do not change.
+- **Why both files.** Threads of a claude.ai project may not apply `.claude/settings.json`, but they read `CLAUDE.md`.
+
 ## Governance
 
 - All meaningful changes require team consensus
