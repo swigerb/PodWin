@@ -46,6 +46,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         refreshPlace = new(this, NetworksList, item => InventoryRowIdentity.KeyOf((NetworkListItem)item),
             RefreshRowsPolicy.SameRowsOnly);
         FocusedRowReveal.Attach(NetworksList);
+        // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
+        NetworksList.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => StopRowFocusReturn()), true);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
         // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
         // navigation pane too, not only this page. The window's content is known once the page is in it.
@@ -420,7 +422,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var elapsed = Environment.TickCount64 - started;
             var step = RowFocusReturn.Next(
                 interactions != before, ContentDialogPresenter.IsShowing(root), index >= 0, place, elapsed);
-            TraceRowFocus(NetworksRead, $"{elapsed}ms,{place},{focused?.GetType().Name},listed={index >= 0},input={interactions - before},{step}");
+            TraceRowFocus(NetworksRead, $"{elapsed}ms,{place},{(focused as FrameworkElement)?.Name},listed={index >= 0},input={interactions - before},{step}");
             if (step == RowFocusStep.Stop)
                 StopRowFocusReturn();
             else if (step == RowFocusStep.Focus)

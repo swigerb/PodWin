@@ -1002,7 +1002,8 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     Start-Sleep -Milliseconds 1800
     if (-not (Test-FocusOnRow $Name)) { throw "The focus left the row of $Name while the list settled after the refresh." }
     $button = By-Id 'NetworksRead'
-    Write-Host "MEASURED: Networks at 900 x 640, focus after a refresh: $(Get-UiDiagnosticValue { $button.Current.ItemStatus })"
+    $focusTrace = Get-UiDiagnosticValue { $button.Current.ItemStatus }
+    Write-Host "MEASURED: Networks at 900 x 640, focus after a refresh: $focusTrace"
     $after = Assert-NetworksRowWhole 'a refresh' $Name $whole
     Write-Host "MEASURED: Networks at 900 x 640, a refresh: offset before=$($before.Offset); after=$($after.Offset)"
     Save-DetailsScreenshot 'networks-minimum-refreshed'
