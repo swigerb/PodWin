@@ -579,8 +579,8 @@ finite read.
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
   **Interval** are off while live usage is on. **Details** says so too, and lists what ends live
   usage.
-* With large text or a small window, the dialog scrolls when the text above the table would leave
-  less than one whole row. **Watch session events** does the same.
+* With large text or a small window, the name and the values of the first container stay in view,
+  and you scroll to its charts and to **Details**. **Watch session events** scrolls in the same way.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. A screen reader reads the status line when live usage starts, pauses,

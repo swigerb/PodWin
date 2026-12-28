@@ -159,6 +159,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Assert-NoLiveUsageReads 'after a failed reading'",
             "'Details of live usage that a failed reading ended'",
             "Assert-WholeRowAtMinimumWindow 'ContainerResourceUsageLiveTable' 'smoke-live-web'",
+            "Assert-FirstRowWithoutScrolling 'ContainerResourceUsageScroll' 'ContainerResourceUsageLiveTable'",
             // The keyboard, the explanations and the smaller window must not make the line speak again.
             "Assert-LiveUsageSaid @($started, $failed)",
             "Confirm-LiveUsageStart $consentTitle 'run 3'",
@@ -573,7 +574,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains($"$droppedNote -f {secondHeld - SessionEventsViewModel.EventCapacity}, {SessionEventsViewModel.EventCapacity}",
             pauseJourney, StringComparison.Ordinal);
         Assert.Contains($"$droppedShort -f {secondHeld - SessionEventsViewModel.EventCapacity}", pauseJourney, StringComparison.Ordinal);
-        // Every explanation is found behind Details, and the list keeps a whole row at the smallest window.
+        // Every explanation is found behind Details, and the list keeps a whole row at the smallest window, also before any scrolling.
+        Assert.Contains("Assert-FirstRowWithoutScrolling 'SessionEventsScroll' 'SessionEventsList'", pauseJourney, StringComparison.Ordinal);
         Assert.Contains("Assert-DetailsByKeyboard 'SessionEventsDetails'", pauseJourney, StringComparison.Ordinal);
         Assert.Contains($"Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-{firstHeld}'",
             pauseJourney, StringComparison.Ordinal);

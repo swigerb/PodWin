@@ -732,11 +732,12 @@ that readings say nothing. The aim is one message each: the status line speaks, 
 or button also announces its own state.
 The owner also records the charts in light, dark, and high contrast at 100 and 200 percent text.
 
-The Resource usage and Session events dialogs keep room for at least one whole row of their
-table. When the text above it takes too much, for example at 200 percent text in the 900 by 640
-window, the content of the dialog scrolls (``DialogRowRoom``). The ``-OwnedSession`` and
-``-Events`` journeys measure a whole row at the smallest window and open and close **Details**
-with Space.
+The Resource usage and Session events dialogs show the name and the values of the first row
+without scrolling, also at 200 percent text in the 900 by 640 window. **Details** stands under
+the table, and so does the explanation of session events after the first start. When a whole row
+does not fit, for example a row of live usage with its charts, the content of the dialog scrolls
+(``DialogRowRoom``). The ``-OwnedSession`` and ``-Events`` journeys check the first row before
+any scrolling, scroll a whole row into view, and open and close **Details** with Space.
 
 Pull image dialog verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

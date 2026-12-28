@@ -32,8 +32,8 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
         this.startLive = startLive;
         InitializeComponent();
         DialogBody.Loaded += (_, _) => contentLoaded.Loaded();
-        viewport = new(this, DialogBody, DialogHeader, null, null);
-        rowRoom = new(DialogBody, DialogContent, DialogActions, SnapshotList, LiveList);
+        viewport = new(this, DialogBody, DialogHeader, null, null, hasDialogButtons: false);
+        rowRoom = new(DialogBody, DialogContent, DialogActions, UsageDetails, SnapshotList, LiveList);
         TableWidth.FollowHeading(UsageColumns, SnapshotList, LiveList);
         foreach (var seconds in intervalSeconds)
             IntervalBox.Items.Add(viewModel.LiveIntervalText(seconds));

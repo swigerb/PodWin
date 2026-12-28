@@ -208,8 +208,9 @@ public sealed class DialogLayoutContractTests
         var viewport = Source("src", "PodWin.App", "DialogViewport.cs");
         Assert.Contains("public void Fit(XamlRoot xamlRoot)", viewport);
         Assert.Contains("textScaleFactor = uiSettings.TextScaleFactor", viewport);
-        Assert.Contains("DialogBodyLayout.Bounds(xamlRoot.Size.Height, textScaleFactor)", viewport);
-        Assert.Contains("DialogBodyLayout.Clamp(allowance, rootHeight, textScaleFactor)", viewport);
+        Assert.Contains("DialogBodyLayout.Bounds(xamlRoot.Size.Height, textScaleFactor, hasDialogButtons: hasDialogButtons)",
+            Regex.Replace(viewport, @"\(\s+", "("));
+        Assert.Contains("DialogBodyLayout.Clamp(allowance, rootHeight, textScaleFactor, hasDialogButtons)", viewport);
         var apply = Regex.Match(viewport,
             @"(?ms)^    private void ApplyBounds\(.*?^    \}").Value;
         Assert.Contains("SetIfChanged(body.MinHeight, min", apply);
@@ -222,7 +223,7 @@ public sealed class DialogLayoutContractTests
         Assert.Contains("dialog.ClearValue(FrameworkElement.MaxHeightProperty);", apply);
         Assert.Contains("dialog.Resources.Remove(\"ContentDialogMaxHeight\");", apply);
         Assert.Contains("SetIfChanged(backgroundElement.MaxHeight, total", apply);
-        Assert.Contains("DialogBodyLayout.ChromeAllowance(textScaleFactor)", apply);
+        Assert.Contains("DialogBodyLayout.ChromeAllowance(textScaleFactor, hasDialogButtons)", apply);
         Assert.Contains(
             "!string.Equals(viewportStatus, nextStatus, StringComparison.Ordinal)",
             apply);
@@ -430,7 +431,33 @@ public sealed class DialogLayoutContractTests
                 Assert.True(value is null || gate.LocalName == "Visibility" && value == "Visible",
                     $"{element.Name.LocalName} gates consent disclosure with {gate}={value}.");
             }));
-        Assert.DoesNotContain("SessionEventsConsentExplanation",
-            Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs"));
+        var code = Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs");
+        Assert.DoesNotContain("SessionEventsConsentExplanation", code);
+
+        // The code may only move it: to under the table after the first start, where the dialog still shows it.
+        Assert.Equal(2, Regex.Count(code, @"\bConsentText\b"));
+        Assert.Matches(
+            @"if \(ViewModel\.HasStarted && DialogHeader\.Children\.Remove\(ConsentText\)\)\s+DialogFooter\.Children\.Insert\(0, ConsentText\);",
+            code);
+        Assert.Equal("DialogHeader", (string?)explanation.Parent!.Attribute(XName.Get("Name", xamlNamespace)));
+        var footer = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "DialogFooter");
+        Assert.All(footer.AncestorsAndSelf(), element =>
+            Assert.All(visibilityGates, gate => Assert.Null(element.Attribute(gate))));
+    }
+
+    // What waits behind Details must not take the room of the first row.
+    [Theory]
+    [InlineData("ContainerResourceUsageDialog", "UsageDetails", "LiveList")]
+    [InlineData("SessionEventsDialog", "EventDetails", "EventList")]
+    public void DetailsStandsUnderTheTable(string name, string details, string list)
+    {
+        XElement Named(string value) => Dialog(name).Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == value);
+        Assert.Equal("DialogFooter", (string?)Named(details).Parent!.Attribute(XName.Get("Name", xamlNamespace)));
+        Assert.Equal("2", (string?)Named(list).Attribute("Grid.Row"));
+        Assert.Equal("3", (string?)Named("DialogFooter").Attribute("Grid.Row"));
+        Assert.Equal(["Auto", "Auto", "*", "Auto"], Named("DialogContent").Elements().First().Elements()
+            .Select(row => (string?)row.Attribute("Height")));
     }
 }

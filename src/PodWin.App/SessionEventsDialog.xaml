@@ -27,9 +27,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition x:Name="DialogSectionsRow" Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceMedium}">
-                    <TextBlock x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
+                    <TextBlock x:Name="ConsentText" x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
                                Style="{StaticResource BodyTextBlockStyle}" />
                     <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}" RowSpacing="{StaticResource PodWinSpaceSmall}">
                         <Grid.ColumnDefinitions>
@@ -97,28 +98,6 @@
                                AutomationProperties.AutomationId="SessionEventsEmptyMessage"
                                Style="{StaticResource PodWinCaptionStyle}"
                                TextWrapping="Wrap" />
-                    <!-- The status line says that the list is paused and how many events were dropped. The reasons are one key press away. -->
-                    <Expander x:Name="EventDetails" x:Uid="SessionEventsDetails"
-                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasStarted), Mode=OneWay}"
-                              AutomationProperties.AutomationId="SessionEventsDetails">
-                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                            <TextBlock Text="{x:Bind ViewModel.PauseHelpText}"
-                                       AutomationProperties.AutomationId="SessionEventsPauseExplanation"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind ViewModel.PausedDroppedNote, Mode=OneWay}"
-                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="SessionEventsPausedDroppedDetails"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind CapNote}"
-                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.DiscardedOlderEvents), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="SessionEventsCapDetails"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Expander>
                 </StackPanel>
                 <Grid x:Name="EventColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
                       Margin="{StaticResource PodWinTableHeaderOverSmallSpaceMargin}">
@@ -167,6 +146,32 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
+                <!-- Under the table, so that what is one key press away takes no room from the first row. After the first start the
+                     consent text stands here too, above Details. -->
+                <StackPanel x:Name="DialogFooter" Grid.Row="3" Spacing="{StaticResource PodWinSpaceSmall}">
+                    <!-- The status line says that the list is paused and how many events were dropped. The reasons are one key press away. -->
+                    <Expander x:Name="EventDetails" x:Uid="SessionEventsDetails"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasStarted), Mode=OneWay}"
+                              AutomationProperties.AutomationId="SessionEventsDetails">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBlock Text="{x:Bind ViewModel.PauseHelpText}"
+                                       AutomationProperties.AutomationId="SessionEventsPauseExplanation"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind ViewModel.PausedDroppedNote, Mode=OneWay}"
+                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="SessionEventsPausedDroppedDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind CapNote}"
+                                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.DiscardedOlderEvents), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="SessionEventsCapDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
             </Grid>
         </ScrollViewer>
     </Grid>

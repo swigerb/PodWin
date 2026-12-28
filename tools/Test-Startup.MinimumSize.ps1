@@ -238,6 +238,69 @@ function Assert-WholeRowAtMinimumWindow([string] $ListId, [string] $RowText, [st
     } $Description
 }
 
+# The first four texts of a row are its name or time and its values. In live usage the texts of the charts follow them.
+function Measure-FirstRowTexts([string] $ListId) {
+    $list = By-Id $ListId
+    if (-not $list) { return }
+    $row = Get-RealizedListItems $list | Select-Object -First 1
+    if (-not $row) { return }
+    $isText = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+    $texts = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isText) | Select-Object -First 4)
+    if ($texts.Count -lt 4) { return }
+    $viewport = (Get-ViewportChain $texts[0] $null 'the first row').Rect
+    foreach ($text in $texts) {
+        [pscustomobject]@{ Name = $text.Current.Name; Bounds = $text.Current.BoundingRectangle; Viewport = $viewport }
+    }
+}
+
+function Wait-FirstRowTexts([string] $ListId, [string] $Description) {
+    $seen = @{ Last = '' }
+    Wait-ForUi {
+        $texts = @(Measure-FirstRowTexts $ListId)
+        $now = @($texts | ForEach-Object { "$($_.Name)=$($_.Bounds)" }) -join '; '
+        $same = $texts.Count -eq 4 -and $now -ceq $seen.Last
+        $seen.Last = $now
+        if ($same) { $texts } else { Start-Sleep -Milliseconds 200 }
+    } $Description
+}
+
+function Set-ScrolledToTop([string] $Id) {
+    $viewer = Wait-ForUi { By-Id $Id } "the scrolling area $Id"
+    $scroll = $null
+    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    }
+}
+
+# What a person sees at the smallest window before any scrolling: the name and the values of the first row, whole. UI
+# Automation reports only the visible part of a text, so its height is compared with the height after a scroll to the row.
+function Assert-FirstRowWithoutScrolling([string] $ScrollId, [string] $ListId, [string] $Screenshot, [string] $Description) {
+    Invoke-AtMinimumWindowSize {
+        Set-ScrolledToTop $ListId
+        Set-ScrolledToTop $ScrollId
+        $before = @(Wait-FirstRowTexts $ListId "the first row of $Description at 900 x 640 before any scrolling")
+        Save-DetailsScreenshot $Screenshot
+        $measured = @($before | ForEach-Object { "$($_.Name)=$($_.Bounds)" }) -join '; '
+        Write-Host "MEASURED: $Description at 900 x 640 before any scrolling: viewport=$($before[0].Viewport); $measured"
+        foreach ($text in $before) {
+            if (-not (Test-RectInside $text.Bounds $text.Viewport)) {
+                throw "'$($text.Name)' in the first row of $Description did not show without scrolling at 900 x 640."
+            }
+        }
+        $null = Wait-InViewport { Get-RealizedListItems (By-Id $ListId) | Select-Object -First 1 } "the first row of $Description"
+        $after = @(Wait-FirstRowTexts $ListId "the first row of $Description after a scroll to it")
+        for ($index = 0; $index -lt 4; $index++) {
+            if ($after[$index].Name -cne $before[$index].Name) { throw "The first row of $Description changed during the check." }
+            if ($before[$index].Bounds.Height -lt $after[$index].Bounds.Height - 2) {
+                throw "'$($before[$index].Name)' in the first row of $Description was cut off without scrolling at 900 x 640."
+            }
+        }
+        Write-Host "PASS: $Description shows the name and the values of its first row at 900 x 640 without scrolling."
+    } $Description
+}
+
 function Wait-ReachabilityToSettle([scriptblock] $GetSnapshot) {
     $deadline = [DateTime]::UtcNow.AddSeconds(1.5)
     $stableCount = 0

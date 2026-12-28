@@ -8,8 +8,19 @@ public static class DialogBodyLayout
     public const double ChromeTextScaleGrowth = 44;
     public const double WindowMargin = 32;
 
-    public static double ChromeAllowance(double textScaleFactor) =>
-        ChromeHeight + (Math.Max(1, textScaleFactor) - 1) * ChromeTextScaleGrowth;
+    /// <summary>The part of <see cref="ChromeHeight"/> that is the template's row of buttons: one line and the space around it.</summary>
+    public const double ButtonRowHeight = 80;
+
+    /// <summary>How much the row of buttons grows from 100% to 200% text.</summary>
+    public const double ButtonRowTextScaleGrowth = 15;
+
+    /// <param name="hasDialogButtons">False for a dialog that has its buttons in its body. The template then shows no row of buttons.</param>
+    public static double ChromeAllowance(double textScaleFactor, bool hasDialogButtons = true)
+    {
+        var growth = Math.Max(1, textScaleFactor) - 1;
+        var buttons = hasDialogButtons ? 0 : ButtonRowHeight + growth * ButtonRowTextScaleGrowth;
+        return ChromeHeight + growth * ChromeTextScaleGrowth - buttons;
+    }
 
     /// <summary>The height of a one-line dialog title at 100% text. A title grows with the text.</summary>
     public const double FormTitleHeight = 36;
@@ -29,11 +40,12 @@ public static class DialogBodyLayout
         return Math.Min(cap, Math.Max(MinFormBodyHeight, room));
     }
 
-    public static (double Min, double Max) Bounds(double rootHeight, double textScaleFactor, double chromeExtra = 0)
+    public static (double Min, double Max) Bounds(
+        double rootHeight, double textScaleFactor, double chromeExtra = 0, bool hasDialogButtons = true)
     {
         var max = Math.Min(
             MaxBodyHeight,
-            Math.Max(0, rootHeight - WindowMargin - ChromeAllowance(textScaleFactor) - Extra(chromeExtra)));
+            Math.Max(0, rootHeight - WindowMargin - ChromeAllowance(textScaleFactor, hasDialogButtons) - Extra(chromeExtra)));
         return (Math.Min(MinBodyHeight, max), max);
     }
 
@@ -46,13 +58,13 @@ public static class DialogBodyLayout
     /// </summary>
     /// <param name="bodyMax">The height limit of the body, or infinity before the dialog opened.</param>
     /// <param name="below">What the body shows under the scrolled content, with the space between them.</param>
-    /// <param name="above">What stands above the first data row: the explanations, the heading and the spaces.</param>
+    /// <param name="aroundRow">What stands above and under the table in the scrolled content: the status, the heading, Details and the spaces.</param>
     /// <param name="row">The height of one whole row, or 0 while the table is empty.</param>
-    public static double ContentWithRowRoom(double bodyMax, double below, double above, double row)
+    public static double ContentWithRowRoom(double bodyMax, double below, double aroundRow, double row)
     {
         var room = Math.Min(MaxBodyHeight, double.IsNaN(bodyMax) ? MaxBodyHeight : bodyMax) - Extra(below);
         // Half a pixel of rounding must not cut the line under the row.
-        var needed = row > 0 ? Math.Ceiling(Extra(above) + Extra(row)) + 1 : Extra(above);
+        var needed = row > 0 ? Math.Ceiling(Extra(aroundRow) + Extra(row)) + 1 : Extra(aroundRow);
         return Math.Max(Math.Max(0, room), needed);
     }
 
@@ -62,9 +74,10 @@ public static class DialogBodyLayout
     public static (double Min, double Max) Clamp(
         double allowance,
         double rootHeight,
-        double textScaleFactor)
+        double textScaleFactor,
+        bool hasDialogButtons = true)
     {
-        var (min, max) = Bounds(rootHeight, textScaleFactor);
+        var (min, max) = Bounds(rootHeight, textScaleFactor, hasDialogButtons: hasDialogButtons);
         max = Math.Min(max, Math.Max(0, allowance));
         return (Math.Min(min, max), max);
     }
