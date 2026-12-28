@@ -8,13 +8,13 @@ the product overview and user documentation, see `README.rst <../README.rst>`_.
 Requirements
 --------------
 
-Windows 11 22H2 or later; .NET SDK 11.0.100 for development. ``global.json``
+Windows 11 22H2 or later; .NET SDK 11.0.101 for development. ``global.json``
 disables roll-forward, so a newer SDK patch is not used silently: the
 self-contained runtime recorded in the committed third-party notices must match
 the one the build ships. The .NET 11
 runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
-Store, or ARM64 qualification. See the `official .NET 11.0 release notes
-<https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
+Store, or ARM64 qualification. See the `official .NET 11.0.1 release notes
+<https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.1/11.0.1.md>`_.
 PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
 PodWin does not block newer WSLc versions. After successful discovery, PodWin shows
 the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0; it never blocks.
