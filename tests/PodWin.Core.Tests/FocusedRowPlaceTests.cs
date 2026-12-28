@@ -45,6 +45,8 @@ public sealed class FocusedRowPlaceTests
             StringComparison.Ordinal);
         Assert.Contains("ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)",
             SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
+        Assert.Contains("rowBeforeRead = FocusedRowReveal.ItemOf(NetworksList, args.OldFocusedElement)",
+            SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
         // A build without the trace drops the arguments of its calls too.
         Assert.DoesNotMatch(@"TraceRowFocus\([^;]*FocusRow\(", SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"));
         var reveal = SourceTree.Read(@"src\PodWin.App\Controls\FocusedRowReveal.cs");

@@ -19,6 +19,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private readonly RefreshPlaceKeeper refreshPlace;
     private CancellationTokenSource? activeRead;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? rowFocusTimer;
+    private NetworkListItem? rowBeforeRead;
     private int interactions;
     // The same delegates are added and removed: WinUI removes a routed handler by the COM object that it was given.
     private readonly PointerEventHandler pointerInput;
@@ -46,6 +47,9 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         refreshPlace = new(this, NetworksList, item => InventoryRowIdentity.KeyOf((NetworkListItem)item),
             RefreshRowsPolicy.SameRowsOnly);
         FocusedRowReveal.Attach(NetworksList);
+        // A click, an access key and a screen reader all move the focus to the button before it starts the read.
+        NetworksRead.GettingFocus += (_, args) =>
+            rowBeforeRead = FocusedRowReveal.ItemOf(NetworksList, args.OldFocusedElement) as NetworkListItem;
         // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
         NetworksList.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => StopRowFocusReturn()), true);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
@@ -364,9 +368,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             return;
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
-        var focusedRow = FocusedRowReveal.ItemWithFocus(NetworksList) as NetworkListItem;
+        var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as FrameworkElement : null;
+        var focusedRow = ReferenceEquals(focused, NetworksRead) ? rowBeforeRead
+            : FocusedRowReveal.ItemWithFocus(NetworksList) as NetworkListItem;
         StopRowFocusReturn();
-        TraceRowFocus(NetworksRead, $"row={focusedRow is not null}", first: true);
+        TraceRowFocus(NetworksRead, $"row={focusedRow is not null},focus={focused?.Name}", first: true);
         // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.
         var before = interactions;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () => before = interactions);
@@ -389,8 +395,9 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 AppShutdown.Run(NetworksList, () => ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)));
     }
 
-    // The list is empty while a read asks and runs, so a row that had the focus loses it to the title bar or to nothing. It gets
-    // the focus back when it is still there, unless the person or a screen reader put the focus somewhere (RowFocusReturn).
+    // The list is empty while a read asks and runs, so a row that had the focus loses it to the title bar or to nothing, and
+    // the Refresh button that took the focus from a row is off meanwhile. The row gets the focus back when it is still there,
+    // unless the person or a screen reader put the focus somewhere (RowFocusReturn).
     private void ReturnFocusToRow(string key, int before)
     {
         StopRowFocusReturn();

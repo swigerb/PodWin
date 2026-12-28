@@ -984,7 +984,7 @@ function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
     $row.SetFocus()
     $before = Assert-NetworksRowWhole 'before a refresh' $Name $whole
     $null = Wait-ForUi { Test-FocusOnRow $Name } "the focus in the row of $Name before the refresh"
-    # Voice Access presses the button without moving the focus to it, so the row still has the focus when the read begins.
+    # WinUI moves the focus to the button that UI Automation or an access key presses. The row had it just before.
     $refresh = Wait-ForUi {
         $button = By-Id 'NetworksRead'
         if ($button -and $button.Current.IsEnabled) { $button }
