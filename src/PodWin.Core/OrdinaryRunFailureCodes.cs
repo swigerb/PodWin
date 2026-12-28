@@ -18,8 +18,11 @@ public static class OrdinaryRunFailureCodes
     private const uint addressInUse = 0x80072740;
     private const uint imageNotFound = 0x80040601;
 
-    // WSLc stopped waiting for the create. Its engine can still finish it.
+    // WSLc stopped waiting for the create, gave it up or lost its engine on the way. The engine can still have finished it.
     private const uint timeout = 0x800705B4;
+    private const uint aborted = 0x80004004;
+    private const uint pipeNotConnected = 0x800700E9;
+    private const uint engineTimeout = 0x80370109;
 
     // The connection to WSLc broke while a call was on its way, so nobody knows whether WSLc carried it out.
     private const uint rpcServerUnavailable = 0x800706BA;
@@ -32,9 +35,14 @@ public static class OrdinaryRunFailureCodes
     {
         ["E_FAIL"] = unchecked((uint)Unspecified),
         ["E_UNEXPECTED"] = 0x8000FFFF,
+        ["E_ABORT"] = aborted,
+        ["E_OUTOFMEMORY"] = 0x8007000E,
         ["ERROR_ALREADY_EXISTS"] = alreadyExists,
         ["ERROR_PATH_NOT_FOUND"] = 0x80070003,
         ["ERROR_DISK_FULL"] = 0x80070070,
+        ["ERROR_NOT_FOUND"] = 0x80070490,
+        ["ERROR_PIPE_NOT_CONNECTED"] = pipeNotConnected,
+        ["HCS_E_CONNECTION_TIMEOUT"] = engineTimeout,
         ["ERROR_INVALID_STATE"] = 0x8007139F,
         ["ERROR_TIMEOUT"] = timeout,
         ["E_ACCESSDENIED"] = 0x80070005,
@@ -66,7 +74,8 @@ public static class OrdinaryRunFailureCodes
 
     /// <summary>Whether a create that ended with this number may still have made, or may still make, a container.</summary>
     public static bool LeavesCreateUnknown(int hresult) =>
-        unchecked((uint)hresult) == timeout || OnAnyStep(hresult) == OrdinaryContainerRunFailure.SessionLost;
+        unchecked((uint)hresult) is timeout or aborted or pipeNotConnected or engineTimeout ||
+        OnAnyStep(hresult) == OrdinaryContainerRunFailure.SessionLost;
 
     /// <summary>
     /// The number of a code that the command line printed. WSLc prints the name of a code that it knows, and <c>0x</c> with the

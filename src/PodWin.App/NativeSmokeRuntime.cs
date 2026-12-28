@@ -1677,6 +1677,9 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunQuickExitReference = "example.invalid/podwin/run-quick-exit:fixture";
     internal const string RunNameConflictReference = "example.invalid/podwin/run-name-conflict:fixture";
     internal const string RunPortConflictReference = "example.invalid/podwin/run-port-conflict:fixture";
+    /// <summary>What the fake WSLc says about a Run that it can't create or start. The result shows it as it is.</summary>
+    internal const string RunWslcText =
+        @"Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90";
     internal const string RunStartFailureReference = "example.invalid/podwin/run-start-failure:fixture";
     internal const string RunSessionLostReference = "example.invalid/podwin/run-session-lost:fixture";
     internal const string RunListFailureReference = "example.invalid/podwin/run-list-failure:fixture";
@@ -1955,7 +1958,7 @@ internal sealed partial class NativeSmokeRuntime(
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
         private static OrdinaryRunNativeException CreateFailure(int hresult) =>
-            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult);
+            new(OrdinaryRunFailureCodes.OnCreate(hresult), hresult, new IOException(RunWslcText, hresult));
     }
 
     private sealed class RunContainer(
@@ -1979,7 +1982,7 @@ internal sealed partial class NativeSmokeRuntime(
                 _ => null
             };
             if (failure is { } known)
-                throw new OrdinaryRunNativeException(known.Failure, known.HResult);
+                throw new OrdinaryRunNativeException(known.Failure, known.HResult, new IOException(RunWslcText, known.HResult));
             lock (fixture.gate)
             {
                 fixture.runRows[id] = fixture.runRows[id] with

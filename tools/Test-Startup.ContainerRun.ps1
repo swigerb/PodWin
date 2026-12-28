@@ -167,6 +167,9 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
     return $calls.Count
 }
 
+# What the fake WSLc says about a Run that it can't create or start (NativeSmokeRuntime.RunWslcText).
+function Get-ContainerRunWslcText { "Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90" }
+
 # The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
 # the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
@@ -186,6 +189,12 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
+    # The title of a failed create or start, or of a lost session, comes with the words of WSLc, whole. No other result has them.
+    $failed = @('ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreatedStartFailedTitle',
+        'ContainerRunOutcomeUnknownTitle' | Where-Object { $Scenario.Texts -ccontains $_ }).Count -gt 0
+    $said = Get-ResourceValue 'ContainerRunOutcomeWslcSaid'
+    if ($failed -and -not $text.Contains($said -f (Get-ContainerRunWslcText))) { throw "The $($Scenario.Name) outcome lacked the words of the runtime." }
+    if (-not $failed -and $text.Contains(($said -split '\{0\}')[0])) { throw "The $($Scenario.Name) outcome had words of the runtime." }
     if ([bool] ($text -match $idPattern) -ne [bool] $Scenario.Id) {
         throw "The $($Scenario.Name) outcome container ID presence was wrong."
     }

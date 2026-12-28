@@ -64,8 +64,9 @@ public sealed partial class CliOrdinaryRunNativeSession(
             if (result.ExitCode != 0)
             {
                 var code = OrdinaryRunFailureCodes.FromPrinted(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
+                // The cause holds only the words of WSLc, because the result shows them as such. No words, no cause.
                 throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code,
-                    new WslcCommandException(result.ExitCode, WslcErrorText.For(spec).Clean(result.StandardError) ?? ""));
+                    WslcErrorText.For(spec).Clean(result.StandardError) is { } said ? new IOException(said) : null);
             }
 
             // A command that succeeded without an ID may still have created a container, so this is not a failed create.
