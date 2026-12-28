@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Xml.Linq;
 using PodWin.App;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.Core.Tests;
 
@@ -271,11 +272,11 @@ public sealed class ContainerRunFailureTests : IDisposable
 
     // ---- what WSLc said -------------------------------------------------------------------------------------------------------
 
-    // The result shows the words of WSLc whole, with the real path and ID, and takes out only the values, the arguments and credentials.
+    // The result and the log have the words of WSLc whole, with the real path and ID, without the values, the arguments and credentials.
     [Theory]
     [InlineData(OrdinaryRunRoute.Sdk)]
     [InlineData(OrdinaryRunRoute.Cli)]
-    public async Task TheResultAndTheStarterBannerShowWhatWslcSaidAndNoValueOrArgument(OrdinaryRunRoute route)
+    public async Task TheResultTheStarterBannerAndTheLogSayWhatWslcSaidAndNoValueOrArgument(OrdinaryRunRoute route)
     {
         const string wslc = @"mount C:\Data\web failed for 5f2c9d10-7a41 {0}";
         var plan = new OrdinaryContainerRunPlan(
@@ -284,10 +285,16 @@ public sealed class ContainerRunFailureTests : IDisposable
             environment: [new("MODE", new("canary-plain"), Hidden: false), new("TOKEN", new("canary-hidden"), Hidden: true)],
             restart: route == OrdinaryRunRoute.Cli ? OrdinaryRestartPolicy.Always : OrdinaryRestartPolicy.No);
         var cause = new IOException(
-            wslc + "\r\nMODE=canary-plain canary-hidden canary-argument https://me:canary-credential@example.invalid/", unspecified);
+            wslc + "\r\nMODE=canary-plain, canary-plain canary-hidden canary-argument https://me:canary-credential@example.invalid/", unspecified);
+
+        using var log = PodWinLog.Create(directory, new("9.8.7", "X64", 26300));
 
         var result = await OrdinaryContainerRunExecutor.RunAsync(plan, OrdinaryRunQualification.Qualified,
-            () => new RefusingSession(plan, new(OrdinaryContainerRunFailure.Unclassified, unspecified, cause)), TimeProvider.System, default);
+            () => RunLogging.Observe(new RefusingSession(
+                plan, new(OrdinaryContainerRunFailure.Unclassified, unspecified, cause)), plan, log.Operations),
+            TimeProvider.System, default);
+        log.Operations.RunFinished(result);
+        log.Dispose();
 
         var report = ContainerRunOutcomePresenter.Report(LocalizationTests.English, result);
         var banner = StarterLaunchOutcome.For(LocalizationTests.English, new(
@@ -299,6 +306,9 @@ public sealed class ContainerRunFailureTests : IDisposable
             Assert.EndsWith(result.WslcMessage!, shown, StringComparison.Ordinal);
             Assert.DoesNotContain("canary", shown, StringComparison.Ordinal);
         });
+        var written = string.Concat(Directory.GetFiles(directory).Select(File.ReadAllText));
+        Assert.Contains("failed for 5f2c9d10-7a41", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("canary", written, StringComparison.Ordinal);
     }
 
     [Fact]
