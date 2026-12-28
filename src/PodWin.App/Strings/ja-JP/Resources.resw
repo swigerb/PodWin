@@ -8554,6 +8554,7 @@ ID: {1}
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>シェルを開始できませんでした。理由は上のメッセージに表示されています。</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>このウィンドウを閉じるには Enter キーを押してください。</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>シェルを開けませんでした。確認後に、コンテナーまたは接続が変更された可能性があります。</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}。{1}。{2}。{3}</value></data>
   <data name="LogsButtonName" xml:space="preserve"><value>ログと診断</value></data>
   <data name="LogsButtonOneNewName" xml:space="preserve"><value>ログと診断。新しいエラー 1 件</value></data>
   <data name="LogsButtonNewName" xml:space="preserve"><value>ログと診断。新しいエラー {0} 件</value></data>

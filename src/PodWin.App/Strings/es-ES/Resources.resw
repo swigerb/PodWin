@@ -8555,6 +8555,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>El shell no se inició. Los mensajes anteriores muestran el motivo.</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Pulse Intro para cerrar esta ventana.</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>No se abrió el shell. Es posible que el contenedor o la conexión hayan cambiado desde la revisión.</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}. {1}. {2}. {3}</value></data>
   <data name="LogsButtonName" xml:space="preserve"><value>Registros y diagnóstico</value></data>
   <data name="LogsButtonOneNewName" xml:space="preserve"><value>Registros y diagnóstico. 1 error nuevo</value></data>
   <data name="LogsButtonNewName" xml:space="preserve"><value>Registros y diagnóstico. {0} errores nuevos</value></data>

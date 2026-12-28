@@ -232,7 +232,7 @@ public sealed class LogViewerTests : IDisposable
         viewer.CopyDetails(clipboard);
         Assert.Equal(Text("LogCopied"), viewer.Status);
         Assert.Contains(wslcWords, clipboard.Text);
-        var everything = string.Join('\n', viewer.Entries.Select(LogViewerViewModel.RowAccessibleName)
+        var everything = string.Join('\n', viewer.Entries.Select(row => LogViewerViewModel.RowAccessibleName(row, LocalizationTests.English))
             .Concat(fields.Values).Append(clipboard.Text).Append(await viewer.ExportTextAsync(Token)));
         Assert.DoesNotContain(canary, everything);
     }
@@ -290,7 +290,7 @@ public sealed class LogViewerTests : IDisposable
             var clipboard = new Clipboard();
             viewer.CopyDetails(clipboard);
             Assert.DoesNotContain(canary, string.Join('\n', viewer.SelectedFields.Select(field => field.Value)) +
-                LogViewerViewModel.RowAccessibleName(row) + clipboard.Text);
+                LogViewerViewModel.RowAccessibleName(row, LocalizationTests.English) + clipboard.Text);
         }
 
         Assert.DoesNotContain(canary, await viewer.ExportTextAsync(Token));

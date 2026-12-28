@@ -3857,6 +3857,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>The shell didn't start. The messages above show why.</value><comment>Shown in the terminal window.</comment></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Press Enter to close this window.</value><comment>Shown in the terminal window.</comment></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>The shell wasn't opened. The container or the connection may have changed since the review.</value><comment>Shown in the terminal window.</comment></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}. {1}. {2}. {3}</value></data>
   <data name="LogsButtonName" xml:space="preserve"><value>Logs and diagnostics</value></data>
   <data name="LogsButtonOneNewName" xml:space="preserve"><value>Logs and diagnostics. 1 new error</value></data>
   <data name="LogsButtonNewName" xml:space="preserve"><value>Logs and diagnostics. {0} new errors</value></data>

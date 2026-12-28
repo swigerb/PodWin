@@ -8555,6 +8555,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Le shell ne s'est pas lancé. Les messages ci-dessus en indiquent la raison.</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Appuyez sur Entrée pour fermer cette fenêtre.</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Le shell n'a pas été ouvert. Le conteneur ou la connexion a peut-être changé depuis l'examen.</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}. {1}. {2}. {3}</value></data>
   <data name="LogsButtonName" xml:space="preserve"><value>Journaux et diagnostics</value></data>
   <data name="LogsButtonOneNewName" xml:space="preserve"><value>Journaux et diagnostics. 1 nouvelle erreur</value></data>
   <data name="LogsButtonNewName" xml:space="preserve"><value>Journaux et diagnostics. {0} nouvelles erreurs</value></data>

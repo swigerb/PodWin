@@ -729,7 +729,7 @@ public sealed class AccessibilityPageSourceContractTests
             element => (string?)element.Attribute("ContainerContentChanging") == handler);
 
         var code = SourceTree.Read(Path.Combine("src", "PodWin.App", page + ".xaml.cs"));
-        var start = code.IndexOf(" void " + handler + "(", StringComparison.Ordinal);
+        var start = code.IndexOf("private void " + handler + "(", StringComparison.Ordinal);
         Assert.True(start >= 0, $"Missing {handler} in {page}.");
         var body = code[start..(code.IndexOf(';', start) + 1)];
         Assert.Contains("AutomationProperties.SetName", body, StringComparison.Ordinal);

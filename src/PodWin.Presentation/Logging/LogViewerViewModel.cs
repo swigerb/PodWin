@@ -287,10 +287,12 @@ public sealed partial class LogViewerViewModel : ObservableObject
 
     public void ReportFolderFailed() => Status = strings.GetString("ShellLogsFolderMessage");
 
-    public static string RowAccessibleName(LogEntryRow row)
+    public static string RowAccessibleName(LogEntryRow row, IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return $"{row.Level}. {row.Time}. {row.Source}. {row.Message}";
+        ArgumentNullException.ThrowIfNull(strings);
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString("LogRowName"),
+            row.Level, row.Time, row.Source, row.Message);
     }
 
     private string Format(string key, int count) =>

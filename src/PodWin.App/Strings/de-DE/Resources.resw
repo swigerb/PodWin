@@ -8442,6 +8442,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Die Shell wurde nicht gestartet. Die Meldungen oben nennen den Grund.</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Drücken Sie die Eingabetaste, um dieses Fenster zu schließen.</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Die Shell wurde nicht geöffnet. Der Container oder die Verbindung hat sich seit der Prüfung möglicherweise geändert.</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}. {1}. {2}. {3}</value></data>
   <data name="LogsButtonName" xml:space="preserve"><value>Protokolle und Diagnose</value></data>
   <data name="LogsButtonOneNewName" xml:space="preserve"><value>Protokolle und Diagnose. 1 neuer Fehler</value></data>
   <data name="LogsButtonNewName" xml:space="preserve"><value>Protokolle und Diagnose. {0} neue Fehler</value></data>
