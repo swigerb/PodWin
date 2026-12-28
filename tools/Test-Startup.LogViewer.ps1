@@ -100,8 +100,9 @@ function Assert-LogViewerFromRun {
         $said -and $said.StartsWith($message, [StringComparison]::Ordinal)
     } 'the message of WSLc in the entry that View logs opened'
     foreach ($field in @{ LogEntryStep = 'LogStepCreate'; LogEntryCause = 'LogCauseWslcRefused'; LogEntryNext = 'LogNextWslcWords' }.GetEnumerator()) {
-        $text = Get-LogViewerText $field.Key
-        if ($text -cne (Get-ResourceValue $field.Value)) { throw "$($field.Key) was '$text'." }
+        # The fields of an entry reach UI Automation one after the other.
+        $text = Get-ResourceValue $field.Value
+        $null = Wait-ForUi { (Get-LogViewerText $field.Key) -ceq $text } "$($field.Key) in the entry that View logs opened"
     }
     Assert-NoSecretInWindow 'smoke-log-canary-7f3a' 'in the log viewer'
     Save-DetailsScreenshot 'log-viewer-entry'
