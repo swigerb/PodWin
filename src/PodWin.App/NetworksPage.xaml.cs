@@ -364,7 +364,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         activeRead = cancellation;
         var focusedRow = FocusedRowReveal.ItemWithFocus(NetworksList) as NetworkListItem;
         StopRowFocusReturn();
-        TraceRowFocus($"row={focusedRow is not null}", first: true);
+        TraceRowFocus(NetworksRead, $"row={focusedRow is not null}", first: true);
         // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.
         var before = interactions;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () => before = interactions);
@@ -420,11 +420,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var elapsed = Environment.TickCount64 - started;
             var step = RowFocusReturn.Next(
                 interactions != before, ContentDialogPresenter.IsShowing(root), index >= 0, place, elapsed);
-            TraceRowFocus($"{elapsed}ms,{place},{focused?.GetType().Name},listed={index >= 0},input={interactions - before},{step}");
+            TraceRowFocus(NetworksRead, $"{elapsed}ms,{place},{focused?.GetType().Name},listed={index >= 0},input={interactions - before},{step}");
             if (step == RowFocusStep.Stop)
                 StopRowFocusReturn();
             else if (step == RowFocusStep.Focus)
-                TraceRowFocus($"took={FocusRow(index)}");
+                TraceRowFocus(NetworksRead, $"took={FocusRow(index)}");
         }
     }
 
@@ -448,13 +448,13 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     }
 
     // Says how the focus came back, for the interface test. It holds no text of the page.
-    partial void TraceRowFocus(string step, bool first = false);
+    static partial void TraceRowFocus(Button read, string step, bool first = false);
 #if PODWIN_UI_SMOKE
-    partial void TraceRowFocus(string step, bool first)
+    static partial void TraceRowFocus(Button read, string step, bool first)
     {
-        var said = first ? "" : Microsoft.UI.Xaml.Automation.AutomationProperties.GetItemStatus(NetworksRead);
+        var said = first ? "" : Microsoft.UI.Xaml.Automation.AutomationProperties.GetItemStatus(read);
         if (said.Length < 1500)
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(NetworksRead, $"{said}{step}; ");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(read, $"{said}{step}; ");
     }
 #endif
 
