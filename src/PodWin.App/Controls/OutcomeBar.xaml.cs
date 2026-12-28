@@ -152,8 +152,9 @@ public sealed partial class OutcomeBar : UserControl
 
     /// <summary>
     /// The page changes the room of its result after the reveal ran out, as the Images page does with the cap of its
-    /// controls. The bar then brings the result into view again when the page says that its room changed
-    /// (<see cref="Reframe"/>) and when the page is back, for as long as the person has not taken over.
+    /// controls, and the Volumes page when the window shrinks. The bar then brings the result into view again when the page
+    /// says that its room changed (<see cref="Reframe"/>) and when the page is back, for as long as the person has not
+    /// taken over.
     /// </summary>
     public bool ReframesResult { get; set; }
 

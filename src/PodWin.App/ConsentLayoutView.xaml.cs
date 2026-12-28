@@ -63,9 +63,12 @@ internal sealed partial class ConsentLayoutView : UserControl
     internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];
 
     // The hint is what the person hears with the dialog that opens, so it is shown and not read again. The end of the text is a
-    // change that nothing else says: it is read once, by the helper that reads every other status line.
+    // change that nothing else says: it is read once, by the helper that reads every other status line. That second text is
+    // shorter, and it comes while the scroll that reached the end can still run. The line keeps the height of the hint, so that
+    // nothing under it moves and the end stays in view.
     internal void ShowReadToEnd(string text, bool announce = false)
     {
+        ReadToEndText.MinHeight = ReadToEndText.ActualHeight;
         ReadToEndText.Visibility = Visibility.Visible;
         if (announce)
             LiveText.Say(ReadToEndText, text);

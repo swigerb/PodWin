@@ -1449,7 +1449,8 @@ public sealed class ContainerResourceUsageLiveTests
             return result.Task;
         }
 
-        public void Complete(int call, IReadOnlyList<ContainerStatsSample> rows) => Result(call).TrySetResult(rows);
+        public void Complete(int call, IReadOnlyList<ContainerStatsSample> rows) =>
+            EndHere(() => Result(call).TrySetResult(rows));
 
         /// <summary>Ends when the reading is over, however it ended. It is what a close waits for in Core: the gate.</summary>
         public Task EndedAsync(int call) => Result(call).Task.ContinueWith(
@@ -1459,7 +1460,25 @@ public sealed class ContainerResourceUsageLiveTests
         {
             if (dropProof)
                 Owner.DropProof();
-            Result(call).TrySetException(new IOException("The reading failed."));
+            EndHere(() => Result(call).TrySetException(new IOException("The reading failed.")));
+        }
+
+        /// <summary>
+        /// Ends a reading so that the view model has handled it when this returns. A test can still be on a thread with
+        /// the synchronization context of xUnit, and there .NET queues what waits for the reading instead of running it.
+        /// </summary>
+        private static void EndHere(Action end)
+        {
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                end();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+            }
         }
 
         public async Task StartedAsync(int count)
