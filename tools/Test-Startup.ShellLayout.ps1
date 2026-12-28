@@ -422,7 +422,8 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
     $element = & $Find
     if ($element) {
         Scroll-ElementIntoView $element $Description
-        $element = & $Find
+        # A list that has just scrolled can leave its rows out of UI Automation for a moment.
+        $element = Wait-ForUiOptional $Find 3000
         if ($null -ne $element) { return $element }
         throw "$Description disappeared after scrolling it into the viewport."
     }
@@ -458,7 +459,7 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
         throw "$Description was not realized while stepping through its overview card."
     }
     Scroll-ElementIntoView $element $Description
-    $element = & $Find
+    $element = Wait-ForUiOptional $Find 3000
     if ($null -eq $element) {
         throw "$Description disappeared after scrolling it into the viewport."
     }
