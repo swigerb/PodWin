@@ -12,6 +12,18 @@ public sealed class ReleaseLimitContractTests
             WorkflowText.Load(workflow), StringComparison.Ordinal);
 
     [Fact]
+    public void AReleaseShowsItsUpdateSizeAndNeverWaitsForIt()
+    {
+        var release = WorkflowText.Load("release.yml");
+        var start = release.IndexOf("- name: Show what an update from the last release downloads", StringComparison.Ordinal);
+        Assert.True(start > release.IndexOf("name: release-store-package-${{ matrix.architecture }}", StringComparison.Ordinal));
+        var step = release[start..release.IndexOf("\n  performance:\n", start, StringComparison.Ordinal)];
+        Assert.Contains("continue-on-error: true", step, StringComparison.Ordinal);
+        Assert.Contains(@".\tools\Measure-StoreUpdate.ps1 -Previous $old[0].FullName -Package $new[0].FullName", step, StringComparison.Ordinal);
+        Assert.Contains(@"run: .\tools\Test-StoreUpdateSize.ps1", WorkflowText.Load("build-and-test.yml"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AReleaseStopsOnAnOutdatedDotNetBeforeItBuildsAnything()
     {
         const string check = @"run: .\tools\Test-DotNetSecurityUpdate.ps1";
