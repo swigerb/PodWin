@@ -32,23 +32,31 @@
                 <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceMedium}">
                     <TextBlock x:Name="ConsentText" x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
                                Style="{StaticResource BodyTextBlockStyle}" />
-                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}" RowSpacing="{StaticResource PodWinSpaceSmall}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Uid="SessionEventsSessionLabel" Style="{StaticResource PodWinCaptionStyle}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TargetName}"
-                                   Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Grid.Row="1" x:Uid="SessionEventsSessionIdLabel"
-                                   Style="{StaticResource PodWinCaptionStyle}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.TargetId}"
-                                   FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True" />
-                    </Grid>
+                    <!-- One line where both fit, so that large text leaves more room for the first row. -->
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                                      RowSpacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Uid="SessionEventsSessionLabel" Style="{StaticResource PodWinCaptionStyle}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TargetName}"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        </Grid>
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Uid="SessionEventsSessionIdLabel" Style="{StaticResource PodWinCaptionStyle}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TargetId}" VerticalAlignment="Center"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True"
+                                       TextWrapping="Wrap" />
+                        </Grid>
+                    </controls:WrapRow>
                     <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                           Visibility="{x:Bind local:SessionEventsDialog.Hidden(ViewModel.IsStreamWarningVisible), Mode=OneWay}">
                         <Grid.ColumnDefinitions>

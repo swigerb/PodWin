@@ -274,7 +274,8 @@ function Set-ScrolledToTop([string] $Id) {
     }
 }
 
-# What a person sees at the smallest window before any scrolling: the name and the values of the first row, whole. UI
+# What a person sees at the smallest window with nothing scrolled: the name and the values of the first row, whole. Earlier
+# steps have scrolled, so both scrolling areas go back to their top first. UI
 # Automation reports only the visible part of a text, so its height is compared with the height after a scroll to the row.
 function Assert-FirstRowWithoutScrolling([string] $ScrollId, [string] $ListId, [string] $Screenshot, [string] $Description) {
     Invoke-AtMinimumWindowSize {

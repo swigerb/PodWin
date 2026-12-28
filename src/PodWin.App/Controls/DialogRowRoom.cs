@@ -11,8 +11,8 @@ namespace PodWin.App.Controls;
 /// </summary>
 /// <remarks>
 /// The content is a grid with the status in the first row, the heading in the second, the lists in the third and, in a
-/// dialog that has it, what can wait in the fourth. Its height limit follows the window, the text above and below the table and the height of the first data row,
-/// and never the height that it has now, so it can't chase itself.
+/// dialog that has it, what can wait in the fourth. Its height limit follows the window, the text above and below the
+/// table and the height of the first data row, and never the height that it has now, so it can't chase itself.
 /// </remarks>
 internal sealed class DialogRowRoom
 {
