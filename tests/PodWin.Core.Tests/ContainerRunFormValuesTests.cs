@@ -347,6 +347,36 @@ public sealed class ContainerRunFormValuesTests
     }
 
     [Fact]
+    public async Task ApplyingAPresetNamesEachSavedValueThatWindowsCanNotDecryptAndAsksForItAgain()
+    {
+        var store = new MemoryPresetStore
+        {
+            Loaded = new([new RunPreset("db", new RunFormValues
+            {
+                Name = "db",
+                Environment = [new("MODE", new RunSecretText("dev")), new("DB_PASSWORD", null, Hidden: true), new("API_KEY", null, Hidden: true)]
+            }, IncludesHiddenValues: true)
+            {
+                UnreadableHiddenValues = System.Collections.Immutable.ImmutableSortedDictionary<int, string>.Empty.Add(1, "AAAA").Add(2, "BBBB")
+            }])
+        };
+        using var catalog = new RunPresetCatalog(store);
+        var model = Create(new RunFormServices { Presets = catalog });
+        await model.LoadPresetsAsync();
+        model.SelectedPreset = "db";
+
+        Assert.True(model.ApplySelectedPreset().Applied);
+
+        Assert.Equal(
+            T("ContainerRunPresetApplied", "db") + " " + T("ContainerRunPresetUndecryptable", "DB_PASSWORD, API_KEY"),
+            model.PresetMessage);
+        Assert.Equal("dev", model.EnvironmentValues[0].Value);
+        Assert.True(model.EnvironmentValues[1].Required);
+        Assert.True(model.EnvironmentValues[2].Required);
+        Assert.Contains(T("ContainerRunErrorEnvironmentValueRequired", "DB_PASSWORD"), model.ReviewHint, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ApplyingAPresetFillsInTheFormRunsNothingAndAsksAgainForAHiddenValueThatWasLeftOut()
     {
         var store = new MemoryPresetStore

@@ -89,8 +89,8 @@ PodWin keeps its data on this PC, in four places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
   you uninstall or reset PodWin. Your saved Run presets are there too, in
-  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
-  file isn't encrypted.
+  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and
+  Windows encrypts that value for your account on this PC.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
   virtual disk (VHDX), one more disk for each volume of the type **VHD** (in
   ``storage\volumes``), and an ownership record, ``owner-v2.json``. They stay when you
@@ -1098,9 +1098,14 @@ itself. Each problem is written beside its field, and the first one is also writ
   have a line break.
 * **Presets:** Save what is in the form under a name, and apply it later. You can keep up to
   50. Applying a preset fills in the form and runs nothing. A preset leaves out hidden values,
-  so you enter them again, unless you choose **Also save hidden values**. Then they are
-  written as plain text to a file that isn't encrypted. If PodWin can't use the presets file,
-  it keeps the file as it is and says so. **Start a new list** moves it aside.
+  so you enter them again, unless you choose **Also save hidden values**. Then
+  Windows encrypts them for your account on this PC. This protects them from other accounts
+  and in a copy of the file on another PC, but not from programs that run under your account.
+  If Windows can't decrypt a saved value, PodWin fills in the rest, names that value and asks
+  you to enter it again. PodWin 2.0.2 and earlier wrote these values as plain text. PodWin
+  still reads such a file and encrypts the values the next time you change any preset.
+  Those older versions can't use the new file and leave it alone. If PodWin can't use the
+  presets file, it keeps the file as it is and says so. **Start a new list** moves it aside.
 
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
@@ -2102,7 +2107,7 @@ Limits
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
   drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
   gives the folder. A restart policy can't be changed after the container is created, and a
-  preset can't hold a hidden value unless you choose to save it as plain text.
+  preset doesn't hold a hidden value unless you choose to save it.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration

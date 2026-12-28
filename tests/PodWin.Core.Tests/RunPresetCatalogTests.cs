@@ -221,14 +221,14 @@ public sealed class RunPresetCatalogTests
         var root = Path.Combine(Path.GetTempPath(), "podwin-catalog-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var first = new RunPresetCatalog(new JsonRunPresetStore(root));
+            var first = new RunPresetCatalog(new JsonRunPresetStore(root, new FakeHiddenValueProtector()));
             await first.LoadAsync(default);
             await first.SaveAsync("web", Values("w"), false, false, default);
             await first.RenameAsync("web", "Web server", default);
             await first.SaveAsync("db", Values("d"), false, false, default);
             await first.DeleteAsync("db", default);
 
-            var second = new RunPresetCatalog(new JsonRunPresetStore(root));
+            var second = new RunPresetCatalog(new JsonRunPresetStore(root, new FakeHiddenValueProtector()));
             await second.LoadAsync(default);
 
             Assert.Equal(["Web server"], second.Presets.Select(preset => preset.Name));
@@ -257,12 +257,12 @@ public sealed class RunPresetCatalogTests
                     new("DB_USER", new RunSecretText("admin"), Hidden: false, Required: true, License: new("EULA"), LicenseAccepted: true)
                 ]
             };
-            var first = new RunPresetCatalog(new JsonRunPresetStore(root));
+            var first = new RunPresetCatalog(new JsonRunPresetStore(root, new FakeHiddenValueProtector()));
             await first.LoadAsync(default);
             await first.SaveAsync("without", values, includeHiddenValues: false, replace: false, default);
             await first.SaveAsync("with", values, includeHiddenValues: true, replace: false, default);
 
-            var second = new RunPresetCatalog(new JsonRunPresetStore(root));
+            var second = new RunPresetCatalog(new JsonRunPresetStore(root, new FakeHiddenValueProtector()));
             await second.LoadAsync(default);
 
             foreach (var name in new[] { "without", "with" })

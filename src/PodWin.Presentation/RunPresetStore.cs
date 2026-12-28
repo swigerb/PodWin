@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using PodWin.Core;
@@ -7,7 +9,15 @@ namespace PodWin.Presentation;
 
 /// <summary>A named set of values for the Run form. Applying one fills in the form and runs nothing.</summary>
 /// <param name="IncludesHiddenValues">True when the saved file holds the values that the person marked as hidden.</param>
-public sealed record RunPreset(string Name, RunFormValues Values, bool IncludesHiddenValues = false);
+public sealed record RunPreset(string Name, RunFormValues Values, bool IncludesHiddenValues = false)
+{
+    /// <summary>
+    /// The saved hidden values that Windows can't decrypt here, by their position in the environment list, still encrypted as
+    /// the file has them. Each has no value in <see cref="Values"/>. A save writes them back, so they work again where they were
+    /// encrypted.
+    /// </summary>
+    public ImmutableSortedDictionary<int, string> UnreadableHiddenValues { get; init; } = ImmutableSortedDictionary<int, string>.Empty;
+}
 
 /// <summary>The limits that keep the presets file small and its names usable.</summary>
 public static class RunPresetLimits
@@ -60,13 +70,16 @@ public interface IRunPresetStore
 /// <summary>
 /// One JSON file beside <c>settings.json</c>, with its own schema version. A save writes a staging file and replaces the
 /// file in one step, under a lock, so a failure leaves the old file whole. A hidden value is left out unless the preset asks
-/// for it, and then the file holds it as plain text, which the form says.
+/// for it, and then the file holds it encrypted. Schema version 1, up to PodWin 2.0.2, held it as plain text. Such a file is
+/// read, and the next save encrypts it. An older PodWin reports a file of version 2 as newer and leaves it alone.
 /// </summary>
-public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
+public sealed class JsonRunPresetStore(string directoryPath, IHiddenValueProtector protector) : IRunPresetStore
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
+    private const int plainTextSchemaVersion = 1;
     public const string FileName = "run-presets.json";
     private readonly string path = Path.Combine(directoryPath, FileName);
+    private static readonly UTF8Encoding strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private static readonly JsonSerializerOptions options = new()
     {
@@ -96,7 +109,7 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
                 return Kept(RunPresetLoadNotice.Invalid);
 
             var file = document.RootElement.Deserialize<FileDto>(options);
-            return file is null ? Kept(RunPresetLoadNotice.Invalid) : new(Parse(file));
+            return file is null ? Kept(RunPresetLoadNotice.Invalid) : new(Parse(file, version));
         }
         catch (FileNotFoundException)
         {
@@ -122,16 +135,22 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
         if (presets.IsDefault)
             throw new ArgumentException("Use a materialized list of presets.", nameof(presets));
         Validate(presets);
-        var file = ToFile(presets);
         // The file that is written must be one that this store reads back, so a preset that the limits would refuse on the
         // next start is refused now.
+        FileDto file;
         try
         {
-            Parse(file);
+            file = ToFile(presets);
+            Parse(file, CurrentSchemaVersion);
         }
         catch (InvalidDataException)
         {
             throw new RunPresetsTooLargeException();
+        }
+        catch (CryptographicException exception)
+        {
+            // Nothing is written. A value that can't be encrypted is never saved in another form.
+            throw new IOException("Windows could not encrypt a hidden value, so the presets were not saved.", exception);
         }
 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(file, options);
@@ -187,7 +206,7 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
                 throw new ArgumentException("Use a distinct name of 1 to 64 characters for each preset.", nameof(presets));
     }
 
-    private static FileDto ToFile(ImmutableArray<RunPreset> presets) => new()
+    private FileDto ToFile(ImmutableArray<RunPreset> presets) => new()
     {
         SchemaVersion = CurrentSchemaVersion,
         Presets = [.. presets.Select(preset => new PresetDto
@@ -201,13 +220,16 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
                 Ports = [.. preset.Values.Ports.Select(port => new PortDto { HostPort = port.HostPort, ContainerPort = port.ContainerPort })],
                 WorkingDirectory = preset.Values.WorkingDirectory,
                 Restart = OrdinaryRestartPolicyNames.ToName(preset.Values.Restart),
-                Environment = [.. preset.Values.Environment.Select(variable => new EnvironmentDto
+                Environment = [.. preset.Values.Environment.Select((variable, index) => new EnvironmentDto
                 {
                     Name = variable.Name,
                     Hidden = variable.Hidden,
-                    // A hidden value is left out unless the person chose to save it. Required values and licenses belong to a
-                    // starter and are not saved.
-                    Value = variable.Hidden && !preset.IncludesHiddenValues ? null : variable.Value?.Reveal()
+                    // A hidden value is left out unless the person chose to save it, and then it is encrypted. Required values
+                    // and licenses belong to a starter and are not saved.
+                    Value = variable.Hidden ? null : variable.Value?.Reveal(),
+                    EncryptedValue = !variable.Hidden || !preset.IncludesHiddenValues ? null
+                        : variable.Value is { } value ? Encrypt(value)
+                        : preset.UnreadableHiddenValues.GetValueOrDefault(index)
                 })],
                 Mounts = [.. preset.Values.Mounts.Select(mount => new MountDto
                 {
@@ -221,7 +243,7 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
     };
 
     // Any structural problem makes the whole file "damaged". Dropping one preset quietly would lose data on the next save.
-    private static ImmutableArray<RunPreset> Parse(FileDto file)
+    private ImmutableArray<RunPreset> Parse(FileDto file, int version)
     {
         var dtos = file.Presets ?? [];
         if (dtos.Count > RunPresetLimits.MaximumPresets)
@@ -234,13 +256,16 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
             var name = RunPresetLimits.Normalize(dto?.Name);
             if (dto?.Values is not { } values || name != dto.Name || !names.Add(name!))
                 throw new InvalidDataException();
-            presets.Add(new(name!, ParseValues(values), dto.IncludesHiddenValues));
+            var unreadable = ImmutableSortedDictionary.CreateBuilder<int, string>();
+            var parsed = ParseValues(values, version, unreadable);
+            presets.Add(new(name!, parsed, dto.IncludesHiddenValues) { UnreadableHiddenValues = unreadable.ToImmutable() });
         }
 
         return presets.ToImmutable();
     }
 
-    private static RunFormValues ParseValues(ValuesDto values)
+    private RunFormValues ParseValues(
+        ValuesDto values, int version, ImmutableSortedDictionary<int, string>.Builder unreadable)
     {
         if (!OrdinaryRestartPolicyNames.TryParse(values.Restart ?? "no", out var restart) ||
             (values.Arguments?.Count ?? 0) > RunPresetLimits.MaximumArguments ||
@@ -257,17 +282,67 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
                 port is null ? throw new InvalidDataException() : new RunFormPort(Text(port.HostPort), Text(port.ContainerPort)))],
             WorkingDirectory = Text(values.WorkingDirectory),
             Restart = restart,
-            Environment = [.. (values.Environment ?? []).Select(variable => variable is null
+            Environment = [.. (values.Environment ?? []).Select((variable, index) => variable is null
                 ? throw new InvalidDataException()
                 : new RunFormEnvironmentValue(
                     Text(variable.Name, RunInputRules.MaximumEnvironmentNameLength),
-                    variable.Value is null ? null : new RunSecretText(Text(variable.Value, RunInputRules.MaximumEnvironmentValueLength)),
+                    ParseValue(variable, index, version, unreadable),
                     variable.Hidden))],
             Mounts = [.. (values.Mounts ?? []).Select(mount => mount is null || !Enum.TryParse<OrdinaryRunMountKind>(mount.Kind, out var kind) ||
                 !Enum.IsDefined(kind) || kind.ToString() != mount.Kind
                     ? throw new InvalidDataException()
                     : new RunFormMount(kind, Text(mount.Source), Text(mount.ContainerPath), mount.ReadOnly))]
         };
+    }
+
+    private RunSecretText? ParseValue(
+        EnvironmentDto variable, int index, int version, ImmutableSortedDictionary<int, string>.Builder unreadable)
+    {
+        // Each version has one place for a hidden value. A file that uses the other one isn't what PodWin wrote.
+        if (variable.EncryptedValue is not null && (version == plainTextSchemaVersion || !variable.Hidden) ||
+            variable.Value is not null && variable.Hidden && version != plainTextSchemaVersion)
+            throw new InvalidDataException();
+        if (variable.EncryptedValue is not { } encrypted)
+            return variable.Value is null
+                ? null
+                : new RunSecretText(Text(variable.Value, RunInputRules.MaximumEnvironmentValueLength));
+        if (Decrypt(encrypted) is { } value)
+            return value;
+        unreadable.Add(index, encrypted);
+        return null;
+    }
+
+    private string Encrypt(RunSecretText value)
+    {
+        // The limits are checked before the value is encrypted, because nobody can check them afterwards.
+        var bytes = strictUtf8.GetBytes(Text(value.Reveal(), RunInputRules.MaximumEnvironmentValueLength));
+        try
+        {
+            return Convert.ToBase64String(protector.Protect(bytes));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    // Null when the value can't be had back. Then the rest of the preset still works and the form asks for this one.
+    private RunSecretText? Decrypt(string encrypted)
+    {
+        byte[]? bytes = null;
+        try
+        {
+            bytes = protector.Unprotect(Convert.FromBase64String(encrypted));
+            return bytes is null ? null : new RunSecretText(Text(strictUtf8.GetString(bytes), RunInputRules.MaximumEnvironmentValueLength));
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidDataException)
+        {
+            return null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 
     private static string Text(string? value, int maximum = RunPresetLimits.MaximumTextLength) =>
@@ -307,6 +382,7 @@ public sealed class JsonRunPresetStore(string directoryPath) : IRunPresetStore
     {
         public string? Name { get; set; }
         public string? Value { get; set; }
+        public string? EncryptedValue { get; set; }
         public bool Hidden { get; set; }
     }
 

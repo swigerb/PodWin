@@ -147,7 +147,8 @@ internal static partial class AppServices
                 .Select(path => path!)));
         services.AddSingleton<IRunFolderChecker>(_ => new WindowsRunFolderChecker(storagePaths.OwnFolders()));
         services.AddSingleton<IHostPortReader, WindowsHostPortReader>();
-        services.AddSingleton<IRunPresetStore>(_ => new JsonRunPresetStore(storagePaths.SettingsDirectory));
+        services.AddSingleton<IRunPresetStore>(_ => new JsonRunPresetStore(
+            storagePaths.SettingsDirectory, new WindowsHiddenValueProtector()));
         services.AddSingleton<IRunEnvironmentFileStore>(_ => new PrivateRunEnvironmentFiles(storagePaths.RunFilesDirectory));
         services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
             provider.GetRequiredService<PodWinChannelCapabilities>(),

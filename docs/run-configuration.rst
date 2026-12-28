@@ -219,7 +219,12 @@ A preset is the content of the form under a name. ``run-presets.json`` is one fi
 1 to 64 characters, and is limited in size. A save writes a staging file and replaces the
 file atomically. A damaged or newer file is kept as it is and reported, never replaced, and
 only **Start a new list** moves it aside. A hidden value is left out unless **Also save
-hidden values** is chosen, and the form warns that the file is not encrypted. The list in
+hidden values** is chosen. Then ``EncryptedValue`` holds it, encrypted with Windows data
+protection (DPAPI) for the current user, which doesn't protect it from programs that run as
+that user. Schema version 1, up to PodWin 2.0.2, held it as plain text in ``Value``. Version 2
+reads such a file and encrypts it on the next save, and an older PodWin reports a version 2
+file as newer and leaves it alone. A value that can't be decrypted is named and asked for
+again, and its encrypted text stays in the file until the preset is replaced. The list in
 memory holds exactly what the file holds, so a preset that is applied in the form where it was
 saved gives the same result as after a restart: the hidden value is not handed to the store
 and does not come back. A preset that leaves a hidden value out is applied with that value

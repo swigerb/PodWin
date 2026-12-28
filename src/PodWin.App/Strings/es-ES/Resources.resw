@@ -8279,6 +8279,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Se cambió el nombre del valor preestablecido a «{0}».</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Se eliminó el valor preestablecido «{0}».</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Se rellenó el formulario con el valor preestablecido «{0}». No se ejecutó nada.</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>Windows no puede descifrar estos valores ocultos guardados: {0}. Escríbalos de nuevo.</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Escriba un nombre de 1 a 64 caracteres, sin caracteres de control.</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Otro valor preestablecido ya tiene este nombre.</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>Puede guardar hasta 50 valores preestablecidos. Elimine uno primero.</value></data>
@@ -8351,7 +8352,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Nombre del valor preestablecido</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Nombre del valor preestablecido</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Guardar también los valores ocultos</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Los valores ocultos no se incluyen en los valores preestablecidos. Si los guarda, se escriben como texto sin formato en un archivo que no está cifrado.</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Los valores ocultos no se incluyen en los valores preestablecidos. Si los guarda, Windows los cifra para su cuenta en este PC. Los programas que se ejecutan con su cuenta pueden descifrarlos de todos modos.</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Aplicar</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Guardar</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Cambiar nombre</value></data>
