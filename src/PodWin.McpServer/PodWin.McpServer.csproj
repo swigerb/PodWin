@@ -21,7 +21,9 @@
     <ProjectReference Include="..\PodWin.Core\PodWin.Core.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(PublishMcpSidecar)' == 'true'">
-    <Content Include="..\..\LICENSE;..\..\NOTICE;..\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt"
+    <Content Include="..\..\LICENSE;..\..\NOTICE" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The Store package already carries this file in Assets, where the App opens it. -->
+    <Content Include="..\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt" Condition="'$(PodWinChannel)' != 'Store'"
              Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

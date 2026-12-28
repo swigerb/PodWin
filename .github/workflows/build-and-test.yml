@@ -54,6 +54,9 @@ jobs:
       - name: Prove the performance calculation rejects failed runs
         if: matrix.architecture == 'x64'
         run: .\tools\Test-PerformanceMeasurement.ps1
+      - name: Prove the size limit and the .NET check refuse bad input
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-ReleaseLimits.ps1
       - name: Restore NuGet packages cache
         id: nuget_cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -510,6 +513,7 @@ jobs:
           if ($packages.Count -ne 1) { throw "Expected one Store package; found $($packages.Count)." }
           .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
+          .\tools\Test-StorePackageSize.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           Copy-Item -LiteralPath $packages[0].FullName -Destination "$env:STORE_ROOT\input"
       - name: Prove Store gate rejects payload regressions
         if: matrix.architecture == 'x64'

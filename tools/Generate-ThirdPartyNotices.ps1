@@ -102,7 +102,7 @@ This conservative inventory includes all restored App NuGet dependencies,
 including build-only inputs; inclusion does not imply every package ships.
 It additionally includes the self-contained .NET runtime and Windows SDK
 projection pack, which the package-level tool does not enumerate.
-Windows App SDK runtime NOTICE.txt and component notices are included below.
+Windows App SDK NOTICE.txt and component notices are included below.
 Original upstream legal terms follow; email addresses and machine-local paths
 are deterministically omitted.
 '@)
@@ -222,7 +222,7 @@ are deterministically omitted.
             $sections.Add("===== .NET self-contained runtime $version / THIRD-PARTY-NOTICES.TXT =====`n`n" + $runtimeLegal.Notices)
         }
     }
-    foreach ($required in 'Microsoft.WindowsAppSDK.Runtime', 'Microsoft.WindowsAppSDK.WinUI') {
+    foreach ($required in 'Microsoft.WindowsAppSDK.Base', 'Microsoft.WindowsAppSDK.WinUI') {
         $package = @($packages | Where-Object PackageId -EQ $required)
         if ($package.Count -ne 1) { throw "Required runtime notices package missing: $required" }
         $directory = Find-Package $package[0].PackageId $package[0].PackageVersion

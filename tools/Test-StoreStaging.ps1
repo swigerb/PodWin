@@ -140,6 +140,7 @@ try {
             $machine = if ($Architecture -eq 'x64') { [byte[]]@(0x64, 0x86) } else { [byte[]]@(0x64, 0xAA) }
             $pe[68] = $machine[0]; $pe[69] = $machine[1]
             foreach ($name in 'PodWin.exe', 'PodWin.McpServer.exe', 'Microsoft.ui.xaml.dll', 'coreclr.dll') { $entries[$name] = $pe }
+            foreach ($language in 'de-DE', 'en-US', 'es-ES', 'fr-FR', 'ja-JP') { $entries["$language/Microsoft.ui.xaml.dll.mui"] = [byte[]]@(1) }
             foreach ($entry in $entries.GetEnumerator()) {
                 $stream = $zip.CreateEntry($entry.Key).Open()
                 try { $stream.Write($entry.Value, 0, $entry.Value.Length) }

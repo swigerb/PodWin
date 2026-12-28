@@ -100,7 +100,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <!-- Only the parts that PodWin uses. The whole Microsoft.WindowsAppSDK also ships AI, search and widgets (#400). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
     <PackageReference Include="Microsoft.WSL.Containers" />
     <PackageReference Include="Velopack" Condition="'$(PodWinChannel)' == 'Direct'" />
@@ -147,6 +149,15 @@
     <ItemGroup>
       <_PodWinApprovedLocaleResource Include="Strings\%(PodWinApprovedLocale.Identity)\**\*.resw" />
       <PRIResource Include="@(_PodWinApprovedLocaleResource)" />
+    </ItemGroup>
+  </Target>
+  <!-- WinUI brings its own texts in 86 languages. Keep every region of the languages that PodWin offers (#401). -->
+  <Target Name="RemoveOtherWinUILanguages" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <PropertyGroup>
+      <_PodWinLanguages>$([System.Text.RegularExpressions.Regex]::Replace('$(PodWinApprovedLocales)', '-\w+', '').Replace(';', '|'))</_PodWinLanguages>
+    </PropertyGroup>
+    <ItemGroup>
+      <None Remove="@(None)" Condition="'%(Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '(?i)^($(_PodWinLanguages))-'))" />
     </ItemGroup>
   </Target>
   <Target Name="IncludePodWinPseudoLocale" BeforeTargets="PrepareForBuild" DependsOnTargets="GeneratePodWinPseudoLocale" Condition="'$(Configuration)' == 'NativeSmoke'">
