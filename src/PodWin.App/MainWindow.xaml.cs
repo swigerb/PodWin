@@ -497,7 +497,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             () => settingsReady && !busy && viewModel.Environment is not null,
             () => viewModel.Environment?.Sessions ?? [],
             target => sessionFlyout.ConnectAsync(target),
-            () => connectedSession is not null,
+            () => viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null,
             page => navigation.NavigateCommand.Execute(page),
             () => ContentFrame.Content,
             RefreshAsync,

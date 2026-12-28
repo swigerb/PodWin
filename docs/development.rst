@@ -835,6 +835,7 @@ be on screen, and then says ``FailureCaptureSkipped``. ``-ContainerRun`` holds t
 (``Resume-FailureCapture``) as soon as a scan of the window (``Assert-NoSecretInWindow``, after
 each typing) finds the value in no text of UI Automation. The box shows only bullets, as in the
 captures that a success saves, so a failure after the scan is captured.
+
 The ``Performance`` workflow measures the Store smoke build on hosted x64 and ARM64 runners:
 the time from the start of the process to the first usable window, the first visit to
 **Images**, and one refresh of 1,000 containers and 1,000 images from the fake runtime. PodWin
