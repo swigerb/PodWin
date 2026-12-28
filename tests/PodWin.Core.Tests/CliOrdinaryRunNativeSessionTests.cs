@@ -351,7 +351,27 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
         Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, failed.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.Unclassified, failed.Failure);
         Assert.DoesNotContain(secret, failed.ToString(), StringComparison.Ordinal);
-        Assert.Equal("WSLc exited with code 1. boom [argument]", failed.WslcMessage);
+        Assert.Equal("boom [argument]", failed.WslcMessage);
+    }
+
+    [Theory]
+    [InlineData("the network web is missing\r\nError code: E_FAIL", "the network web is missing Error code: E_FAIL")]
+    [InlineData(" \r\n", null)]
+    [InlineData("", null)]
+    public async Task OnlyTheWordsOfWslcAreShownAsItsWords(string output, string? said)
+    {
+        var runner = new FakeRunner { Answer = _ => new CommandResult(1, "", output) };
+        var plan = new OrdinaryContainerRunPlan(
+            target, imageName, "sha256:" + digest, "run-337", [],
+            ImmutableArray<OrdinaryRunPort>.Empty, OrdinaryRunRoute.Cli, restart: OrdinaryRestartPolicy.Always);
+
+        var failed = await OrdinaryContainerRunExecutor.RunAsync(
+            plan, OrdinaryRunQualification.Qualified,
+            () => Session(runner, images: [new OrdinaryNativeImage(imageName, digest)]),
+            TimeProvider.System, CancellationToken.None);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, failed.Outcome);
+        Assert.Equal(said, failed.WslcMessage);
     }
 
     private void AssertNoFileLeft() =>

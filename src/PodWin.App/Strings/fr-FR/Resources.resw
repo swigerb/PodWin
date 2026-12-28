@@ -8102,6 +8102,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>ID de conteneur : {0}.</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Afficher dans Conteneurs</value></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Code d’erreur : {0}.</value></data>
+  <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>Message de WSLc : {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Le code de sortie 0 signifie que la commande s’est terminée sans erreur. Une image qui démarre un shell s’arrête aussitôt, car l’exécution ne lui fournit pas de terminal.</value></data>
   <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>Un port hôte est déjà utilisé.</value></data>
   <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin n’a pas pu vérifier si un conteneur est resté. Recherchez ce nom dans Conteneurs.</value></data>

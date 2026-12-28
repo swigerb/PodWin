@@ -2,10 +2,11 @@ using System.Collections.Immutable;
 using System.Xml.Linq;
 using PodWin.App;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.Core.Tests;
 
-// #357: a Run that fails says at which step, what is known about a container, and nothing that WSLc wrote.
+// #357: a Run that fails says at which step, what is known about a container, and what WSLc said about it without the private parts.
 public sealed class ContainerRunFailureTests : IDisposable
 {
     private const string name = "alpine-test";
@@ -44,6 +45,11 @@ public sealed class ContainerRunFailureTests : IDisposable
     [InlineData("E_FAIL", 0x80004005L)]
     [InlineData("ERROR_DISK_FULL", 0x80070070L)]
     [InlineData("ERROR_TIMEOUT", 0x800705B4L)]
+    [InlineData("E_ABORT", 0x80004004L)]
+    [InlineData("E_OUTOFMEMORY", 0x8007000EL)]
+    [InlineData("ERROR_NOT_FOUND", 0x80070490L)]
+    [InlineData("ERROR_PIPE_NOT_CONNECTED", 0x800700E9L)]
+    [InlineData("HCS_E_CONNECTION_TIMEOUT", 0x80370109L)]
     [InlineData("RPC_E_DISCONNECTED", 0x80010108L)]
     [InlineData("0x8004060b", 0x8004060BL)]
     [InlineData("0x80040615", 0x80040615L)]
@@ -62,6 +68,9 @@ public sealed class ContainerRunFailureTests : IDisposable
     [InlineData(0L, OrdinaryContainerRunOutcome.CreateFailed, null)]
     [InlineData(0x80004005L, OrdinaryContainerRunOutcome.CreateFailed, "0x80004005")]
     [InlineData(0x800705B4L, OrdinaryContainerRunOutcome.Unknown, "0x800705B4")]
+    [InlineData(0x80004004L, OrdinaryContainerRunOutcome.Unknown, "0x80004004")]
+    [InlineData(0x800700E9L, OrdinaryContainerRunOutcome.Unknown, "0x800700E9")]
+    [InlineData(0x80370109L, OrdinaryContainerRunOutcome.Unknown, "0x80370109")]
     [InlineData(0x80010108L, OrdinaryContainerRunOutcome.Unknown, "0x80010108")]
     public async Task ACreateThatMayStillFinishIsUnknownAndACodeIsShownOnlyWhenWslcGaveOne(
         long hresult, OrdinaryContainerRunOutcome outcome, string? shown)
@@ -200,7 +209,7 @@ public sealed class ContainerRunFailureTests : IDisposable
         {
         }
 
-        Assert.Equal(unclassified, result);
+        Assert.Equal(unclassified with { WslcMessage = NativeSmokeRuntime.RunWslcText }, result);
         Assert.Equal(expected, ContainerRunTrace.Of(result, name, before, after).State);
     }
 
@@ -260,6 +269,52 @@ public sealed class ContainerRunFailureTests : IDisposable
         Assert.StartsWith(T("ContainerRunOutcomeRefusedSettingsMessage"), report.Detail, StringComparison.Ordinal);
         Assert.False(report.MayHaveChanged);
     }
+
+    // ---- what WSLc said -------------------------------------------------------------------------------------------------------
+
+    // The result and the log have the words of WSLc whole, with the real path and ID, without the values, the arguments and credentials.
+    [Theory]
+    [InlineData(OrdinaryRunRoute.Sdk)]
+    [InlineData(OrdinaryRunRoute.Cli)]
+    public async Task TheResultTheStarterBannerAndTheLogSayWhatWslcSaidAndNoValueOrArgument(OrdinaryRunRoute route)
+    {
+        const string wslc = @"mount C:\Data\web failed for 5f2c9d10-7a41 {0}";
+        var plan = new OrdinaryContainerRunPlan(
+            new RuntimeSession(70, "PodWin"), "docker.io/library/alpine:latest", "sha256:" + new string('a', 64), name,
+            ["canary-argument"], ImmutableArray<OrdinaryRunPort>.Empty, route,
+            environment: [new("MODE", new("canary-plain"), Hidden: false), new("TOKEN", new("canary-hidden"), Hidden: true)],
+            restart: route == OrdinaryRunRoute.Cli ? OrdinaryRestartPolicy.Always : OrdinaryRestartPolicy.No);
+        var cause = new IOException(
+            wslc + "\r\nMODE=canary-plain, canary-plain canary-hidden canary-argument https://me:canary-credential@example.invalid/", unspecified);
+
+        using var log = PodWinLog.Create(directory, new("9.8.7", "X64", 26300));
+
+        var result = await OrdinaryContainerRunExecutor.RunAsync(plan, OrdinaryRunQualification.Qualified,
+            () => RunLogging.Observe(new RefusingSession(
+                plan, new(OrdinaryContainerRunFailure.Unclassified, unspecified, cause)), plan, log.Operations),
+            TimeProvider.System, default);
+        log.Operations.RunFinished(result);
+        log.Dispose();
+
+        var report = ContainerRunOutcomePresenter.Report(LocalizationTests.English, result);
+        var banner = StarterLaunchOutcome.For(LocalizationTests.English, new(
+            StarterLaunchExit.RunNotStarted, null!, plan.Target, InventoryRefresh.Succeeded,
+            Run: new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.Refreshed)))!;
+        Assert.All([report.Detail, banner.Report.Detail], shown =>
+        {
+            Assert.Contains(Environment.NewLine + "WSLc said: " + wslc, shown, StringComparison.Ordinal);
+            Assert.EndsWith(result.WslcMessage!, shown, StringComparison.Ordinal);
+            Assert.DoesNotContain("canary", shown, StringComparison.Ordinal);
+        });
+        var written = string.Concat(Directory.GetFiles(directory).Select(File.ReadAllText));
+        Assert.Contains("failed for 5f2c9d10-7a41", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("canary", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AResultWithoutWordsOfWslcDoesNotNameThem() =>
+        Assert.DoesNotContain("WSLc said", ContainerRunOutcomePresenter.Report(LocalizationTests.English, unclassified).Detail,
+            StringComparison.Ordinal);
 
     // ---- diagnostics ----------------------------------------------------------------------------------------------------------
 
@@ -329,11 +384,12 @@ public sealed class ContainerRunFailureTests : IDisposable
             "ContainerRunOutcomeMayBeCreatedTitle", "ContainerRunOutcomeCreateReportedErrorMessage", "ContainerRunOutcomeTraceNew",
             "ContainerRunOutcomeTraceOlder", "ContainerRunOutcomeTraceNone", "ContainerRunOutcomeTraceNotRead",
             "ContainerRunOutcomeStartPortConflictReason", "ContainerRunOutcomeExitedQuicklyZeroReason",
-            "ContainerRunResultViewInContainers", "ContainerRunErrorNameInUse"
+            "ContainerRunResultViewInContainers", "ContainerRunErrorNameInUse", "ContainerRunOutcomeWslcSaid"
         ];
 
         Assert.All(keys, key => Assert.False(string.IsNullOrWhiteSpace(values[key]), key));
         Assert.Contains("{0}", values["ContainerRunOutcomeErrorCode"], StringComparison.Ordinal);
+        Assert.EndsWith("{0}", values["ContainerRunOutcomeWslcSaid"], StringComparison.Ordinal);
     }
 
     private static async Task<(ContainerRunFlowResult Flow, int Runs, int Refreshes)> RunFlowAsync(
