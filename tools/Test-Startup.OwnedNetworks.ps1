@@ -77,6 +77,8 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint); Copy=$([bool]$copyButton)")
         throw 'The owned network row did not expose its endpoints and Copy ID buttons.'
     }
+    # The row has only just opened, and its button has no place before the next layout.
+    $null = Wait-InViewport { By-Id $endpointId } "$Theme network endpoints button" -PreserveFocus
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle "$Theme network endpoints button"
     Assert-VisibleBounds $endpoint $NetworkList.Current.BoundingRectangle "$Theme network endpoints button in results list"
     $endpointsLabel = Wait-InViewport {
@@ -535,42 +537,165 @@ function Set-NetworkCreateToggle([string] $Id, [bool] $On) {
     if ($isOn -ne $On) { $pattern.Toggle() }
 }
 
-# One value, one message: the same text beside the field and next to Review, and Review stays off.
-function Assert-NetworkCreateMessage([string] $FieldId, [string] $Value, [string] $MessageId, [string] $Message, [string] $Label) {
-    Set-NetworkCreateField $FieldId $Value
-    foreach ($id in $MessageId, 'NetworkCreateReviewHint') {
-        $null = Wait-ForUi { Test-NetworkCreateText $id $Message } "the $Label message in $id"
+# How often a form shows a text. Every element is looked at, in view or not, because a second copy that is scrolled away is
+# still a second copy.
+function Get-FormTextCount([string] $DialogId, [string] $Text) {
+    $dialog = Wait-ForUi { By-Id $DialogId } "the $DialogId form"
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text),
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Text))
+    $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition).Count
+}
+
+# How high the visible part of an element in a form is, or 0 while none of it shows.
+function Get-FormVisibleHeight([string] $ScrollId, [string] $Id) {
+    $viewer = By-Id $ScrollId
+    $element = By-Id $Id
+    if ($viewer -and $element -and
+        (Test-VisibleBounds $element $viewer.Current.BoundingRectangle -UseRoundingTolerance)) {
+        $element.Current.BoundingRectangle.Height
+    } else { 0.0 }
+}
+
+# How high an element in a form is as a whole. UI Automation reports only the visible part, so the form is scrolled in small
+# steps, up for an element that may be cut off at the top and down for one that may be cut off at the bottom, until that
+# edge of the element is clear of the edge of the form or the form is at its end.
+function Measure-FormWholeHeight([string] $ScrollId, [string] $Id, [ValidateSet('Up', 'Down')] [string] $Way) {
+    $step = 16 * (Get-NativeScale).Rasterization
+    $highest = 0.0
+    foreach ($attempt in 1..150) {
+        $viewer = Wait-ForUi { By-Id $ScrollId } "the scrolling part $ScrollId"
+        $view = $viewer.Current.BoundingRectangle
+        $height = Get-FormVisibleHeight $ScrollId $Id
+        $highest = [Math]::Max($highest, $height)
+        if ($height -gt 0) {
+            $element = Wait-ForUi { By-Id $Id } "$Id while the form is measured"
+            $bounds = $element.Current.BoundingRectangle
+            if ($Way -eq 'Up' -and $bounds.Top -gt $view.Top + 1) { return $highest }
+            if ($Way -eq 'Down' -and $bounds.Bottom -lt $view.Bottom - 1) { return $highest }
+        }
+        $scroll = $null
+        if (-not $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -or
+            -not $scroll.Current.VerticallyScrollable) { return $highest }
+        $percent = $scroll.Current.VerticalScrollPercent
+        if (($Way -eq 'Up' -and $percent -le 0.01) -or ($Way -eq 'Down' -and $percent -ge 99.99)) { return $highest }
+        $range = $view.Height * (100 / $scroll.Current.VerticalViewSize - 1)
+        $change = 100 * $step / $range
+        $next = if ($Way -eq 'Up') { $percent - $change } else { $percent + $change }
+        $scroll.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll, [Math]::Min(100, [Math]::Max(0, $next)))
+        Start-Sleep -Milliseconds 120
     }
+    throw "The whole height of $Id could not be measured."
+}
+
+# A field that is refused, in any of the three forms. The reason is shown once, beside the field, and the help of the field
+# gives way to it. The line next to Review names the field, and its link goes there from anywhere in the form: the focus is
+# put on Cancel first and the form is scrolled away from the field, the link is chosen, and then the field has the focus and
+# lies wholly in view with its reason. Only where the two are taller than the form, as measured, is the whole reason enough.
+# $FormPrefix is NetworkCreate, VolumeCreate or NetworkAttach.
+function Assert-FormFieldRefused(
+    [string] $FormPrefix, [string] $Field, [string] $Message, [string] $LabelKey, [string] $Label) {
+    $fieldId = "$FormPrefix$Field"
+    $errorId = "${fieldId}Error"
+    $hintId = "${FormPrefix}ReviewHint"
+    $linkId = "${FormPrefix}ReviewLink"
+    $scrollId = "${FormPrefix}Scroll"
+    $hint = Get-NetworkCreateText 'FormReviewHintField' @((Get-NetworkCreateText $LabelKey))
+    $linkName = Get-NetworkCreateText 'FormReviewLinkName' @((Get-NetworkCreateText $LabelKey))
+    $null = Wait-ForUi { Test-NetworkCreateText $hintId $hint } "the line next to Review that names the field of the $Label"
+    $null = Wait-ForUi {
+        $element = By-Id $errorId
+        if ($element -and $element.Current.Name -ceq $Message) { $element }
+    } "the $Label message in $errorId"
+    $count = Get-FormTextCount "${FormPrefix}Dialog" $Message
+    if ($count -ne 1) { throw "The $Label message was shown $count times in the form, not once." }
+    if (By-Id "${fieldId}Help") { throw "The help of $fieldId was still shown beside its message for the $Label." }
+
+    # The last move of the message that has just appeared is over before the form is scrolled away from it.
+    Start-Sleep -Milliseconds 600
+    $cancel = Wait-ForUi { By-Id 'CloseButton' } "Cancel in the form of the $Label"
+    $cancel.SetFocus()
+    Assert-FocusedId 'CloseButton' "the focus on Cancel before the link of the $Label"
+    $viewer = Wait-ForUi { By-Id $scrollId } "the scrolling part of the form of the $Label"
+    $scroll = $null
+    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $away = if ($scroll.Current.VerticalScrollPercent -gt 50) { 0 } else { 100 }
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $away)
+    }
+    $link = Wait-ForUi {
+        $element = By-Id $linkId
+        if ($element -and $element.Current.Name -ceq $linkName) { $element }
+    } "the link to the field of the $Label"
+    Assert-VisibleBounds $link $window.Current.BoundingRectangle "the link to the field of the $Label"
+    $link.SetFocus()
+    Assert-FocusedId $linkId "the link of the $Label takes the focus"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    Assert-FocusWithin $fieldId "the field of the $Label after its link"
+    $null = Wait-ForUi { (Get-FormVisibleHeight $scrollId $errorId) -gt 0 } "the reason of the $Label in view after the link"
+    # It has to stay there: a scroll that comes late must not carry the reason out of view again.
+    Start-Sleep -Milliseconds 1000
+    $viewer = Wait-ForUi { By-Id $scrollId } "the scrolling part of the form of the $Label after the link"
+    $viewHeight = $viewer.Current.BoundingRectangle.Height
+    $reveal = Get-UiDiagnosticValue { $viewer.Current.ItemStatus }
+    $reasonShown = Get-FormVisibleHeight $scrollId $errorId
+    $fieldShown = Get-FormVisibleHeight $scrollId $fieldId
+    $scroll = $null
+    $canScroll = $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable
+    $place = if ($canScroll) { $scroll.Current.VerticalScrollPercent }
+    $reasonWhole = Measure-FormWholeHeight $scrollId $errorId 'Down'
+    $fieldWhole = Measure-FormWholeHeight $scrollId $fieldId 'Up'
+    if ($canScroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $place) }
+    $heights = "field $fieldShown of $fieldWhole, reason $reasonShown of $reasonWhole, form $viewHeight pixels. $reveal"
+    if ($reasonShown -le 0 -or $reasonShown -lt $reasonWhole - 2) {
+        throw "The whole reason of the $Label was not in view after the link: $heights"
+    }
+    # The field and its reason are 4 DIP apart.
+    $together = $fieldWhole + $reasonWhole + 4 * (Get-NativeScale).Rasterization
+    if ($fieldWhole -le 0 -or ($fieldShown -lt $fieldWhole - 2 -and $together -lt $viewHeight - 2)) {
+        throw "The field of the $Label was not wholly in view with its reason after the link: $heights"
+    }
+}
+
+# One value, one message: the reason beside the field, its name next to Review, and Review stays off.
+function Assert-NetworkCreateMessage(
+    [string] $FieldId, [string] $Value, [string] $Message, [string] $LabelKey, [string] $Label) {
+    Set-NetworkCreateField $FieldId $Value
+    Assert-FormFieldRefused 'NetworkCreate' $FieldId.Substring('NetworkCreate'.Length) $Message $LabelKey $Label
     $null = Wait-ForUi { Test-NetworkCreateReview $false } "Review disabled for the $Label"
 }
 
 function Assert-NetworkCreateRefusals([string] $Trace) {
     $nameError = 'NetworkCreateNameError'
     Open-NetworkCreateForm
-    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'taken name'
-    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'name that WSLc keeps'
-    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'FormLabelNetworkName' 'taken name'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'FormLabelNetworkName' 'name that WSLc keeps'
+    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'FormLabelNetworkName' 'name that starts with a hyphen'
     Save-DetailsScreenshot 'network-create-refused'
     Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
     $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled for a valid name'
     $null = Wait-ForUi { -not (By-Id $nameError) -and -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear for a valid name'
 
     Expand-NetworkCreateAdvanced
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'subnet with host bits'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'FormLabelSubnet' 'subnet with host bits'
     Save-DetailsScreenshot 'network-create-invalid-subnet'
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'subnet that is no address'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'FormLabelSubnet' 'subnet that is no address'
     Set-NetworkCreateField 'NetworkCreateSubnet' '10.20.0.0/24'
-    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' 'NetworkCreateGatewayError' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'gateway outside the subnet'
+    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'FormLabelGateway' 'gateway outside the subnet'
     Set-NetworkCreateField 'NetworkCreateGateway' ''
-    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'IPv6 subnet without IPv6'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'FormLabelSubnet' 'IPv6 subnet without IPv6'
     Set-NetworkCreateField 'NetworkCreateSubnet' ''
-    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' 'NetworkCreateOptionsError' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'driver option without an equals sign'
+    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'FormLabelDriverOptions' 'driver option without an equals sign'
     Set-NetworkCreateField 'NetworkCreateOptions' ''
     $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled again once every field is valid'
     $null = Wait-ForUi { -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear once every field is valid'
     Close-NetworkCreateForm
     Assert-Calls 0 $Trace
-    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option beside the field and next to Review, and dispatched nothing.'
+    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option once beside the field, led to each field from the link next to Review, and dispatched nothing.'
 }
 
 # At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
@@ -580,14 +705,17 @@ function Assert-NetworkCreateFormFitsTheWindow {
     Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
     Expand-NetworkCreateAdvanced
     Set-NetworkCreateField 'NetworkCreateOptions' 'broken'
-    $message = Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)
-    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $message } 'the reason that Review is off in the Create network form'
+    Assert-FormFieldRefused 'NetworkCreate' 'Options' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) `
+        'FormLabelDriverOptions' 'driver option without an equals sign at 900 x 640'
     $bounds = $window.Current.BoundingRectangle
-    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReview', 'CloseButton') {
+    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReviewLink', 'NetworkCreateReview', 'CloseButton') {
         $element = Wait-ForUi { By-Id $id } "$id in the Create network form"
         Assert-VisibleBounds $element $bounds "the Create network form's $id"
     }
     Save-DetailsScreenshot 'network-create-form-minimum'
+    Set-NetworkCreateField 'NetworkCreateOptions' ''
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'FormLabelSubnet' 'subnet with host bits at 900 x 640'
+    Save-DetailsScreenshot 'network-create-invalid-subnet-minimum'
     Close-NetworkCreateForm
     Write-Host 'PASS: at 900 x 640 the Create network form shows why Review is off, with Review and Cancel, wholly inside the window.'
 }
@@ -765,6 +893,125 @@ function Assert-NetworkCreateJourney([string] $TraceAfterDelete) {
 # Connect and Disconnect. Both start from a network: from its actions menu, and Disconnect also from its endpoint list. A
 # dialog lists the containers of the session, a review follows, and only a confirmed review dispatches a command, once.
 # NativeSmokeNetworkAttachTests pins every trace below on the same fake and the same services.
+# Where Networks leaves its list at the smallest window, in three cases that are checked by themselves: the first open, a
+# refresh with the focus in a row, and a dialog that closes. Each one prints its offset, viewport, scrollable height and row,
+# so that a list that kept its scroll position is told apart from a layout that cuts a row off. UI Automation can report only
+# the visible part of a row, so a row is whole when its height is also the height of a row that is known to be whole.
+function Get-NetworksPlace($Row) {
+    $title = Wait-ForUi { By-Id 'PageTitle' } 'the scroll position of the Networks list'
+    $status = [string] $title.Current.ItemStatus
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list'
+    [pscustomobject]@{
+        Offset = Get-InventoryOffset $status 'NetworkInventory'
+        Viewport = (Get-InventoryViewport $status 'NetworkInventory').Height
+        Scrollable = Get-InventoryScrollableHeight $status 'NetworkInventory'
+        List = $list.Current.BoundingRectangle
+        Row = $Row.Current.BoundingRectangle
+    }
+}
+
+function Assert-NetworksRowWhole([string] $Case, [string] $Name, [double] $WholeHeight = 0) {
+    $null = Wait-ForStableOffset 'NetworkInventory'
+    $row = Wait-ForUi {
+        $list = By-Id 'NetworkInventory'
+        if ($list) { Find-RowByTextAnywhere $list $Name }
+    } "the row of $Name ($Case)"
+    $place = Get-NetworksPlace $row
+    Write-Host "MEASURED: Networks at 900 x 640, ${Case}: offset=$($place.Offset); viewport=$($place.Viewport); scrollable=$($place.Scrollable); row $Name=$($place.Row); list=$($place.List)"
+    Assert-VisibleBounds $row $place.List "the row of $Name in Networks ($Case)" -UseRoundingTolerance
+    if ($WholeHeight -gt 0 -and $place.Row.Height -lt $WholeHeight - 2) {
+        throw "Networks cut off the row of $Name ($Case): $($place.Row.Height) of $WholeHeight pixels showed."
+    }
+    # UI Automation reports only the visible part of a row. Without a known height, a row that ends at the edge of a list that can
+    # still scroll down may be cut off there.
+    if ($WholeHeight -le 0 -and $place.Offset -lt $place.Scrollable - 1 -and $place.Row.Bottom -ge $place.List.Bottom - 1) {
+        throw "The row of $Name in Networks ($Case) ended at the edge of the list, so it may be cut off."
+    }
+    $place
+}
+
+# The title bar can shorten the session state. Its whole text is the name of the button, and its tooltip.
+function Assert-SessionStateSaidWhole([string] $Expected) {
+    $button = Wait-ForUi { By-Id 'SessionStatusButton' } 'the session button at 900 x 640'
+    if (-not $button.Current.Name.Contains((Get-ExpectedUiText $Expected))) {
+        throw "The session button was named '$($button.Current.Name)' at 900 x 640, without '$Expected'."
+    }
+    if (-not $button.Current.IsKeyboardFocusable) { throw 'The session button did not take the keyboard focus.' }
+}
+
+# Case 1. The read that fills the list for the first time runs at the smallest window, so nothing has scrolled it.
+function Assert-NetworksFirstOpenPlace {
+    $place = Assert-NetworksRowWhole 'first open' 'podwin-empty'
+    if ($place.Offset -ne 0) { throw "Networks opened its first list scrolled to $($place.Offset)." }
+    Assert-SessionStateSaidWhole 'Session running (detached)'
+    Save-DetailsScreenshot 'networks-minimum-first-open'
+    Write-Host 'PASS: Networks at 900 x 640, first open: the list started at its first row, and that row was whole.'
+}
+
+# Cases 2 and 3, on the last row of a list that is longer than what shows. The row is scrolled partly out of view first, and
+# the button that opens its menu keeps the focus of the dialog.
+function Assert-NetworksKeepTheFocusedRowWhole([string] $Name) {
+    $row = Get-NetworkRow $Name
+    $row.SetFocus()
+    $whole = (Assert-NetworksRowWhole 'focus in the row' $Name).Row.Height
+
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list'
+    $scroll = $null
+    if ($list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $place = Get-NetworksPlace $row
+        $third = $whole / (Get-NativeScale).Rasterization / 3
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll,
+            [Math]::Max(0, 100 * ($place.Offset - $third) / $place.Scrollable))
+        $null = Wait-ForStableOffset 'NetworkInventory'
+        $cut = Get-NetworksPlace $row
+        Write-Host "MEASURED: Networks at 900 x 640, scrolled before the dialog: offset=$($cut.Offset); row $Name=$($cut.Row)"
+    }
+    $actions = Wait-ForUi { Find-DescendantByIdPrefix $row 'NetworkActions_' -IncludeOffscreen } "the actions button of $Name"
+    $suffix = $actions.Current.AutomationId.Replace('NetworkActions_', '')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { By-Id "NetworkConnect_$suffix" } "the actions menu of $Name"
+    Invoke-Button "NetworkConnect_$suffix" -Popup
+    $null = Wait-ForUi { By-Id 'NetworkAttachDialog' } "the Connect dialog of $Name"
+    Assert-FocusWithin 'NetworkAttachDialog' "the focus in the Connect dialog of $Name"
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkAttachReviewHint' (Get-NetworkCreateText 'NetworkAttachHintChoose') } "the opened Connect dialog of $Name"
+    Start-Sleep -Milliseconds 500
+    Close-NetworkAttachPicker 'Connect'
+    Assert-FocusWithin 'NetworkInventory' 'the focus back in the row after the dialog closed'
+    $null = Assert-NetworksRowWhole 'a dialog closed' $Name $whole
+    Save-DetailsScreenshot 'networks-minimum-dialog-closed'
+    Write-Host 'PASS: Networks at 900 x 640, a dialog closed: the row that got the focus back was whole.'
+
+    $row = Get-NetworkRow $Name
+    $row.SetFocus()
+    $before = Assert-NetworksRowWhole 'before a refresh' $Name $whole
+    $null = Wait-ForUi { Test-FocusOnRow $Name } "the focus in the row of $Name before the refresh"
+    # WinUI moves the focus to the button that UI Automation or an access key presses. The row had it just before.
+    $refresh = Wait-ForUi {
+        $button = By-Id 'NetworksRead'
+        if ($button -and $button.Current.IsEnabled) { $button }
+    } 'the enabled Refresh button at 900 x 640'
+    $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent at 900 x 640'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (Visible-Name (Get-OutcomeText 'NetworksConfirmTitle')) } 'the network read consent to close at 900 x 640'
+    try { $null = Wait-ForUi { Test-FocusOnRow $Name } "the focus back in the row of $Name after the refresh" }
+    catch {
+        $button = By-Id 'NetworksRead'
+        throw "The focus did not come back to the row of $Name after the refresh. $(Get-UiDiagnosticValue { $button.Current.ItemStatus })"
+    }
+    # The list is put back for up to 1.5 seconds after the read (InventoryRefreshRestore.SettleMilliseconds).
+    Start-Sleep -Milliseconds 1800
+    if (-not (Test-FocusOnRow $Name)) { throw "The focus left the row of $Name while the list settled after the refresh." }
+    $button = By-Id 'NetworksRead'
+    $focusTrace = Get-UiDiagnosticValue { $button.Current.ItemStatus }
+    Write-Host "MEASURED: Networks at 900 x 640, focus after a refresh: $focusTrace"
+    $after = Assert-NetworksRowWhole 'a refresh' $Name $whole
+    Write-Host "MEASURED: Networks at 900 x 640, a refresh: offset before=$($before.Offset); after=$($after.Offset)"
+    Save-DetailsScreenshot 'networks-minimum-refreshed'
+    Write-Host 'PASS: Networks at 900 x 640, a refresh: the row that has the focus was whole.'
+}
+
 # The full ID that the fake gives each container of the journey.
 function Get-AttachContainerId([string] $Name) {
     $ids = @{
@@ -904,11 +1151,61 @@ function Assert-NetworkAttachExplanation([string[]] $Present, [string[]] $Absent
     } "the $Label explanation"
 }
 
+# The one line above the fields: only the review of a container's last network has it. The button that disconnects is described
+# with the same words, and Cancel never is.
+function Assert-NetworkAttachConsequence([string] $Consequence, [string] $Label) {
+    if (-not $Consequence) {
+        if (By-Id 'ConsentConsequence') { throw "The $Label review showed a line above its fields that it doesn't have." }
+        return
+    }
+    $null = Wait-ForUi {
+        $line = By-Id 'ConsentConsequence'
+        if ($line -and $line.Current.Name -ceq $Consequence) { $line }
+    } "the line above the fields of the $Label review"
+    $null = Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if ($button -and [string] $button.Current.HelpText -ceq $Consequence) { $button }
+    } "the primary button of the $Label review, described with the line above the fields"
+    $cancel = Wait-ForUi { By-Id 'CloseButton' } "Cancel in the $Label review"
+    if ([string] $cancel.Current.HelpText) { throw "The $Label review described Cancel as '$($cancel.Current.HelpText)'." }
+}
+
+# At the smallest window the whole warning about the last network is in view as the review opens. Nothing scrolls before the
+# check: the offset is read first, and the warning has to lie above the first long ID and inside the part that shows.
+function Assert-NetworkLastNetworkWarningInView([string] $Warning) {
+    Open-NetworkAttachReview 'podwin-smoke' 'Disconnect' 'smoke-endpoint'
+    Assert-NetworkAttachConsequence $Warning 'last-network at 900 x 640'
+    $viewer = Wait-ForUi { By-Id 'ConsentContentScroll' } 'the scrolling text of the last-network review'
+    $scroll = $null
+    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable -and $scroll.Current.VerticalScrollPercent -gt 0) {
+        throw "The last-network review opened scrolled to $($scroll.Current.VerticalScrollPercent) percent."
+    }
+    $line = Wait-ForUi { By-Id 'ConsentConsequence' } 'the last-network warning'
+    $view = $viewer.Current.BoundingRectangle
+    $lineBounds = Get-UiDiagnosticValue { $line.Current.BoundingRectangle }
+    Write-Host "MEASURED: last-network warning $lineBounds in $view"
+    Assert-VisibleBounds $line $view 'the whole last-network warning before any scrolling' -UseRoundingTolerance
+    Assert-VisibleBounds $line $window.Current.BoundingRectangle 'the last-network warning in the window'
+    $id = By-Id 'ConsentFieldValue2'
+    if ($id -and -not $id.Current.BoundingRectangle.IsEmpty -and
+        $id.Current.BoundingRectangle.Top -lt $line.Current.BoundingRectangle.Bottom) {
+        throw 'The network ID started above the end of the last-network warning.'
+    }
+    Assert-FocusedId 'CloseButton' 'Cancel keeps the focus in the last-network review at 900 x 640'
+    Save-DetailsScreenshot 'network-attach-review-last-network-minimum'
+    Invoke-Button 'CloseButton'
+    $title = Get-NetworkCreateText 'NetworksDisconnectConsentTitle' @('smoke-endpoint', 'podwin-smoke')
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'Cancel to close the last-network review at 900 x 640'
+    Write-Host 'PASS: at 900 x 640 the whole last-network warning was in view before any scrolling, above the full IDs.'
+}
+
 # Cancel in the review changes nothing and leaves no result.
 function Assert-NetworkAttachCanceled(
     [string] $Network, [string] $Action, [string] $Container, [string] $Alias, [string[]] $Expected,
-    [string[]] $Present, [string[]] $Absent, [string] $Trace, [string] $Label) {
+    [string[]] $Present, [string[]] $Absent, [string] $Trace, [string] $Label, [string] $Consequence = '') {
     Open-NetworkAttachReview $Network $Action $Container $Alias
+    Assert-NetworkAttachConsequence $Consequence $Label
     Assert-NetworkCreateReviewValues $Expected $Label
     Assert-NetworkAttachExplanation $Present $Absent $Label
     Save-DetailsScreenshot "network-attach-review-$Label"
@@ -948,10 +1245,8 @@ function Assert-NetworkAttachRefusals([string] $Trace) {
     $null = Wait-ForUi { Test-NetworkAttachReview $true } 'Review enabled for a container that can be chosen'
     foreach ($bad in '-bad', 'bad-', 'a b') {
         Set-NetworkCreateField 'NetworkAttachAlias' $bad
-        $invalid = Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid'
-        foreach ($id in 'NetworkAttachAliasError', $hint) {
-            $null = Wait-ForUi { Test-NetworkCreateText $id $invalid } "the alias message for '$bad' in $id"
-        }
+        Assert-FormFieldRefused 'NetworkAttach' 'Alias' (Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid') `
+            'FormLabelNetworkAlias' "alias '$bad'"
         $null = Wait-ForUi { Test-NetworkAttachReview $false } "Review disabled for the alias '$bad'"
     }
     Save-DetailsScreenshot 'network-attach-invalid-alias'
@@ -974,6 +1269,11 @@ function Assert-NetworkAttachDialogFitsTheWindow {
         Assert-VisibleBounds $element $bounds "the Connect dialog's $id"
     }
     Save-DetailsScreenshot 'network-attach-picker-minimum'
+    Select-NetworkAttachContainer 'smoke-web'
+    Set-NetworkCreateField 'NetworkAttachAlias' '-bad'
+    Assert-FormFieldRefused 'NetworkAttach' 'Alias' (Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid') `
+        'FormLabelNetworkAlias' 'alias at 900 x 640'
+    Save-DetailsScreenshot 'network-attach-invalid-alias-minimum'
     Close-NetworkAttachPicker 'Connect'
     Write-Host 'PASS: at 900 x 640 the Connect dialog shows why Review is off, with Review and Cancel, wholly inside the window.'
 }
@@ -1037,6 +1337,7 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-FocusedId 'CloseButton' 'Cancel is the default action in the Disconnect review from the endpoint list'
     Assert-NetworkCreateReviewValues @($session, $net, $netId, 'smoke-web', $webId, $stateRunning, $port) 'disconnect'
     Assert-NetworkAttachExplanation @($disconnectExplanation, $portsSentence) @($lastNetwork) 'disconnect'
+    Assert-NetworkAttachConsequence '' 'disconnect'
     Save-DetailsScreenshot 'network-attach-review-disconnect'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (Visible-Name $title) } 'Cancel to close the Disconnect review'
@@ -1046,7 +1347,9 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     $script:phase = 'Connect and Disconnect: last network'
     Assert-NetworkAttachCanceled 'podwin-smoke' 'Disconnect' 'smoke-endpoint' '' `
         @($session, 'podwin-smoke', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint', (Get-AttachContainerId 'smoke-endpoint'), $stateRunning, $none) `
-        @($disconnectExplanation, $lastNetwork) @($portsSentence) $connectedTrace 'last-network'
+        @($disconnectExplanation) @($portsSentence, $lastNetwork) $connectedTrace 'last-network' $lastNetwork
+    Invoke-AtMinimumWindowSize { Assert-NetworkLastNetworkWarningInView $lastNetwork } 'last-network review'
+    Assert-Calls 0 $connectedTrace
 
     $script:phase = 'Connect and Disconnect: disconnect'
     $suffix = Open-NetworkEndpointList $net
@@ -1118,6 +1421,11 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
         (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect to the network that the container was made on'
     Assert-Calls 0 $backTrace
-    $script:networkAttachFinalTrace = $backTrace
+
+    $script:phase = 'Networks at the smallest window'
+    Invoke-AtMinimumWindowSize { Assert-NetworksKeepTheFocusedRowWhole 'zz-refresh-fails' } 'place of the network list'
+    $placeTrace = "$backTrace,gate:NetworkInspect,info,$read"
+    Assert-Calls 0 $placeTrace
+    $script:networkAttachFinalTrace = $placeTrace
     Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged, a failed refresh, and a container that left the network that it was made on and joined it again.'
 }

@@ -25,6 +25,8 @@ public sealed class VolumeCreateViewModelTests
         Assert.Equal(10, form.SizeGigabytes);
         Assert.Null(form.ReviewContent);
         Assert.Equal(["Enter a volume name."], form.CurrentMessages);
+        Assert.Equal(FormField.Name, form.Review.Field);
+        Assert.Equal("Go to field: Volume name", form.Review.LinkName);
     }
 
     [Fact]
@@ -58,7 +60,10 @@ public sealed class VolumeCreateViewModelTests
         const string message = "Start the name with a letter or digit. Use only the letters a to z and A to Z, digits, underscores (_), periods (.) or hyphens (-).";
         Assert.False(form.IsReviewEnabled);
         Assert.Equal(message, form.Messages.Name);
-        Assert.Equal(message, form.ReviewHint);
+        Assert.Equal("To continue, check this field: Volume name", form.ReviewHint);
+        Assert.Equal(FormField.Name, form.Review.Field);
+        // The reason is said once: beside the field, and not again beside Review.
+        Assert.Single(form.CurrentMessages, line => line == message);
         Assert.Equal("", form.Messages.Size);
         Assert.Null(form.ReviewContent);
     }
@@ -98,7 +103,8 @@ public sealed class VolumeCreateViewModelTests
         form.SizeGigabytes = null;
         Assert.False(form.IsReviewEnabled);
         Assert.Equal("Enter a whole number from 1 to 1,024.", form.Messages.Size);
-        Assert.Equal("Enter a whole number from 1 to 1,024.", form.ReviewHint);
+        Assert.Equal("To continue, check this field: Maximum size (GB)", form.ReviewHint);
+        Assert.Equal(FormField.Size, form.Review.Field);
         Assert.Equal("", form.Messages.Name);
 
         form.SizeGigabytes = 1024;
@@ -136,7 +142,9 @@ public sealed class VolumeCreateViewModelTests
         form.Name = "data";
 
         Assert.False(form.IsReviewEnabled);
-        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", form.Messages.General);
+        Assert.Equal("", form.Messages.General);
+        Assert.Equal(["Creating volumes needs WSLc 3.1.0 or later."], form.CurrentMessages);
+        Assert.False(form.Review.HasLink);
         Assert.Equal("", form.Messages.Name);
         Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", form.ReviewHint);
     }
@@ -212,14 +220,11 @@ public sealed class VolumeCreateViewModelTests
         Assert.Equal(expected, VolumeSizeInput.FromNumberBox(value));
 
     [Fact]
-    public void TheFirstMessageFollowsTheOrderOfTheForm()
+    public void TheMessagesFollowTheOrderOfTheForm()
     {
         var messages = new VolumeCreateMessages(General: "g", Name: "n1\nn2", Size: "s");
 
-        Assert.Equal("g", messages.First);
         Assert.Equal(["g", "n1", "n2", "s"], messages.ToLines().ToArray());
-        Assert.Equal("n1\nn2", (messages with { General = "" }).First);
-        Assert.Equal("", new VolumeCreateMessages().First);
     }
 
     [Fact]

@@ -987,8 +987,9 @@ public sealed class ContainerResourceUsageLiveTests
         model.ResumeLive();
         await reads.StartedAsync(2);
         reads.Complete(2, Rows(2));
-        Assert.Equal([12.5], Assert.Single(model.LiveRows).CpuSeries.Values.ToArray());
+        // The run wakes on its own thread after Resume, so its rows are certain only once it waits for the next reading.
         await clock.WhenPendingAsync(1);
+        Assert.Equal([12.5], Assert.Single(model.LiveRows).CpuSeries.Values.ToArray());
         model.StopLive(LiveStopReason.Person);
     }
 

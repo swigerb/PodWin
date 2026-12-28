@@ -123,12 +123,8 @@ public sealed class NetworkCreateUiContractTests
     }
 
     [Fact]
-    public void TheGeneralMessageHasItsOwnPlaceAndTheToggleHintsDescribeTheirToggles()
+    public void TheToggleHintsDescribeTheirToggles()
     {
-        var doc = Dialog();
-
-        Assert.Equal("{x:Bind ViewModel.Messages.General, Mode=OneWay}",
-            (string?)ById(doc, "NetworkCreateGeneralError").Attribute("Text"));
         Assert.Contains("AutomationProperties.GetDescribedBy(InternalBox).Add(InternalHelp);", DialogCode(),
             StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.GetDescribedBy(Ipv6Box).Add(Ipv6Help);", DialogCode(),
@@ -147,6 +143,44 @@ public sealed class NetworkCreateUiContractTests
         Assert.Equal("Polite", LiveRegionSource.Announces(hint));
         Assert.Null(hint.Attribute("AutomationProperties.LiveSetting"));
         Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
+    }
+
+    [Theory]
+    [InlineData("Name")]
+    [InlineData("Subnet")]
+    [InlineData("Gateway")]
+    [InlineData("Options")]
+    public void TheHelpOfAFieldGivesWayToItsMessage(string property)
+    {
+        var help = ById(Dialog(), $"NetworkCreate{property}Help");
+
+        Assert.Equal($"NetworkCreate{property}Error", (string?)help.ElementsBeforeSelf().Last().Attribute(automationId));
+        Assert.Equal($"{{x:Bind local:NetworkCreateDialog.VisibleWithoutText(ViewModel.Messages.{property}), Mode=OneWay}}",
+            (string?)help.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
+    {
+        var dialog = Dialog();
+        var link = ById(dialog, "NetworkCreateReviewLink");
+
+        Assert.Equal("HyperlinkButton", link.Name.LocalName);
+        Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
+        Assert.Same(ById(dialog, "NetworkCreateReviewHint").Parent, link.Parent);
+        Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
+        Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Contains("FormFieldFocus.ScrollAtOnce(fieldMessages);", DialogCode(), StringComparison.Ordinal);
+        Assert.Contains("FormFieldFocus.GoTo(this, ReviewLink, ", Method(DialogCode(), "private void ReviewLink_Click("),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Focus", Method(DialogCode(), "private void ViewModel_PropertyChanged(")
+            .Replace("FocusedFieldMessage", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var resources = Resources(locale);
+            Assert.Contains(resources["FormReviewLink.Content"], resources["FormReviewLinkName"], StringComparison.Ordinal);
+        }
     }
 
     [Fact]

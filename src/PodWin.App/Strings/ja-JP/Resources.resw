@@ -6666,6 +6666,36 @@ ID: {1}
   <data name="NetworkAttachErrorGeneric" xml:space="preserve">
     <value>この設定を確認して、もう一度お試しください。</value>
   </data>
+  <data name="FormReviewHintField" xml:space="preserve">
+    <value>続行するには、このフィールドを確認してください: {0}</value>
+  </data>
+  <data name="FormReviewLink.Content" xml:space="preserve">
+    <value>フィールドに移動</value>
+  </data>
+  <data name="FormReviewLinkName" xml:space="preserve">
+    <value>フィールドに移動: {0}</value>
+  </data>
+  <data name="FormLabelNetworkName" xml:space="preserve">
+    <value>ネットワーク名</value>
+  </data>
+  <data name="FormLabelSubnet" xml:space="preserve">
+    <value>サブネット</value>
+  </data>
+  <data name="FormLabelGateway" xml:space="preserve">
+    <value>ゲートウェイ</value>
+  </data>
+  <data name="FormLabelDriverOptions" xml:space="preserve">
+    <value>ドライバー オプション</value>
+  </data>
+  <data name="FormLabelVolumeName" xml:space="preserve">
+    <value>ボリューム名</value>
+  </data>
+  <data name="FormLabelVolumeSize" xml:space="preserve">
+    <value>最大サイズ (GB)</value>
+  </data>
+  <data name="FormLabelNetworkAlias" xml:space="preserve">
+    <value>ネットワーク エイリアス</value>
+  </data>
   <data name="NetworksConnectConsentTitle" xml:space="preserve">
     <value>コンテナー {0} をネットワーク {1} に接続しますか?</value>
   </data>

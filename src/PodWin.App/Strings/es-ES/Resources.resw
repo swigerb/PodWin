@@ -6667,6 +6667,36 @@ Puertos: {5}</value>
   <data name="NetworkAttachErrorGeneric" xml:space="preserve">
     <value>Compruebe esta configuración e inténtelo de nuevo.</value>
   </data>
+  <data name="FormReviewHintField" xml:space="preserve">
+    <value>Para continuar, compruebe este campo: {0}</value>
+  </data>
+  <data name="FormReviewLink.Content" xml:space="preserve">
+    <value>Ir al campo</value>
+  </data>
+  <data name="FormReviewLinkName" xml:space="preserve">
+    <value>Ir al campo: {0}</value>
+  </data>
+  <data name="FormLabelNetworkName" xml:space="preserve">
+    <value>Nombre de la red</value>
+  </data>
+  <data name="FormLabelSubnet" xml:space="preserve">
+    <value>Subred</value>
+  </data>
+  <data name="FormLabelGateway" xml:space="preserve">
+    <value>Puerta de enlace</value>
+  </data>
+  <data name="FormLabelDriverOptions" xml:space="preserve">
+    <value>Opciones del controlador</value>
+  </data>
+  <data name="FormLabelVolumeName" xml:space="preserve">
+    <value>Nombre del volumen</value>
+  </data>
+  <data name="FormLabelVolumeSize" xml:space="preserve">
+    <value>Tamaño máximo (GB)</value>
+  </data>
+  <data name="FormLabelNetworkAlias" xml:space="preserve">
+    <value>Alias de red</value>
+  </data>
   <data name="NetworksConnectConsentTitle" xml:space="preserve">
     <value>¿Conectar el contenedor {0} a la red {1}?</value>
   </data>

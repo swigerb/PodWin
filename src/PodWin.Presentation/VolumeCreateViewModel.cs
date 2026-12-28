@@ -7,9 +7,6 @@ namespace PodWin.Presentation;
 /// <summary>The Create volume form's messages, each shown beside its own field. Empty text means no problem.</summary>
 public sealed record VolumeCreateMessages(string General = "", string Name = "", string Size = "")
 {
-    /// <summary>The first message in form order.</summary>
-    public string First => new[] { General, Name, Size }.FirstOrDefault(text => text.Length > 0) ?? "";
-
     /// <summary>Every message on its own, in form order.</summary>
     public IEnumerable<string> ToLines() => new[] { General, Name, Size }
         .SelectMany(text => text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
@@ -64,9 +61,13 @@ public sealed partial class VolumeCreateViewModel : ObservableObject
     [ObservableProperty]
     public partial VolumeCreateMessages Messages { get; private set; } = new();
 
-    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    /// <summary>Why Review is disabled, and the field that the link beside it leads to.</summary>
     [ObservableProperty]
-    public partial string ReviewHint { get; private set; } = "";
+    [NotifyPropertyChangedFor(nameof(ReviewHint))]
+    public partial FormReviewHint Review { get; private set; } = FormReviewHint.Clear;
+
+    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    public string ReviewHint => Review.Text;
 
     public bool IsVhd => TypeIndex == 1;
     public string TypeExplanation => strings.GetString(IsVhd ? "VolumeCreateTypeVhdExplanation" : "VolumeCreateTypeGuestExplanation");
@@ -112,11 +113,15 @@ public sealed partial class VolumeCreateViewModel : ObservableObject
     private void Revalidate()
     {
         plan = VolumeMutationPlanner.PlanCreate(inventory, Request, capabilities);
-        // A field that is still untouched has no message of its own; ReviewHint already says that it is needed.
+        // A field that is still untouched has no message of its own, and a reason about the whole form has no field.
+        // ReviewHint says those two. Every other reason is said beside its field, and ReviewHint names the field.
         var messages = BuildMessages(plan);
-        ReviewHint = messages.First;
+        Review = FormReviewHint.For(strings, messages.General,
+            new(FormField.Name, strings.GetString("FormLabelVolumeName"), messages.Name, nameEdited),
+            new(FormField.Size, strings.GetString("FormLabelVolumeSize"), messages.Size, sizeEdited));
         Messages = messages with
         {
+            General = "",
             Name = nameEdited ? messages.Name : "",
             Size = sizeEdited ? messages.Size : ""
         };
