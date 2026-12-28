@@ -422,7 +422,8 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
     $element = & $Find
     if ($element) {
         Scroll-ElementIntoView $element $Description
-        $element = & $Find
+        # A list that has just scrolled can leave its rows out of UI Automation for a moment.
+        $element = Wait-ForUiOptional $Find 3000
         if ($null -ne $element) { return $element }
         throw "$Description disappeared after scrolling it into the viewport."
     }
@@ -458,7 +459,7 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
         throw "$Description was not realized while stepping through its overview card."
     }
     Scroll-ElementIntoView $element $Description
-    $element = & $Find
+    $element = Wait-ForUiOptional $Find 3000
     if ($null -eq $element) {
         throw "$Description disappeared after scrolling it into the viewport."
     }
@@ -625,6 +626,16 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
                 # Native flyouts may extend outside their owner window.
                 if ((Test-PodWinOwnedElement $element) -and -not $element.Current.IsOffscreen -and
                     $bounds.Width -gt 0 -and $bounds.Height -gt 0) { $element }
+                # A flyout that has just opened gives the focus to its first control, and that can come after the request
+                # above and scroll the button away again.
+                elseif ($element.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) {
+                    try { Show-Element $element }
+                    catch {
+                        # A flyout that redraws replaces the element or refuses the focus for a moment: look it up again.
+                        if (-not (Test-UiElementUnavailable $_.Exception) -and
+                            -not (Test-UiFocusRefused $_.Exception)) { throw }
+                    }
+                }
             }
         } "$Id visible after focus request"
         Write-Host "Popup $Id bounds=$($button.Current.BoundingRectangle); owner=$($window.Current.BoundingRectangle)"

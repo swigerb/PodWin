@@ -50,8 +50,12 @@ public static class StarterLaunchOutcome
 
     private static StarterLaunchBanner AfterRun(IUiStrings strings, StarterLaunchResult result)
     {
-        var run = result.Run?.Result is { } ran ? ContainerRunOutcomePresenter.Report(strings, ran) : null;
-        var (kind, title, detail) = result.Exit switch
+        var run = result.Run?.Result is { } ran ? ContainerRunOutcomePresenter.Report(strings, ran, result.Run.Trace) : null;
+        // The list can show a container after a create that reported an error, so nobody knows whether the container is there.
+        var exit = result.Exit == StarterLaunchExit.RunNotStarted && run?.Result == OperationResult.Unknown
+            ? StarterLaunchExit.RunUnknown
+            : result.Exit;
+        var (kind, title, detail) = exit switch
         {
             StarterLaunchExit.Started => (OperationResult.Succeeded,
                 Format(strings, "StarterLaunchOutcomeStartedTitle", result.ContainerName ?? ""), ""),

@@ -464,14 +464,15 @@ Resource usage and live usage
 was minimized.**, **Live usage stopped because the session changed, ended or is no longer
 confirmed running.** and **Live usage stopped after 10 minutes without input.** name why live
 usage ended. Turn it on again to continue. Live usage never starts again by itself, and it reads
-nothing while it is stopped or paused. After a changed, ended or unconfirmed session, close the
-dialog, use the session button in the title bar to connect or check the session, then choose
+nothing while it is stopped or paused. After a changed, ended or unconfirmed session, follow the
+steps under **Details**: close the dialog, use the session button in the title bar to connect or check the session, then choose
 **Read resource usage** again.
 
 **Live usage stopped because a reading failed.** means that a reading did not work or took longer
 than 30 seconds. PodWin keeps the last values and marks them as old. It does not try again by
 itself, because a failed reading also makes PodWin lose track of whether the session is running.
-Close the dialog, use the session button in the title bar to check the session, then choose
+The status line says to check the session and read again, and **Details** has the steps: close the
+dialog, use the session button in the title bar to check the session, then choose
 **Read resource usage** and turn live usage on again.
 
 **PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
@@ -541,6 +542,27 @@ confirmation opens exactly one shell, so restarting that window never starts ano
 ``ShellTerminalNotStarted``, ``ShellElevationDiffers``, ``ShellRefused``, ``ShellDeclined``,
 ``ShellCancelled``, ``ShellAbandoned``, and ``ShellUnavailable``. The number is the reason code
 of the launch, not a Windows error, and no name, path, command, input or output is written.
+
+A Run that fails
+----------------
+
+The result says at which step a Run failed and whether there is a container. PodWin never
+tries again and never removes a container by itself. When WSLc says why, its own words are in the
+result after **WSLc said**, and in ``podwin-<date>.log``. ``diagnostics.log`` gets one event for a
+Run that did not end with a running container:
+
+* ``ContainerRunRefused``: PodWin refused the Run before it asked WSLc for a container.
+* ``ContainerRunImageCheckFailed``: the images could not be read right before the Run.
+* ``ContainerRunSettingsRefused``: the settings could not be turned into a request.
+* ``ContainerRunCreateFailed``: WSLc refused to create the container.
+* ``ContainerRunCreateUnknown``: PodWin lost contact or WSLc stopped waiting, and a container may
+  exist.
+* ``ContainerRunStartFailed``: the container was created and could not start.
+* ``ContainerRunStateUnknown``: the container was created, and its state is not known.
+* ``ContainerRunExitedQuickly``: the container started and stopped within two seconds.
+
+The number is the Windows or WSLc error, or ``none`` when there was no readable number. For example, ``-2147024713``
+(``0x800700B7``) means that the name is taken. The event holds no name, path, command or value.
 
 Closing PodWin
 --------------
@@ -803,6 +825,32 @@ include sandbox or session IDs, folder or file paths, file sizes, settings
 values, command or log content, or other payload data. Records contain no raw
 exception messages or inspect payloads. Nothing is uploaded. This is limited
 diagnostic evidence, not a complete operation trace or a full crash dump.
+
+The same folder has a fuller log, ``podwin-<date>.log``, with one JSON line for each event. PodWin
+starts a new file each day, or when a file reaches 2 MB, and removes files that are older than 14
+days or beyond the newest 20. This log also has the lines of ``diagnostics.log``. PodWin shows it in
+a window of its own, so to find out why something failed:
+
+1. Choose the **Logs and diagnostics** button at the lower right of the window. A number on it counts
+   the errors that are new since you last looked. After a failed Run, **View logs** in the result
+   opens the entry of that failure.
+2. Search the log, or choose **Errors** in the list of levels.
+3. Choose an entry to see its time, step, cause, code and next step, and what WSLc said. PodWin says so
+   when it doesn't know the cause or the code.
+4. **Copy details** copies the entry. **Export** saves the entries that the list shows as a text file.
+
+The window only reads the log. A warning in it says when the folder, a file or a line can't be read,
+and then an empty list does not mean that there were no errors. The list has the newest 5,000 entries;
+**Open log folder** leads to the files. **This entry is no longer in the log** means that PodWin has
+deleted the old file with that entry, or that the file can't be read.
+
+Folder paths, IDs and the names of containers, images, networks, volumes and registries are the real
+ones, so that you can find the cause. PodWin takes out what is secret or personal before it writes a
+line: environment values and credentials are ``[hidden]``, an argument of a Run is ``[argument]``,
+your Windows user name in a path is ``[user]``, and an email address is ``[email]``. Read a line
+before you share it. For an error of PodWin itself, the log has its type, its message and the names of
+the code that it went through. It has no message when that could repeat container output, inspect data
+or the values of a Run.
 
 **Logs folder unavailable** asks you to check local storage permissions and
 File Explorer. An absent log does not prove no failure: startup or storage

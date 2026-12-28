@@ -1172,6 +1172,62 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Still off on every PC.** Add tag, Open shell, compacting a disk and approved destinations have never passed on a real PC, x64 included. This decision doesn't change them.
 - **Version.** This ships as 2.0.1. 2.0.0 is published on GitHub, and a published version doesn't change. The Microsoft Store never got 2.0.0, so it goes from 1.6.0 to 2.0.1. The tag and the release of 2.0.1 stay with the owner.
 
+### 2026-12-26: 2.0.1 is published a second time, with two small changes
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working on 2.0.1
+**Status:** Accepted. Replaces the "Version" bullet of the entry of 2026-12-25 for 2.0.1.
+
+- **Owner decisions (verbatim).** On 2026-12-25: "Yes, tag and publish. We need to get it out to the app store as well." On 2026-12-26: "The two small changes for the next version, can we bundle them into this version instead and update the GitHub release since no one has downloaded it, and I've not distributed to the store yet?"
+- **What was done.** The session deleted the release and the tag `v2.0.1` on `11b05aee`, after a backup of the six files, and created both again on `104126fd` (#356). This covers `v2.0.1` only. It is no general delegation of tags or releases.
+- **Downloads before that.** GitHub counted the downloads of the release checks and one more of all six files by somebody unknown. The Microsoft Store never got the first files.
+- **Store folder.** The owner uploads the listing as one folder: "I want to simply upload a folder for the store listing like we do for media match and other projects." The folder holds the pictures and a CSV with only the changed fields. Partner Center keeps every field whose row is missing, so no export is needed first, and the CSV can carry the short description too. The folder for 2.0.1 was built by hand. The release check still builds its own folder from an export.
+
+### 2026-12-26: The release check builds the folder for Partner Center
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working on 2.0.1
+**Status:** Accepted. Replaces the last two sentences of the entry above and the rules for the listing import of 2026-12-17.
+
+- **Owner decision.** Asked whether PodWin's release should build the Store folder by itself from now on, the owner answered "yes".
+- **What changes.** `tools\New-StoreFolder.ps1` builds the folder from the files of the checkout, and the release check runs it after publication. The 30 pictures are in `store-submission\screenshots` now. The generator that worked from an export of Partner Center is gone, and so is the export.
+- **Record of the imports.** On 2026-12-17 the owner asked to "record the CSV we used for import". From now on the tag of a version is that record, because the script makes the same CSV from the same files. The tag `v2.0.1` doesn't have the script, so the CSV of 2.0.1 is in `store-submission\listing-imports`.
+- **`runFullTrust` text.** The field in Partner Center cuts off after 500 characters and doesn't say so. The text has 471 characters now, and the script refuses a longer one.
+
+### 2026-12-27: Squad runs on Claude and GitHub Copilot
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that made the change
+**Status:** Accepted. Follows the reconciliation rule of the entry of 2026-11-21.
+
+- **Owner decision (verbatim).** "I need this project to be able to use both GitHub Copilot and Claude with Squad and have all the context, rights, tooling, skills, used between both Claude and GitHub Copilot."
+- **Branches (verbatim).** "I want the rule that only dev and main are to be used, where development lands in the dev branch and we must create a PR and we must then merge from dev to main."
+- **What changed.** `squad upgrade --client copilot,claude` (CLI 2.0.0) added the Claude files. The 16 customized files it overwrote were restored, and the seven optional workflows it created were removed.
+- **Shared rules.** `CLAUDE.md` imports `.github/copilot-instructions.md`, so both clients follow one text. It also holds the branch policy and the model routing for Claude.
+- **Models for Claude only (verbatim).** "I want Squad to use Claude Opus 5.6 for the lead, Sonnet 5.6 for developers and testers, and Haiku for the Scribe agents." `CLAUDE.md` and `.claude/settings.json` hold these. `.squad/config.json` and the charters keep the models for Copilot. Do not set a model in the generated `.claude/agents/squad.md`, because `squad client sync` removes it.
+- **Skills.** Claude's copies come from `.squad/templates/skills/`. The `git-workflow` template there still described branches from `main`; it now equals `.github/skills/git-workflow/SKILL.md`. Change both together, then run `squad client sync`.
+- **Next upgrade.** After restoring the customized files, run `squad client sync` so that `.claude/skills/` is built from PodWin's versions.
+
+### 2026-12-27: WSLc's own error text is shown and logged with Serilog
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that plans 2.0.2
+**Status:** Accepted. Replaces the rules of the 2.0.1 audit against exception text, folder paths and IDs in the log (#363).
+
+- **Owner decision (verbatim).** "WSLc's own error text is very important. The whole point of this is to surface WSLc error messages and log properly using Serilog, so please update and make changes accordingly."
+- **Owner decision on paths and IDs (verbatim), later the same day.** "Yes, we need to log the real ones, since it helps with troubleshooting, and should not be redacted. Only PII should be redacted, not useful information to help troubleshoot a WSLc or PodWin issue."
+- **How the plan reads it.** The next four bullets are the plan's reading, from #357, #358, #360, #363, #377 and #380. They aren't the owner's words, and the owner can change them.
+  - **Shown and logged.** The operation and step, WSLc's message with its real folder paths and IDs, the code, the exception type and stack, the image reference and the container name. Personal data is replaced, such as the Windows user name inside a path, and the rest of the path stays. #357 shows the message, #360 logs it through `Microsoft.Extensions.Logging` with Serilog behind it, and #358 is the viewer.
+  - **Never logged.** Registry credentials, environment values and files, hidden Run fields, Run arguments, inspect data, container output, and MCP pipe names. They are removed before any sink. The rule in `.github/copilot-instructions.md`, with its exception for Run presets (#337), stays as it is.
+  - **Local only.** No telemetry, upload or network sink. `diagnostics.log` keeps its fixed events.
+  - **Checks on real PCs.** The owner does them later, by hand or with an agent on the PC. The steps, the expected results and a prompt are in #380 for 2.0.2 and in #377 for 2.1.0. The prompt is written for both the Scout desktop app and Claude Code. No other issue waits for them. Pasting a prompt approves exactly the changes that it lists, on that PC.
+- **Less waiting for the owner (verbatim).** "We need to reduce the need for "me" in this loop process of development and automate as much as possible."
+
+### 2026-12-27: Only the owner is shown as a contributor on GitHub, not Claude
+
+**By:** Owner (Brian Swiger), recorded by the Claude session that made the change
+**Status:** Accepted
+
+- **Owner decision (verbatim).** "I only want to see me as the Contributor on GitHub, not Claude at all."
+- **Rule.** Claude commits as Brian Swiger with the GitHub no-reply address and adds no Claude trailer, session link or "Generated with" line. The full rule is in `CLAUDE.md`, and `.claude/settings.json` turns the default text off. Copilot's trailers do not change.
+- **Why both files.** Threads of a claude.ai project may not apply `.claude/settings.json`, but they read `CLAUDE.md`.
+
 ## Governance
 
 - All meaningful changes require team consensus

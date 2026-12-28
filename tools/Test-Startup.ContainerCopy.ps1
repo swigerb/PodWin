@@ -230,21 +230,6 @@ function Close-ContainerCopyReview([string] $Direction) {
     $null = Wait-ForUi { -not (By-Id "ContainerCopy${Direction}ReviewDialog") } "the Copy $Direction review to close"
 }
 
-# The text of a button has to be rendered whole. UI Automation shows a clipped line only through the rectangles of the
-# text, so the text element in the button is measured when the button exposes one.
-function Assert-ContainerCopyButtonTextFits($Button, [string] $Id) {
-    $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
-    for ($child = $walker.GetFirstChild($Button); $child; $child = $walker.GetNextSibling($child)) {
-        $pattern = $null
-        if ($child.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text -and
-            $child.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
-            Assert-TextElementFits $child "the $Id button"
-            return
-        }
-    }
-    Write-Host "NOTE: the text of the $Id button is not exposed to UI Automation, so only its bounds were checked."
-}
-
 # The three buttons of the name clash share one row of the dialog. Whatever the language or the size of the text, each one
 # has to lie inside the dialog, show its text whole, and leave the others their own place.
 function Assert-ContainerCopyClashButtonsFit {
@@ -268,7 +253,7 @@ function Assert-ContainerCopyClashButtonsFit {
         if ($button.Current.Name -cne $expectedName) { throw "The $id button is named '$($button.Current.Name)' instead of '$expectedName'." }
         $bounds = $button.Current.BoundingRectangle
         $null = Assert-RectInside $bounds $client $dialogTolerance "the $id button inside the name clash dialog"
-        Assert-ContainerCopyButtonTextFits $button $id
+        Assert-ButtonTextFits $button "the $id button"
         [pscustomobject]@{ Id = $id; Bounds = $bounds }
     }
     $ordered = @($placed | Sort-Object { $_.Bounds.Left })

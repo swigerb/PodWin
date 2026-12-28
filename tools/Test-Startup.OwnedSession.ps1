@@ -120,6 +120,10 @@ function Assert-CloseWithDialogJourney {
                 if ($CloseDialogFast) {
                     Start-Sleep -Milliseconds 10
                 }
+                elseif ($run -eq 1 -and $closePath -ceq $closePaths[0]) {
+                    # The dialog that the close meets. Every way to close meets the same one, so one picture is enough.
+                    Save-DetailsScreenshot "close-with-dialog-$($dialogKind.ToLowerInvariant())"
+                }
                 if ($dialogKind -eq 'ConsentDialog') {
                     Assert-CloseConsentWhileVisible $closePath
                 }
@@ -390,8 +394,6 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     if ($lockedInterval.Current.IsEnabled) { throw 'The interval stayed open while live usage was on.' }
     $lockedRefresh = Wait-ForUi { By-Id 'ContainerResourceUsageRefresh' } 'Refresh while live usage is on'
     if ($lockedRefresh.Current.IsEnabled) { throw 'Refresh stayed on while live usage was on.' }
-    $lock = Wait-ForUi { By-Id 'ContainerResourceUsageLiveLockNote' } 'the note that says why Refresh and the interval are off'
-    if ((Read-ElementText $lock) -cne (Get-ResourceValue 'ResourceUsageLiveLockNote')) { throw 'The lock note had unexpected text.' }
     Save-DetailsScreenshot 'resource-usage-live-light'
 
     # Three busy turns are skipped. They are not failures: no warning, no pause, no new status.
@@ -410,6 +412,11 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
         if ($pause -and $pause.Current.Name -ceq (Get-ResourceValue 'ResourceUsageLiveResume')) { $pause }
     } 'Resume offered while paused'
     Assert-NoLiveUsageReads 'while paused'
+    # A paused run changes nothing by itself, so the explanations are read here and not between two readings.
+    Assert-DetailsByKeyboard 'ContainerResourceUsageDetails' {
+        Assert-DetailsText 'ContainerResourceUsageLiveLockNote' (Get-ResourceValue 'ResourceUsageLiveLockNote')
+        Assert-DetailsText 'ContainerResourceUsageLiveLimits' ((Get-ResourceValue 'ResourceUsageLiveLimits') -f 10)
+    } 'Details of live usage that is on'
     $readsBeforeResume = Get-LiveUsageStatsReads
     Invoke-Button 'ContainerResourceUsageLivePause'
     $null = Wait-LiveUsageStatus $resumed 'live usage resume status'
@@ -437,7 +444,7 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     $run2Mark = Get-LiveRegionMark
     Confirm-LiveUsageStart $consentTitle 'run 2'
     $null = Wait-LiveUsageStatus $failed 'a failed reading ends live usage and the text says how to go on'
-    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values bar after a failed reading'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values label after a failed reading'
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the old values after a failed reading'
     $failedToggle = (Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'live usage switch after a failed reading').
         GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
@@ -447,7 +454,14 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     if (By-Id 'ContainerResourceUsageLivePause') { throw 'Pause was offered after a failed reading ended live usage.' }
     Save-DetailsScreenshot 'resource-usage-live-failed'
     Assert-NoLiveUsageReads 'after a failed reading'
-    # The failure is said once, by the status line. The bar that marks the old values says nothing of its own.
+    Assert-DetailsByKeyboard 'ContainerResourceUsageDetails' {
+        Assert-DetailsText 'ContainerResourceUsageLiveStatusDetails' (Get-ResourceValue 'ResourceUsageLiveStoppedFailedDetails')
+        Assert-DetailsText 'ContainerResourceUsageLiveOldDetails' (Get-ResourceValue 'ContainerResourceUsageLiveOldDetails.Text')
+        Save-DetailsScreenshot 'resource-usage-live-failed-details'
+    } 'Details of live usage that a failed reading ended'
+    Assert-WholeRowAtMinimumWindow 'ContainerResourceUsageLiveTable' 'smoke-live-web' `
+        'resource-usage-live-failed-minimum' 'the live usage table after a failed reading'
+    # The failure is said once, by the status line. The label that marks the old values and the explanations say nothing.
     Assert-LiveUsageSaid @($started, $failed) 'the start and the failed reading of live usage' $run2Mark
 
     # Run 3: minimizing the window ends the run, and the status line says why.
@@ -707,7 +721,11 @@ function Assert-OwnedSessionJourney {
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'PrimaryButton'
+    Invoke-AtMinimumWindowSize {
+        Invoke-Button 'PrimaryButton'
+        $null = Wait-ForUi { By-Id 'NetworkInventory' } 'the first list of Networks at 900 x 640'
+        Assert-NetworksFirstOpenPlace
+    } 'first open of Networks'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
         if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }

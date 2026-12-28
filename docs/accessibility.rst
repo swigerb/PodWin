@@ -123,7 +123,8 @@ message, with a sentence end after the title so that a screen reader pauses befo
 message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
-above the fields (``ConsentConsequence``). The dialog and its primary button
+above the fields (``ConsentConsequence``). The review that disconnects a container from its only network has that line
+too, so that the loss of all network access comes before the two full IDs and is in view without scrolling. The dialog and its primary button
 carry it as their description, and Cancel carries nothing.
 ``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
 line and which button carries the text. The dialog describes its primary button
@@ -291,10 +292,14 @@ the page (``VolumesCreateNotice``), because the keyboard
 can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
 It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
 after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
-reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
-(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view, and
-a message is announced once, after typing pauses. The messages beside the fields are said as one notification, without
-the one that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
+line that says why **Review** (``VolumeCreateReview``) is off is the form's one live region
+(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view. While
+a message shows beside a field, the line only names that field (**To continue, check this field: Volume name**), so the
+reason is on screen once, and the help of the field gives way to it (``VolumeCreateNameHelp``). The link after the line,
+**Go to field** (``VolumeCreateReviewLink``, whose name also says the field), puts the focus in the field and shows it
+with its message. Nothing else moves the focus, so it stays put while a person types. The three forms share this pattern
+(``FormReviewHint``, ``FormFieldFocus``). Each text is announced once, after typing pauses. The messages beside the fields
+are said as one notification, without the text that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
 (``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
 message once and that the reason, **Review** and **Cancel** stay in view.
 
@@ -308,7 +313,8 @@ field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreate
 ``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
 (``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``, announced by
 ``controls:LiveText``), outside the scroll
-area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
+area. It names the field, and the link after it (``NetworkCreateReviewLink``) goes there and opens
+**Advanced settings** when it has to, as in the volume form. A message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
 900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
 opens it, and that the reason, **Review** and **Cancel** stay in view.
 
@@ -328,8 +334,13 @@ the container, its short ID, its state and, for a container that can't be chosen
 **Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
 reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
 announced by ``controls:LiveText``),
-outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
-text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+outside the scroll area. For an alias it names the field, and the link after it (``NetworkAttachReviewLink``) goes there. A
+message is announced once, after typing pauses. In the list of networks, a row that takes the focus is shown whole
+(``FocusedRowReveal``), also after a dialog closes, and a click moves nothing. A dialog that is canceled gives the focus back
+to the button in the row that opened its menu. After **Refresh**, the row that had the
+focus before it gets it back (``RowFocusReturn``), unless the person moved on or had scrolled that row out of view.
+Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each container with its state and
+reason, that it reads each message once, that
 the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
 endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 
@@ -689,8 +700,9 @@ line of the dialog that announces, through ``controls:LiveText.Announces`` (see 
 says that the watch is paused or watching once, a moment after you press the button. The
 button's accessible name changes only between Pause and Resume, because a
 name that counted would be read again for every event. The count is in the visible
-label (**Resume (12 new)**) and in the button's description, and a note below the
-status says how many events were dropped when more than the list holds arrived.
+label (**Resume (12 new)**) and in the button's description, and a silent note below the
+status says how many events were dropped when more than the list holds arrived. The reasons
+are behind **Details**, which opens and closes with Space or Enter.
 Source contracts and the ``-Events`` harness check these bindings and the order of the
 events. They do not prove what Narrator says. An authorized owner confirms with
 Narrator what pressing Pause or Resume says, and that events arriving while paused say
@@ -707,9 +719,9 @@ stops, and it names the reason. A failed reading stops the run, so a failure is 
 status line like any other stop. It never changes for a reading. A line takes the text that it
 finds when its dialog opens for old news, so the run that you confirmed starts after the content
 of the reopened dialog has loaded (``ContentLoadedGate``), and "Live usage is on" is a change
-that is read. The **Old values** bar has no ``LiveSetting`` and no automation peer
-(``InfoBarVoice`` is not used for it), so it stays silent while the status line speaks for the
-same event. The values, the chart texts and the row names are not live regions, and a row keeps
+that is read. The **Old values** label is plain text without a ``LiveSetting``, so it stays silent
+while the status line speaks for the same event. The longer explanations are behind **Details**,
+which opens and closes with Space or Enter. The values, the chart texts and the row names are not live regions, and a row keeps
 the same name, so Narrator does not read them again for every reading. Each chart is hidden from UI
 Automation, because the text under it gives the current, lowest, and highest value and the
 scale. Charts use theme colors and never animate, so the Windows animation setting does not
@@ -719,6 +731,12 @@ confirms with Narrator what turning live usage on, pausing, resuming, and stoppi
 that readings say nothing. The aim is one message each: the status line speaks, and the switch
 or button also announces its own state.
 The owner also records the charts in light, dark, and high contrast at 100 and 200 percent text.
+
+The Resource usage and Session events dialogs keep room for at least one whole row of their
+table. When the text above it takes too much, for example at 200 percent text in the 900 by 640
+window, the content of the dialog scrolls (``DialogRowRoom``). The ``-OwnedSession`` and
+``-Events`` journeys measure a whole row at the smallest window and open and close **Details**
+with Space.
 
 Pull image dialog verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

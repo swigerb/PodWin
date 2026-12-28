@@ -193,6 +193,51 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
     throw "$Description must settle with positive, on-screen bounds wholly inside its viewport."
 }
 
+# Opens a Details disclosure with the keyboard, runs the check of what is behind it, and closes it the same way. What is
+# behind it is not in the tree while it is closed, so a check that finds a text proves that the key opened it.
+function Assert-DetailsByKeyboard([string] $Id, [scriptblock] $Check, [string] $Description) {
+    Initialize-KeyboardInput
+    $focusable = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty, $true)
+    foreach ($wanted in 'Expanded', 'Collapsed') {
+        $null = Wait-InViewport {
+            $details = By-Id $Id
+            if ($details) { $details.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $focusable) }
+        } "the heading of $Description"
+        Assert-FocusWithin $Id "the heading of $Description"
+        $details = Wait-ForUi { By-Id $Id } $Description
+        $state = $details.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        if ([string] $state.Current.ExpandCollapseState -ceq $wanted) { throw "$Description was already $wanted." }
+        Send-Chord ([uint16[]] @()) ([uint16] 0x20)
+        $null = Wait-ForUi {
+            $details = By-Id $Id
+            if ($details -and [string] $details.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -ceq $wanted) { $details }
+        } "$Description to be $wanted after Space"
+        if ($wanted -ceq 'Expanded') { & $Check }
+    }
+    Write-Host "PASS: $Description opened and closed with Space."
+}
+
+# The text of an explanation that is in the tree, in view or not.
+function Assert-DetailsText([string] $Id, [string] $Expected) {
+    $element = Wait-ForUi { By-Id $Id } "the explanation $Id"
+    $actual = Read-ElementText $element
+    if ($actual -cne $Expected) { throw "$Id said '$actual' instead of '$Expected'." }
+}
+
+# At the smallest window a table must still show one whole row: inside its own viewport, inside the dialog and with the
+# keyboard focus on it.
+function Assert-WholeRowAtMinimumWindow([string] $ListId, [string] $RowText, [string] $Screenshot, [string] $Description) {
+    Invoke-AtMinimumWindowSize {
+        $row = Wait-InViewport { Find-RowByTextAnywhere (By-Id $ListId) $RowText } "a whole row of $Description at 900 x 640"
+        Assert-FocusWithin $ListId "a whole row of $Description at 900 x 640"
+        Save-DetailsScreenshot $Screenshot
+        $bounds = Get-UiDiagnosticValue { $row.Current.BoundingRectangle }
+        Write-Host "PASS: $Description shows a whole row at 900 x 640; row=$bounds."
+    } $Description
+}
+
 function Wait-ReachabilityToSettle([scriptblock] $GetSnapshot) {
     $deadline = [DateTime]::UtcNow.AddSeconds(1.5)
     $stableCount = 0

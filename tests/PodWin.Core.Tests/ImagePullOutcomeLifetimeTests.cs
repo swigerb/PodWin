@@ -253,6 +253,132 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.Equal(LocalizationTests.English.GetString("ImagesReadStale"), images.InventoryStatus);
     }
 
+    // The pull reads no list, so an empty page right after it isn't a failure. It says what to do, and only a read that really
+    // fails brings the title of the unavailable inventory. The pull itself runs once whatever the reads do.
+    [Fact]
+    public async Task APullIntoAnEmptyListAsksForARefreshUntilAReadAnswersOrReallyFails()
+    {
+        var clock = new ManualClock(start);
+        var containers = new ContainersViewModel(LocalizationTests.English, clock);
+        var images = new ImagesViewModel(LocalizationTests.English, containers, clock);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([], start.AddSeconds(-5));
+        Apply(images, start.AddSeconds(-5));
+        images.Pull.HasRunningOwner = true;
+        var titles = new List<string>();
+        images.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ImagesViewModel.EmptyStateTitle))
+                titles.Add(images.EmptyStateTitle);
+        };
+        var pulls = await PullAsync(containers, images);
+
+        Assert.Equal("Pulled. Refresh to show the image.", images.EmptyStateTitle);
+        Assert.Equal("The pull succeeded. PodWin hasn't read the image list since then.", images.EmptyStateSubtitle);
+        Assert.Equal("Pulled. Refresh to show the image.", titles[^1]);
+        // The result offers the refresh, so the empty state doesn't offer the same one twice.
+        Assert.True(images.Outcome.OffersRefresh);
+        Assert.False(images.IsEmptyStateActionVisible);
+        images.Outcome.Dismiss();
+        Assert.Equal(EmptyStateActionKind.Refresh, images.EmptyStateAction);
+        Assert.Equal("Refresh inventory", images.EmptyStateActionText);
+        Assert.True(images.IsEmptyStateActionVisible);
+
+        await FailReadAsync(containers, images);
+
+        Assert.Equal("Last-known inventory unavailable", images.EmptyStateTitle);
+        Assert.False(images.IsEmptyStateActionVisible);
+        Assert.Equal(1, pulls());
+
+        await containers.ReadInventoryAsync(
+            _ => Task.FromResult(new Inventory([], [alpine], start.AddSeconds(1))), CancellationToken.None);
+        Apply(images, start.AddSeconds(1), alpine);
+
+        Assert.Single(images.Items);
+        Assert.Equal("", images.EmptyStateTitle);
+        Assert.Equal(1, pulls());
+    }
+
+    [Fact]
+    public async Task APullOverOlderRowsKeepsThemAndAFilterThatHidesThemStillSaysWhatToDo()
+    {
+        var clock = new ManualClock(start);
+        var containers = new ContainersViewModel(LocalizationTests.English, clock);
+        var images = new ImagesViewModel(LocalizationTests.English, containers, clock);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([], start.AddSeconds(-5));
+        Apply(images, start.AddSeconds(-5), alpine);
+        images.Pull.HasRunningOwner = true;
+
+        var pulls = await PullAsync(containers, images);
+
+        Assert.Single(images.Items);
+        Assert.False(images.IsEmptyStateVisible);
+        Assert.NotEqual("Last-known inventory unavailable", images.EmptyStateTitle);
+
+        images.SearchText = "nothing-has-this-name";
+        Assert.Empty(images.Items);
+        Assert.Equal("Pulled. Refresh to show the image.", images.EmptyStateTitle);
+        // The rows are hidden, not gone, so the text isn't the one of an unread list.
+        Assert.NotEqual("The pull succeeded. PodWin hasn't read the image list since then.", images.EmptyStateSubtitle);
+        images.SearchText = "";
+
+        await FailReadAsync(containers, images);
+
+        Assert.Single(images.Items);
+        Assert.Equal(1, pulls());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APullThatDidNotSucceedNeverSaysPulled(bool canceled)
+    {
+        var clock = new ManualClock(start);
+        var containers = new ContainersViewModel(LocalizationTests.English, clock);
+        var images = new ImagesViewModel(LocalizationTests.English, containers, clock);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([], start.AddSeconds(-5));
+        Apply(images, start.AddSeconds(-5));
+        images.Pull.HasRunningOwner = true;
+        _ = await PullAsync(containers, images);
+        Assert.True(images.Pull.HasSucceeded);
+
+        try
+        {
+            await images.Pull.RunAsync(session, (_, _) => Task.FromException(
+                canceled ? new OperationCanceledException() : new IOException()), CancellationToken.None);
+        }
+        catch (Exception error) when (error is IOException or OperationCanceledException) { }
+
+        Assert.False(images.Pull.HasSucceeded);
+        Assert.NotEqual("Pulled. Refresh to show the image.", images.EmptyStateTitle);
+        Assert.NotEqual(EmptyStateActionKind.Refresh, images.EmptyStateAction);
+    }
+
+    // What the window does: with CanRefresh off it marks the list as out of date because of the pull, then pulls.
+    private static async Task<Func<int>> PullAsync(ContainersViewModel containers, ImagesViewModel images)
+    {
+        var pulls = 0;
+        containers.CanRefresh = images.CanRefresh = false;
+        containers.Invalidate(InventoryStaleReason.ImagePull);
+        await images.Pull.RunAsync(session, (_, _) =>
+        {
+            pulls++;
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+        containers.CanRefresh = images.CanRefresh = true;
+        return () => pulls;
+    }
+
+    private static async Task FailReadAsync(ContainersViewModel containers, ImagesViewModel images)
+    {
+        containers.CanRefresh = images.CanRefresh = false;
+        await Assert.ThrowsAsync<IOException>(() => containers.ReadInventoryAsync(
+            _ => Task.FromException<Inventory>(new IOException()), CancellationToken.None));
+        containers.CanRefresh = images.CanRefresh = true;
+    }
+
     [Fact]
     public async Task AReadThatFailsAfterTheRemovalWasConfirmedShowsTheStaleNotice()
     {
@@ -363,13 +489,22 @@ public sealed class ImagePullOutcomeLifetimeTests
             delete, StringComparison.Ordinal);
     }
 
-    // One rule says that WinUI parked focus: the title bar control itself, or nothing. A person's focus anywhere else is theirs.
+    // One rule says that WinUI parked focus: the title bar control itself, nothing, or the log button after the page. Anywhere else is a person's choice.
     [Fact]
     public void OneRuleTellsFocusThatWinUIParkedFromFocusThatSomeoneChose()
     {
         var restorer = SourceTree.Read(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
-        Assert.Contains("public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;", restorer, StringComparison.Ordinal);
+        Assert.Contains("public static bool IsParkedByWinUI(object? focused) =>\n        focused is null or TitleBar or Button { Name: \"LogsButton\" };", restorer, StringComparison.Ordinal);
+        // The rule names the button that the window has after its page.
+        Assert.Contains("<Button x:Name=\"LogsButton\"", SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml")), StringComparison.Ordinal);
         Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);", restorer, StringComparison.Ordinal);
+
+        // The close dialog is the one that a person can open while the log button has the focus, and Cancel leaves it there.
+        var window = SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml.cs"));
+        var had = window.IndexOf("var onLogs = ReferenceEquals(FocusManager.GetFocusedElement(root), LogsButton);", StringComparison.Ordinal);
+        var asked = window.IndexOf("var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content", StringComparison.Ordinal);
+        Assert.True(had > 0 && asked > had);
+        Assert.Contains("if (!confirmed && !onLogs)", window, StringComparison.Ordinal);
 
         // No second copy of the rule: no other code asks whether the focused element is the title bar control.
         var copies = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)

@@ -19,9 +19,6 @@ public sealed record NetworkAttachCandidate(
 /// <summary>The dialog's messages. Empty text means no problem.</summary>
 public sealed record NetworkAttachMessages(string General = "", string Alias = "")
 {
-    /// <summary>The first message in form order.</summary>
-    public string First => Fields.FirstOrDefault(text => text.Length > 0) ?? "";
-
     public IEnumerable<string> ToLines() => Fields.SelectMany(text => text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
 
     private string[] Fields => [General, Alias];
@@ -98,9 +95,13 @@ public sealed partial class NetworkAttachmentPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial NetworkAttachMessages Messages { get; private set; } = new();
 
-    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    /// <summary>Why Review is disabled, and the field that the link beside it leads to.</summary>
     [ObservableProperty]
-    public partial string ReviewHint { get; private set; } = "";
+    [NotifyPropertyChangedFor(nameof(ReviewHint))]
+    public partial FormReviewHint Review { get; private set; } = FormReviewHint.Clear;
+
+    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    public string ReviewHint => Review.Text;
 
     public NetworkAttachmentPlan Plan => plan;
     public bool IsReviewEnabled => SelectedCandidate is { CanChoose: true } && plan.IsExecutable;
@@ -161,7 +162,8 @@ public sealed partial class NetworkAttachmentPickerViewModel : ObservableObject
     {
         plan = NetworkAttachmentPlanner.Plan(inventory, Request, capabilities);
         var messages = BuildMessages();
-        ReviewHint = messages.First;
+        Review = FormReviewHint.For(strings, messages.General,
+            new FormFieldState(FormField.Alias, strings.GetString("FormLabelNetworkAlias"), messages.Alias, true));
         Messages = messages with { General = "" };
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(IsReviewEnabled));

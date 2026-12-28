@@ -101,6 +101,9 @@ function Assert-PseudoLocaleUserGuide {
             By-Id $paneId
         } "pseudo guide $paneId") $window.Current.BoundingRectangle "pseudo guide $paneId"
     }
+    Assert-UserGuideTopicWhole -Last
+    Save-DetailsScreenshot 'pseudo-user-guide-topics'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x24)
     $sections = By-Id 'UserGuideSections'
     $gettingStarted = Find-DescendantByExactName $sections 'Getting started'
     if (-not $gettingStarted) { throw 'The user guide Getting started section is missing.' }

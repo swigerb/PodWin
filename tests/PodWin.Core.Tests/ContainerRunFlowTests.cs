@@ -49,6 +49,22 @@ public sealed class ContainerRunFlowTests
         Assert.Same(atConfirm, ports.RunPlan);
         Assert.Same(atConfirm, ports.RunConfirmedPlan);
         Assert.Equal(model.Target, ports.RunTarget);
+        Assert.True(flow.Dispatched);
+    }
+    // View logs of the result opens the entry of the last Run, so it has to know that this one never got there.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedRunSaysWhetherItReachedWslc(bool sessionEnds)
+    {
+        var model = CreateModel();
+        var ports = new RecordingPorts { Result = new(OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.Unclassified, null, null, null) };
+        if (sessionEnds)
+            ports.ReadInventory = (_, _) => { ports.OwnerReady = false; return Task.FromResult(ports.Inventory); };
+        var flow = await new ContainerRunFlow().RunAsync(model, ports.AsRecord(), default);
+        Assert.NotEqual(OrdinaryContainerRunOutcome.Running, flow.Result!.Outcome);
+        Assert.Equal(sessionEnds ? 0 : 1, ports.RunCalls);
+        Assert.Equal(!sessionEnds, flow.Dispatched);
     }
     [Theory]
     [InlineData("review")]
@@ -348,7 +364,7 @@ public sealed class ContainerRunFlowTests
             ["Message", "OffersRefresh", "Severity", "Title"],
             PublicProperties(typeof(OutcomePresentation)));
         Assert.Equal(
-            ["Link", "PostRun", "Result", "Status"],
+            ["CompareLater", "Dispatched", "Link", "PostRun", "Result", "Status", "Trace"],
             PublicProperties(typeof(ContainerRunFlowResult)));
     }
     internal static ContainerRunViewModel CreateModel(bool available = true, bool port = false)

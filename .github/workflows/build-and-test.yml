@@ -263,7 +263,7 @@ jobs:
               if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
               $smokeBuild = if ($scenario -in $legacyDirectScenarios) { 'Direct' } else { 'Store' }
               $smokeFolder = if ($smokeBuild -eq 'Direct') { 'native-smoke-direct' } else { 'native-smoke' }
-              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
+              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
               $arguments = @(
@@ -281,6 +281,11 @@ jobs:
             foreach ($result in $scenarioResults) {
               $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
               Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
+            }
+            # The pictures of this folder are evidence of the Store build. The Direct updater isn't in it, so its pictures aren't either.
+            $directCaptures = @(Get-ChildItem -LiteralPath 'artifacts\ci\native-smoke-evidence' -Recurse -File -Filter 'update-restart*')
+            if ($directCaptures.Count -gt 0) {
+              throw "Pictures of the Direct updater are in the Store evidence: $($directCaptures.Name -join ', ')."
             }
             $failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })
             if ($failedScenarios.Count -gt 0) {

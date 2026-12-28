@@ -45,6 +45,9 @@
   <data name="UserGuideReady" xml:space="preserve">
     <value>Choisissez une section à lire. Les images sont omises ; les liens HTTPS s'ouvrent dans votre navigateur.</value>
   </data>
+  <data name="UserGuideTopicPosition" xml:space="preserve">
+    <value>Rubrique {0} sur {1}</value>
+  </data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve">
     <value>Aucun sujet ne correspond à « {0} ».</value>
   </data>
@@ -2113,6 +2116,12 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="SessionEventsCapNote" xml:space="preserve">
     <value>Les 100 événements les plus récents sont affichés. Les événements plus anciens ont été supprimés de cette vue ouverte.</value>
   </data>
+  <data name="SessionEventsDetails.Header" xml:space="preserve">
+    <value>Détails</value>
+  </data>
+  <data name="SessionEventsCapShort" xml:space="preserve">
+    <value>Les {0} événements les plus récents sont affichés.</value>
+  </data>
   <data name="SessionEventsStart" xml:space="preserve">
     <value>Démarrer l’observation</value>
   </data>
@@ -3220,6 +3229,12 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="LaunchAtSignInDescription" xml:space="preserve">
     <value>Démarrer PodWin lorsque vous vous connectez ; cette option est désactivée jusqu'à ce que vous l'activiez. Windows stocke ce choix, pas PodWin.</value>
   </data>
+  <data name="StartupSwitch.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="StartupSwitch.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
   <data name="LaunchAtSignInStatusTitle" xml:space="preserve">
     <value>Paramètre de démarrage</value>
   </data>
@@ -3538,7 +3553,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Confidentialité</value>
   </data>
   <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
-    <value>Les diagnostics locaux contiennent uniquement des noms d'opérations fixes, des horodatages et des codes d'erreur numériques. Jusqu'à trois fichiers de 256 Kio sont conservés ; rien n'est envoyé.</value>
+    <value>Les journaux contiennent les messages d'erreur de WSLc avec les vrais chemins de dossiers, identifiants et noms, mais sans mots de passe, valeurs d'environnement, arguments d'exécution ni votre nom d'utilisateur Windows. Les fichiers sont conservés 14 jours au maximum ; rien n'est envoyé.</value>
   </data>
   <data name="SettingsPrivacyNote.Text" xml:space="preserve">
     <value>PodWin n'envoie pas de télémétrie et ne conserve pas les journaux de conteneur. La sortie du conteneur peut contenir des secrets ; examinez-la avant de la partager.</value>
@@ -4162,10 +4177,16 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>L’utilisation en temps réel s’est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Vérifiez la session, puis relisez.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChangedDetails" xml:space="preserve">
+    <value>Pour continuer, fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
-    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Vérifiez la session, puis relisez.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailedDetails" xml:space="preserve">
+    <value>Pour continuer, fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>L’utilisation en temps réel s’est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
@@ -4175,6 +4196,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
     <value>L’intervalle et Actualiser sont désactivés tant que l’utilisation en temps réel est activée. Désactivez-la pour les modifier.</value>
+  </data>
+  <data name="ResourceUsageLiveLimits" xml:space="preserve">
+    <value>L’utilisation en temps réel s’arrête aussi lorsque vous fermez cette boîte de dialogue, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {0} minutes sans saisie.</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin est occupé par une autre opération et ignore donc cette lecture.</value>
@@ -4188,6 +4212,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ResourceUsageLiveRowName" xml:space="preserve">
     <value>{0}, ID du conteneur {1}</value>
     <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageRowName" xml:space="preserve">
+    <value>{0}, ID du conteneur {1}, CPU {2}, mémoire {3}</value>
   </data>
   <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
     <value>CPU</value>
@@ -4209,7 +4236,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
     <value>Instantané obsolète</value>
   </data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageStaleDetails.Text" xml:space="preserve">
     <value>Les valeurs précédentes ne sont pas à jour. Pour actualiser, une nouvelle confirmation est nécessaire pour la session PodWin exacte.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
@@ -4248,6 +4275,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
     <value>Utilisation en temps réel</value>
   </data>
+  <data name="ContainerResourceUsageLive.OnContent" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="ContainerResourceUsageLive.OffContent" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
   <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation en temps réel</value>
   </data>
@@ -4257,11 +4290,14 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
     <value>Intervalle de l’utilisation en temps réel</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOld.Text" xml:space="preserve">
     <value>Valeurs anciennes</value>
   </data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+  <data name="ContainerResourceUsageLiveOldDetails.Text" xml:space="preserve">
     <value>Ces valeurs proviennent d’une lecture précédente. Relisez pour les mettre à jour.</value>
+  </data>
+  <data name="ContainerResourceUsageDetails.Header" xml:space="preserve">
+    <value>Détails</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation des ressources en temps réel par conteneur</value>
@@ -5309,7 +5345,7 @@ Ports : {5}</value>
     <value>Suspendre arrête l’affichage des événements. PodWin continue de lire et compte les nouveaux.</value>
   </data>
   <data name="SessionEventsPausedStatus" xml:space="preserve">
-    <value>En pause. PodWin continue de lire et compte les nouveaux événements.</value>
+    <value>En pause. PodWin continue de lire.</value>
   </data>
   <data name="SessionEventsPausedEmpty" xml:space="preserve">
     <value>En pause. Les nouveaux événements s’affichent à la reprise.</value>
@@ -5321,6 +5357,12 @@ Ports : {5}</value>
   <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
     <value>1 nouvel événement a été ignoré. La liste contient les {0} événements les plus récents.</value>
     <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedShort" xml:space="preserve">
+    <value>{0:N0} nouveaux événements ignorés.</value>
+  </data>
+  <data name="SessionEventsPausedDroppedShortOne" xml:space="preserve">
+    <value>1 nouvel événement ignoré.</value>
   </data>
   <data name="SessionEventsPausedCount" xml:space="preserve">
     <value>{0:N0} nouveaux événements depuis la pause.</value>
@@ -5563,6 +5605,150 @@ Ports : {5}</value>
   <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
     <value>Systèmes de base et bacs à sable d'agent</value>
   </data>
+  <data name="StarterSummary_dotnet_aspnet_10" xml:space="preserve">
+    <value>Runtime web officiel de Microsoft pour ASP.NET Core 10 LTS.</value>
+  </data>
+  <data name="StarterVariable_dotnet_aspnet_10_ASPNETCORE_ENVIRONMENT" xml:space="preserve">
+    <value>Environnement d’hébergement du runtime.</value>
+  </data>
+  <data name="StarterSummary_dotnet_sdk_10" xml:space="preserve">
+    <value>SDK officiel .NET 10 LTS pour générer et tester des applications C# sous Linux. Inclut PowerShell (pwsh).</value>
+  </data>
+  <data name="StarterSummary_dotnet_runtime_10" xml:space="preserve">
+    <value>Runtime officiel léger .NET 10 LTS pour applications console et services de travail.</value>
+  </data>
+  <data name="StarterSummary_aspire_dashboard" xml:space="preserve">
+    <value>Visionneuse OpenTelemetry locale et autonome pour les traces, les journaux et les métriques.</value>
+  </data>
+  <data name="StarterSummary_mssql_server_2022" xml:space="preserve">
+    <value>Microsoft SQL Server 2022 Developer Edition sous Linux (x64 uniquement). Nécessite une session avec plus de 2 Go de mémoire.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_ACCEPT_EULA" xml:space="preserve">
+    <value>Votre acceptation des termes du contrat de licence SQL Server.</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_SA_PASSWORD" xml:space="preserve">
+    <value>Mot de passe SA fort (8 caractères ou plus, complexité mixte).</value>
+  </data>
+  <data name="StarterVariable_mssql_server_2022_MSSQL_PID" xml:space="preserve">
+    <value>Identificateur de l’édition de SQL Server.</value>
+  </data>
+  <data name="StarterSummary_azurite" xml:space="preserve">
+    <value>Émulateur Stockage Azure. Utilise le compte de développement public de Microsoft : tout ce qui y accède sur ce PC peut lire et modifier ses données.</value>
+  </data>
+  <data name="StarterSummary_azure_linux_3" xml:space="preserve">
+    <value>Image de base Azure Linux 3.0 minimale, maintenue par Microsoft.</value>
+  </data>
+  <data name="StarterSummary_nginx_alpine" xml:space="preserve">
+    <value>Serveur HTTP et proxy inverse rapide et léger sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_caddy_alpine" xml:space="preserve">
+    <value>Serveur web et proxy inverse moderne à la configuration simple.</value>
+  </data>
+  <data name="StarterSummary_httpd_alpine" xml:space="preserve">
+    <value>Le classique Apache HTTP Server (httpd) sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_prometheus" xml:space="preserve">
+    <value>Serveur de la CNCF pour collecter et interroger des métriques de séries chronologiques.</value>
+  </data>
+  <data name="StarterSummary_postgres_17" xml:space="preserve">
+    <value>Base de données relationnelle open source sur Alpine Linux.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_PASSWORD" xml:space="preserve">
+    <value>Mot de passe de superutilisateur du rôle postgres.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_USER" xml:space="preserve">
+    <value>Nom du superutilisateur par défaut de la base de données.</value>
+  </data>
+  <data name="StarterVariable_postgres_17_POSTGRES_DB" xml:space="preserve">
+    <value>Base de données initiale créée au démarrage.</value>
+  </data>
+  <data name="StarterSummary_redis_7" xml:space="preserve">
+    <value>Magasin clé-valeur en mémoire, cache et courtier de messages.</value>
+  </data>
+  <data name="StarterSummary_valkey_8" xml:space="preserve">
+    <value>Magasin en mémoire open source de la Linux Foundation, compatible avec Redis.</value>
+  </data>
+  <data name="StarterSummary_mariadb_11" xml:space="preserve">
+    <value>Base de données relationnelle développée par la communauté et compatible avec MySQL.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe du compte root de MariaDB.</value>
+  </data>
+  <data name="StarterVariable_mariadb_11_MARIADB_DATABASE" xml:space="preserve">
+    <value>Base de données initiale à créer.</value>
+  </data>
+  <data name="StarterSummary_mysql_8_4" xml:space="preserve">
+    <value>Serveur de base de données relationnelle MySQL 8.4 avec prise en charge à long terme.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe de l’utilisateur root de MySQL.</value>
+  </data>
+  <data name="StarterVariable_mysql_8_4_MYSQL_DATABASE" xml:space="preserve">
+    <value>Base de données initiale à créer.</value>
+  </data>
+  <data name="StarterSummary_mongo_8" xml:space="preserve">
+    <value>Serveur de base de données NoSQL orienté documents.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_USERNAME" xml:space="preserve">
+    <value>Nom d’utilisateur root. L’image en a besoin avec le mot de passe.</value>
+  </data>
+  <data name="StarterVariable_mongo_8_MONGO_INITDB_ROOT_PASSWORD" xml:space="preserve">
+    <value>Mot de passe root. L’image en a besoin avec le nom d’utilisateur.</value>
+  </data>
+  <data name="StarterSummary_rabbitmq_4" xml:space="preserve">
+    <value>Courtier de messages AMQP fourni avec la console de gestion web.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_USER" xml:space="preserve">
+    <value>Nom d’utilisateur de gestion initial. Obligatoire, car sinon l’image créerait l’utilisateur guest.</value>
+  </data>
+  <data name="StarterVariable_rabbitmq_4_RABBITMQ_DEFAULT_PASS" xml:space="preserve">
+    <value>Mot de passe de gestion initial. Obligatoire, car sinon l’image utiliserait le mot de passe bien connu guest.</value>
+  </data>
+  <data name="StarterSummary_memcached_alpine" xml:space="preserve">
+    <value>Démon léger et distribué de mise en cache d’objets en mémoire.</value>
+  </data>
+  <data name="StarterSummary_python_3_13" xml:space="preserve">
+    <value>Runtime officiel allégé Python 3.13, idéal pour les scripts et les bacs à sable d’agents.</value>
+  </data>
+  <data name="StarterSummary_node_22_alpine" xml:space="preserve">
+    <value>Runtime officiel Node.js 22 LTS avec npm sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_golang_1_27" xml:space="preserve">
+    <value>Compilateur et chaîne d’outils officiels de Go 1.27 sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_rust_slim" xml:space="preserve">
+    <value>Chaîne d’outils officielle Rust et Cargo sur Debian slim.</value>
+  </data>
+  <data name="StarterSummary_temurin_21_jre" xml:space="preserve">
+    <value>Runtime Java Adoptium OpenJDK 21 LTS sur Alpine Linux.</value>
+  </data>
+  <data name="StarterSummary_keycloak" xml:space="preserve">
+    <value>Fournisseur d’identité OIDC et OAuth2 local pour tester l’authentification des applications.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_USERNAME" xml:space="preserve">
+    <value>Nom d’utilisateur administrateur initial de Keycloak.</value>
+  </data>
+  <data name="StarterVariable_keycloak_KC_BOOTSTRAP_ADMIN_PASSWORD" xml:space="preserve">
+    <value>Mot de passe administrateur initial de Keycloak.</value>
+  </data>
+  <data name="StarterSummary_alpine_latest" xml:space="preserve">
+    <value>Base Linux très légère (~8 Mo) pour des tests rapides et des bacs à sable d’agents.</value>
+  </data>
+  <data name="StarterSummary_ubuntu_24_04" xml:space="preserve">
+    <value>Image de base officielle Ubuntu 24.04 LTS pour les charges de travail Linux générales.</value>
+  </data>
+  <data name="StarterSummary_debian_trixie_slim" xml:space="preserve">
+    <value>Image Debian 13 (Trixie) minimale avec les outils apt.</value>
+  </data>
+  <data name="StarterSummary_busybox_latest" xml:space="preserve">
+    <value>Minuscule image d’utilitaires UNIX en un seul binaire pour des vérifications rapides.</value>
+  </data>
+  <data name="StarterSummary_fedora_latest" xml:space="preserve">
+    <value>Image de base officielle Fedora Linux hébergée sur Quay.io.</value>
+  </data>
+  <data name="StarterSummary_devcontainers_ubuntu" xml:space="preserve">
+    <value>Base Dev Container de Microsoft avec git et les outils CLI courants pour les agents de codage.</value>
+  </data>
   <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
     <value>Image officielle Docker</value>
   </data>
@@ -5661,6 +5847,9 @@ Ports : {5}</value>
   </data>
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>Image à extraire : {0}</value>
+  </data>
+  <data name="ImagePickerStillChosenLine" xml:space="preserve">
+    <value>Toujours sélectionnée : {0}</value>
   </data>
   <data name="ImagePickerReasonChoose" xml:space="preserve">
     <value>Choisissez une image pour continuer.</value>
@@ -6478,6 +6667,36 @@ Ports : {5}</value>
   <data name="NetworkAttachErrorGeneric" xml:space="preserve">
     <value>Vérifiez ce paramètre, puis réessayez.</value>
   </data>
+  <data name="FormReviewHintField" xml:space="preserve">
+    <value>Pour continuer, vérifiez ce champ : {0}</value>
+  </data>
+  <data name="FormReviewLink.Content" xml:space="preserve">
+    <value>Accéder au champ</value>
+  </data>
+  <data name="FormReviewLinkName" xml:space="preserve">
+    <value>Accéder au champ : {0}</value>
+  </data>
+  <data name="FormLabelNetworkName" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="FormLabelSubnet" xml:space="preserve">
+    <value>Sous-réseau</value>
+  </data>
+  <data name="FormLabelGateway" xml:space="preserve">
+    <value>Passerelle</value>
+  </data>
+  <data name="FormLabelDriverOptions" xml:space="preserve">
+    <value>Options du pilote</value>
+  </data>
+  <data name="FormLabelVolumeName" xml:space="preserve">
+    <value>Nom du volume</value>
+  </data>
+  <data name="FormLabelVolumeSize" xml:space="preserve">
+    <value>Taille maximale (GB)</value>
+  </data>
+  <data name="FormLabelNetworkAlias" xml:space="preserve">
+    <value>Alias réseau</value>
+  </data>
   <data name="NetworksConnectConsentTitle" xml:space="preserve">
     <value>Connecter le conteneur {0} au réseau {1} ?</value>
   </data>
@@ -7033,6 +7252,15 @@ Ports : {5}</value>
   </data>
   <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve">
     <value>Aucune image du dernier inventaire connu ne correspond à vos filtres.</value>
+  </data>
+  <data name="ImagesEmptyTitlePulled" xml:space="preserve">
+    <value>Extraite. Actualisez pour afficher l’image.</value>
+  </data>
+  <data name="ImagesEmptySubtitlePulled" xml:space="preserve">
+    <value>L’extraction a réussi. PodWin n’a pas relu la liste des images depuis.</value>
+  </data>
+  <data name="ImagesEmptyStateRefreshActionText" xml:space="preserve">
+    <value>Actualiser l’inventaire</value>
   </data>
   <data name="ImagesEmptyTitleNoItems" xml:space="preserve">
     <value>Aucune image</value>
@@ -7881,15 +8109,17 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La session PodWin n’est pas en cours d’exécution sur la cible sélectionnée. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>L’exécution n’est pas disponible sur ce PC ou cette build. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin n’a pas pu vérifier l’image. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedSettingsMessage" xml:space="preserve"><value>PodWin n’a pas pu préparer les paramètres de ce conteneur. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Exécution indisponible dans cette build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Cette build n’est pas qualifiée pour créer et démarrer des conteneurs ordinaires. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>L’image a changé</value></data>
   <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>L’image a changé ou a été supprimée. Rien n’a été créé.</value></data>
   <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>Impossible de créer le conteneur</value></data>
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin n’a pas pu créer le conteneur.</value></data>
-  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Le nom du conteneur est déjà utilisé. Rien n’a été créé.</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Le nom du conteneur est déjà utilisé. Rien n’a été créé. Un conteneur arrêté conserve son nom : vérifiez Conteneurs ou choisissez un autre nom.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>Le port hôte demandé est déjà utilisé. Rien n’a été créé.</value></data>
   <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin n’a pas pu créer de fichier privé pour les valeurs d’environnement. Rien n’a été créé.</value></data>
+  <data name="ContainerRunOutcomeCreateImageMissingMessage" xml:space="preserve"><value>WSLc n’a pas trouvé l’image. Rien n’a été créé.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Le conteneur a été créé mais n’a pas pu démarrer</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>Le conteneur a été créé et conservé.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Le conteneur est en cours d’exécution</value></data>
@@ -7900,8 +8130,20 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Le résultat de l’exécution est inconnu</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin a perdu le contact avec l’opération. Vérifiez Conteneurs avant d’essayer une autre action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>ID de conteneur : {0}.</value></data>
+  <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Afficher dans Conteneurs</value></data>
+  <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Code d’erreur : {0}.</value></data>
+  <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>Message de WSLc : {0}</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Le code de sortie 0 signifie que la commande s’est terminée sans erreur. Une image qui démarre un shell s’arrête aussitôt, car l’exécution ne lui fournit pas de terminal.</value></data>
+  <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>Un port hôte est déjà utilisé.</value></data>
+  <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin n’a pas pu vérifier si un conteneur est resté. Recherchez ce nom dans Conteneurs.</value></data>
+  <data name="ContainerRunOutcomeTraceNone" xml:space="preserve"><value>PodWin n’a trouvé aucun conteneur portant ce nom. Les autres conteneurs qui utilisent cette image ne proviennent pas de cette exécution.</value></data>
+  <data name="ContainerRunOutcomeTraceOlder" xml:space="preserve"><value>Un conteneur portant ce nom existait déjà avant l’exécution. Il ne provient donc pas de cette exécution.</value></data>
+  <data name="ContainerRunOutcomeTraceNew" xml:space="preserve"><value>Un conteneur portant ce nom est apparu après le début de l’exécution. PodWin ne peut pas prouver que cette exécution l’a créé. Vérifiez-le dans Conteneurs avant d’essayer autre chose.</value></data>
+  <data name="ContainerRunOutcomeCreateReportedErrorMessage" xml:space="preserve"><value>WSLc a signalé une erreur lors de la création du conteneur.</value></data>
+  <data name="ContainerRunOutcomeMayBeCreatedTitle" xml:space="preserve"><value>Le conteneur a peut-être été créé</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Saisissez un nom de conteneur.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement des lettres, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value></data>
+  <data name="ContainerRunErrorNameInUse" xml:space="preserve"><value>Un conteneur de cette session, en cours d’exécution ou arrêté, porte déjà ce nom. Choisissez un autre nom, ou actualisez la liste si vous avez supprimé ce conteneur en dehors de PodWin.</value></data>
   <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>La ligne {0} est vide. Entrez un argument ou supprimez la ligne.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Le premier argument ne peut pas être vide, et les arguments ne peuvent pas contenir de caractères nuls ou non valides.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Cette image n’a ni nom ni balise. Ajoutez-lui une balise avant de l’exécuter.</value></data>
@@ -8079,6 +8321,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, un par ligne</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Un argument par ligne. Pas de shell.</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>Cette image démarre un shell. L’exécution ne lui fournit pas de terminal, le conteneur s’arrête donc aussitôt. Pour qu’il continue de s’exécuter, entrez une commande : par exemple, sleep et 300 sur des lignes distinctes.</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publier un seul port sur ce PC uniquement</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Activé</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Désactivé</value></data>
@@ -8344,4 +8587,119 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Le shell ne s'est pas lancé. Les messages ci-dessus en indiquent la raison.</value></data>
   <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Appuyez sur Entrée pour fermer cette fenêtre.</value></data>
   <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Le shell n'a pas été ouvert. Le conteneur ou la connexion a peut-être changé depuis l'examen.</value></data>
+  <data name="LogRowName" xml:space="preserve"><value>{0}. {1}. {2}. {3}</value></data>
+  <data name="LogsButtonName" xml:space="preserve"><value>Journaux et diagnostics</value></data>
+  <data name="LogsButtonOneNewName" xml:space="preserve"><value>Journaux et diagnostics. 1 nouvelle erreur</value></data>
+  <data name="LogsButtonNewName" xml:space="preserve"><value>Journaux et diagnostics. {0} nouvelles erreurs</value></data>
+  <data name="LogViewerDialog.Title" xml:space="preserve"><value>Journaux et diagnostics</value></data>
+  <data name="LogViewerDialog.CloseButtonText" xml:space="preserve"><value>Fermer</value></data>
+  <data name="LogViewerSearch.PlaceholderText" xml:space="preserve"><value>Rechercher dans le journal</value></data>
+  <data name="LogViewerSearch.AutomationProperties.Name" xml:space="preserve"><value>Rechercher dans le journal</value></data>
+  <data name="LogViewerLevel.AutomationProperties.Name" xml:space="preserve"><value>Niveau</value></data>
+  <data name="LogViewerRefresh.Content" xml:space="preserve"><value>Actualiser</value></data>
+  <data name="LogViewerRefresh.AutomationProperties.Name" xml:space="preserve"><value>Actualiser le journal</value></data>
+  <data name="LogViewerOpenFolder.Content" xml:space="preserve"><value>Ouvrir le dossier des journaux</value></data>
+  <data name="LogViewerOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>Ouvrir le dossier des journaux</value></data>
+  <data name="LogViewerExport.Content" xml:space="preserve"><value>Exporter…</value></data>
+  <data name="LogViewerExport.AutomationProperties.Name" xml:space="preserve"><value>Exporter… les entrées de la liste dans un fichier</value></data>
+  <data name="LogViewerCopyDetails.Content" xml:space="preserve"><value>Copier les détails</value></data>
+  <data name="LogViewerCopyDetails.AutomationProperties.Name" xml:space="preserve"><value>Copier les détails de cette entrée</value></data>
+  <data name="LogViewerBack.Content" xml:space="preserve"><value>Toutes les entrées</value></data>
+  <data name="LogViewerBack.AutomationProperties.Name" xml:space="preserve"><value>Toutes les entrées : revenir à la liste</value></data>
+  <data name="LogViewerTimeHeader.Text" xml:space="preserve"><value>Heure</value></data>
+  <data name="LogViewerLevelHeader.Text" xml:space="preserve"><value>Niveau</value></data>
+  <data name="LogViewerSourceHeader.Text" xml:space="preserve"><value>Source</value></data>
+  <data name="LogViewerMessageHeader.Text" xml:space="preserve"><value>Message</value></data>
+  <data name="LogViewerList.AutomationProperties.Name" xml:space="preserve"><value>Entrées du journal, les plus récentes d’abord</value></data>
+  <data name="LogViewerReading.AutomationProperties.Name" xml:space="preserve"><value>Lecture du journal</value></data>
+  <data name="LogViewerWarning.Title" xml:space="preserve"><value>PodWin n’a pas pu lire tout le journal</value></data>
+  <data name="LogViewerTargetMissing.Title" xml:space="preserve"><value>Cette entrée n’est plus dans le journal</value></data>
+  <data name="LogViewerTargetMissing.Message" xml:space="preserve"><value>PodWin supprime les anciens fichiers journaux. L’entrée se trouvait dans l’un d’eux ou dans un fichier illisible. La liste montre ce qui existe maintenant.</value></data>
+  <data name="LogViewerExportFileType" xml:space="preserve"><value>Fichier texte</value></data>
+  <data name="ContainerRunResultViewLogs" xml:space="preserve"><value>Afficher les journaux</value></data>
+  <data name="LogLevelFilterAll" xml:space="preserve"><value>Tous les niveaux</value></data>
+  <data name="LogLevelFilterErrors" xml:space="preserve"><value>Erreurs</value></data>
+  <data name="LogLevelFilterWarnings" xml:space="preserve"><value>Avertissements</value></data>
+  <data name="LogLevelFilterInformation" xml:space="preserve"><value>Informations</value></data>
+  <data name="LogLevelFilterDetails" xml:space="preserve"><value>Détails</value></data>
+  <data name="LogLevelFatal" xml:space="preserve"><value>Critique</value></data>
+  <data name="LogLevelError" xml:space="preserve"><value>Erreur</value></data>
+  <data name="LogLevelWarning" xml:space="preserve"><value>Avertissement</value></data>
+  <data name="LogLevelInformation" xml:space="preserve"><value>Information</value></data>
+  <data name="LogLevelDetails" xml:space="preserve"><value>Détail</value></data>
+  <data name="LogSourcePodWin" xml:space="preserve"><value>PodWin</value></data>
+  <data name="LogSourceRun" xml:space="preserve"><value>Exécuter</value></data>
+  <data name="LogSourceWslc" xml:space="preserve"><value>WSLc</value></data>
+  <data name="LogSummary" xml:space="preserve"><value>{0} entrées sur {1}</value></data>
+  <data name="LogSummaryNewest" xml:space="preserve"><value>{0} des {1} entrées les plus récentes. Les plus anciennes sont dans le dossier des journaux.</value></data>
+  <data name="LogEmpty" xml:space="preserve"><value>Le journal est vide. PodWin ajoute une entrée quand il fait quelque chose.</value></data>
+  <data name="LogEmptyFilter" xml:space="preserve"><value>Aucune entrée ne correspond à la recherche et au niveau.</value></data>
+  <data name="LogEmptyUnreadable" xml:space="preserve"><value>Il n’y a rien à afficher, car PodWin n’a pas pu lire le journal. Cela ne signifie pas qu’il n’y a eu aucune erreur.</value></data>
+  <data name="LogWarningFolder" xml:space="preserve"><value>Le dossier des journaux n’a pas pu être ouvert. La liste ne contient que ce que PodWin a encore en mémoire depuis son démarrage.</value></data>
+  <data name="LogWarningNoFile" xml:space="preserve"><value>Il n’y a aucun fichier journal. La liste ne contient que ce que PodWin a encore en mémoire depuis son démarrage.</value></data>
+  <data name="LogWarningFiles" xml:space="preserve"><value>Fichiers journaux illisibles : {0}.</value></data>
+  <data name="LogWarningLines" xml:space="preserve"><value>Lignes endommagées ignorées : {0}.</value></data>
+  <data name="LogRefreshed" xml:space="preserve"><value>Le journal a été relu.</value></data>
+  <data name="LogCopied" xml:space="preserve"><value>Détails copiés.</value></data>
+  <data name="LogCopyFailed" xml:space="preserve"><value>Le Presse-papiers n’est pas disponible. Rien n’a été copié.</value></data>
+  <data name="LogExported" xml:space="preserve"><value>Entrées exportées : {0}.</value></data>
+  <data name="LogExportFailed" xml:space="preserve"><value>Le fichier n’a pas pu être écrit. Choisissez un autre dossier et réessayez.</value></data>
+  <data name="LogFieldTime" xml:space="preserve"><value>Heure</value></data>
+  <data name="LogFieldLevel" xml:space="preserve"><value>Niveau</value></data>
+  <data name="LogFieldSource" xml:space="preserve"><value>Source</value></data>
+  <data name="LogFieldStep" xml:space="preserve"><value>Étape</value></data>
+  <data name="LogFieldCause" xml:space="preserve"><value>Cause</value></data>
+  <data name="LogFieldWslc" xml:space="preserve"><value>Message de WSLc</value></data>
+  <data name="LogFieldCode" xml:space="preserve"><value>Code</value></data>
+  <data name="LogFieldNext" xml:space="preserve"><value>Étape suivante</value></data>
+  <data name="LogFieldMessage" xml:space="preserve"><value>Ligne du journal</value></data>
+  <data name="LogFieldException" xml:space="preserve"><value>Exception</value></data>
+  <data name="LogCodeKnown" xml:space="preserve"><value>{0}</value></data>
+  <data name="LogCodeUnknown" xml:space="preserve"><value>{0} (PodWin ne connaît pas ce code)</value></data>
+  <data name="LogCodeExit" xml:space="preserve"><value>Code de sortie {0}</value></data>
+  <data name="LogStepValidate" xml:space="preserve"><value>Vérification avant l’exécution</value></data>
+  <data name="LogStepListImages" xml:space="preserve"><value>Vérifier l’image</value></data>
+  <data name="LogStepCreate" xml:space="preserve"><value>Créer le conteneur</value></data>
+  <data name="LogStepReadId" xml:space="preserve"><value>Lire l’ID du nouveau conteneur</value></data>
+  <data name="LogStepStart" xml:space="preserve"><value>Démarrer le conteneur</value></data>
+  <data name="LogStepObserve" xml:space="preserve"><value>Observer le conteneur après son démarrage</value></data>
+  <data name="LogStepRefresh" xml:space="preserve"><value>Lire la liste des conteneurs après l’exécution</value></data>
+  <data name="LogStepInspect" xml:space="preserve"><value>Lire les détails du conteneur</value></data>
+  <data name="LogStepStartSession" xml:space="preserve"><value>Démarrer la session PodWin</value></data>
+  <data name="LogStepEndSession" xml:space="preserve"><value>Terminer la session PodWin</value></data>
+  <data name="LogStepPullImage" xml:space="preserve"><value>Extraire une image</value></data>
+  <data name="LogStepLoadImage" xml:space="preserve"><value>Charger une archive d’image</value></data>
+  <data name="LogStepCommand" xml:space="preserve"><value>Commande WSLc : {0}</value></data>
+  <data name="LogStepEvent" xml:space="preserve"><value>Événement PodWin : {0}</value></data>
+  <data name="LogStepRun" xml:space="preserve"><value>Exécuter un conteneur</value></data>
+  <data name="LogStepPodWin" xml:space="preserve"><value>PodWin lui-même</value></data>
+  <data name="LogCauseWslcRefused" xml:space="preserve"><value>WSLc a signalé cette erreur avec ses propres mots. PodWin n’en connaît pas la cause.</value></data>
+  <data name="LogCauseCommand" xml:space="preserve"><value>WSLc a terminé la commande avec une erreur.</value></data>
+  <data name="LogCausePodWin" xml:space="preserve"><value>PodWin a rencontré une erreur interne.</value></data>
+  <data name="LogCauseUnknown" xml:space="preserve"><value>PodWin ne connaît pas la cause.</value></data>
+  <data name="LogCauseSessionUnavailable" xml:space="preserve"><value>La session PodWin n’était pas en cours d’exécution.</value></data>
+  <data name="LogCauseBusy" xml:space="preserve"><value>Une autre opération PodWin était en cours.</value></data>
+  <data name="LogCauseStale" xml:space="preserve"><value>Les paramètres ou la session ont changé après la vérification.</value></data>
+  <data name="LogCauseCapability" xml:space="preserve"><value>Exécuter n’est pas disponible sur ce PC ou dans cette version de PodWin.</value></data>
+  <data name="LogCauseImageMissing" xml:space="preserve"><value>WSLc n’a pas trouvé l’image.</value></data>
+  <data name="LogCauseImageChanged" xml:space="preserve"><value>L’image a changé ou a été supprimée après la vérification.</value></data>
+  <data name="LogCauseName" xml:space="preserve"><value>Le nom du conteneur était déjà utilisé.</value></data>
+  <data name="LogCausePort" xml:space="preserve"><value>Le port hôte n’était pas libre : un autre programme l’utilisait ou Windows l’avait réservé.</value></data>
+  <data name="LogCauseSessionLost" xml:space="preserve"><value>PodWin a perdu le contact avec la session pendant l’opération.</value></data>
+  <data name="LogCauseFolder" xml:space="preserve"><value>Un dossier Windows partagé a changé après la vérification.</value></data>
+  <data name="LogCausePrivateFile" xml:space="preserve"><value>PodWin n’a pas pu créer de fichier privé pour les valeurs d’environnement.</value></data>
+  <data name="LogCauseSettings" xml:space="preserve"><value>PodWin n’a pas pu préparer les paramètres de ce conteneur.</value></data>
+  <data name="LogNextWslcWords" xml:space="preserve"><value>Lisez le message de WSLc. S’il ne suffit pas, copiez les détails et signalez le problème.</value></data>
+  <data name="LogNextNeighbors" xml:space="preserve"><value>Regardez les entrées voisines. Elles peuvent contenir le message de WSLc.</value></data>
+  <data name="LogNextReport" xml:space="preserve"><value>Si cela se reproduit, copiez les détails et signalez le problème.</value></data>
+  <data name="LogNextSession" xml:space="preserve"><value>Vérifiez la session en haut de la fenêtre, puis rouvrez Exécuter.</value></data>
+  <data name="LogNextLater" xml:space="preserve"><value>Attendez la fin de l’autre opération, puis rouvrez Exécuter.</value></data>
+  <data name="LogNextReview" xml:space="preserve"><value>Rouvrez Exécuter et vérifiez les paramètres.</value></data>
+  <data name="LogNextEnvironment" xml:space="preserve"><value>Ouvrez Environnement pour voir les versions de ce PC.</value></data>
+  <data name="LogNextPull" xml:space="preserve"><value>Actualisez Images. Si l’image manque, extrayez-la de nouveau.</value></data>
+  <data name="LogNextName" xml:space="preserve"><value>Choisissez un autre nom. Un conteneur arrêté conserve son nom : vérifiez aussi Conteneurs.</value></data>
+  <data name="LogNextPort" xml:space="preserve"><value>Choisissez un autre port hôte ou fermez le programme qui l’utilise.</value></data>
+  <data name="LogNextContainers" xml:space="preserve"><value>Vérifiez Conteneurs avant d’essayer une autre action.</value></data>
+  <data name="LogNextDisk" xml:space="preserve"><value>Vérifiez que le lecteur Windows a de l’espace libre, puis rouvrez Exécuter.</value></data>
+  <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>Détails de l’entrée</value></data>
 </root>

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -26,7 +27,7 @@ internal static class ContainerRunResultDialog
         var cancellationToken = pages.AppLifetimeToken;
         var outcome = new OutcomeBannerViewModel(strings);
         outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
-        outcome.Show(ContainerRunOutcomePresenter.Report(strings, result), target,
+        outcome.Show(ContainerRunOutcomePresenter.Report(strings, result, flow.Trace), target,
             ContainerRunOutcomePresenter.Refresh(flow.PostRun));
         // The dialog title is the result title, so the bar shows the severity, the message and the refresh.
         var bar = new OutcomeBar
@@ -39,6 +40,7 @@ internal static class ContainerRunResultDialog
         };
         // A page that shows its own result after this dialog needs to know what the person's reads here found.
         var readHere = InventoryRefresh.NotRun;
+        Action offerContainer = () => { };
         bar.RefreshRequested += async (_, _) =>
         {
             bar.CanRead = false;
@@ -46,19 +48,26 @@ internal static class ContainerRunResultDialog
             outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
             readHere = InventoryRefreshReads.After(readHere, refresh);
             if (refresh == InventoryRefresh.Succeeded)
-                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow);
+            {
+                // The list that could not be read after the Run is here now, so it is compared like the first one would have been.
+                flow = flow.WithLaterRead(pages.Main.Containers.InventoryItems);
+                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow,
+                    ContainerRunOutcomePresenter.Report(strings, result, flow.Trace));
+                offerContainer();
+            }
             else if (refresh == InventoryRefresh.Failed)
                 outcome.NoteRefreshFailed(target);
             bar.CanRead = true;
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        var content = new StackPanel { Spacing = 8, Children = { bar, status } };
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
             RequestedTheme = DialogTheme.Of(xamlRoot),
             Title = outcome.Title,
-            Content = new StackPanel { Spacing = 8, Children = { bar, status } },
+            Content = content,
             CloseButtonText = strings.GetString("ContainerRunResultClose"),
             DefaultButton = ContentDialogButton.Close
         };
@@ -99,7 +108,40 @@ internal static class ContainerRunResultDialog
                 }
             };
         }
+        // A Run that did not end cleanly leads to its container, to look at. A running one offers its link here instead.
+        var viewsContainer = false;
+        if (result.Outcome != OrdinaryContainerRunOutcome.Running)
+        {
+            dialog.SecondaryButtonClick += (_, _) => viewsContainer = true;
+            offerContainer = () => dialog.SecondaryButtonText = flow.Trace.Container is null
+                ? ""
+                : strings.GetString("ContainerRunResultViewInContainers");
+            offerContainer();
+        }
+        // The log says more about a Run that did not go well. A Run that never reached WSLc has no entry of its own there, and
+        // the entry of an older Run must not stand in for it, so the log then opens at its list.
+        var viewsLogs = false;
+        LogEntryKey? logEntry = null;
+        if (result.Outcome != OrdinaryContainerRunOutcome.Running)
+        {
+            logEntry = flow.Dispatched ? pages.LastRunFailure() : null;
+#if PODWIN_UI_SMOKE
+            logEntry = NativeSmokeRuntime.LogTarget(logEntry, result.Failure);
+#endif
+            var viewLogs = new Button { Content = strings.GetString("ContainerRunResultViewLogs") };
+            AutomationProperties.SetAutomationId(viewLogs, "ContainerRunResultViewLogs");
+            viewLogs.Click += (_, _) =>
+            {
+                viewsLogs = true;
+                dialog.Hide();
+            };
+            content.Children.Add(viewLogs);
+        }
         await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
+        if (viewsLogs)
+            await pages.ShowLogsAsync(logEntry);
+        if (viewsContainer && flow.Trace.Container is { } container && pages.IsConnectedTo(target))
+            pages.ShowContainer(container);
         return readHere;
     }
 }

@@ -287,6 +287,10 @@ function Assert-UserGuideHighContrastForeground(
         "distance=$($observed[3]); tolerance=$tolerance; matchingPixels=$($observed[4]).")
 }
 
+function Get-DialogScreenshotName([string] $Label, [string] $Theme) {
+    'dialog-{0}-{1}' -f ($Label -replace '[^A-Za-z0-9]+', '-'), $Theme
+}
+
 function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
     # Dialog padding strip left of the leftmost content element: no content or scroll bar lives there, so it is background only.
     Assert-MeasurableBounds $LeafRect "$Label [$Theme] content"
@@ -300,7 +304,7 @@ function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
     $bottom = [int]($LeafRect.Bottom - $outer.Top - 4)
     $previous = -1.0
     $script:lastSample = -1.0
-    $savePath = if ($EvidenceDirectory) { Join-Path (Resolve-Path -LiteralPath $EvidenceDirectory).Path ('dialog-{0}-{1}.png' -f ($Label -replace '[^A-Za-z0-9]+', '-'), $Theme) } else { $null }
+    $savePath = if ($EvidenceDirectory) { Join-Path (Resolve-Path -LiteralPath $EvidenceDirectory).Path "$(Get-DialogScreenshotName $Label $Theme).png" } else { $null }
     $mean = -1.0
     $null = Wait-ForUi {
         $script:sample = [PodWinSmoke.Capture]::MeanLuminance($process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
@@ -592,6 +596,7 @@ function Assert-DialogElementInside(
 
 function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids = @(), [string[]] $Buttons = @('CloseButton'),
     [switch] $CheckTheme) {
+    $phaseBefore = $script:phase
     $script:phase = "dialog geometry: $Label ($Theme)"
     $script:lastRect = [System.Windows.Rect]::Empty
     $parts = Wait-ForUi {
@@ -713,9 +718,15 @@ function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids
         $surfaceMargins.Left, $surfaceMargins.Top, $surfaceMargins.Right, $surfaceMargins.Bottom, $worstHorizontal,
         $measured.Count, $bodyChecked, ($measured.Count - $bodyChecked))
     if ($CheckTheme) {
-        if ($script:highContrast) { Write-Host "SKIPPED (high contrast): $Label [$Theme] dialog background luminance check" }
+        if ($script:highContrast) {
+            # The luminance check saves the picture of the dialog, so without it the picture is saved here.
+            Write-Host "SKIPPED (high contrast): $Label [$Theme] dialog background luminance check"
+            Save-DetailsScreenshot (Get-DialogScreenshotName $Label $Theme)
+        }
         else { Measure-DialogBackground $outsideScrollingLeaves $Theme $Label }
     }
+    # Only a failure in here belongs to this phase. Left in place, it named this dialog for whatever failed next.
+    $script:phase = $phaseBefore
 }
 
 # The window goes to a state and waits until its bounds hold still inside the work area. Expanded grows it to the target,

@@ -147,6 +147,41 @@ public sealed class NetworkAttachUiContractTests
         Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
     }
 
+    [Theory]
+    [InlineData("Alias")]
+    public void TheHelpOfAFieldGivesWayToItsMessage(string property)
+    {
+        var help = ById(Dialog(), $"NetworkAttach{property}Help");
+
+        Assert.Equal($"NetworkAttach{property}Error", (string?)help.ElementsBeforeSelf().Last().Attribute(automationId));
+        Assert.Equal($"{{x:Bind local:NetworkAttachDialog.VisibleWithoutText(ViewModel.Messages.{property}), Mode=OneWay}}",
+            (string?)help.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void TheLinkBesideReviewStaysInViewAndIsTheOnlyThingThatMovesTheFocusAfterTheFormOpened()
+    {
+        var dialog = Dialog();
+        var link = ById(dialog, "NetworkAttachReviewLink");
+
+        Assert.Equal("HyperlinkButton", link.Name.LocalName);
+        Assert.DoesNotContain(link.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
+        Assert.Same(ById(dialog, "NetworkAttachReviewHint").Parent, link.Parent);
+        Assert.Equal("ReviewLink_Click", (string?)link.Attribute("Click"));
+        Assert.Equal("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ViewModel.Review.HasLink, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Contains("FormFieldFocus.ScrollAtOnce(fieldMessages);", DialogCode(), StringComparison.Ordinal);
+        Assert.Contains("FormFieldFocus.GoTo(this, ReviewLink, ", Method(DialogCode(), "private void ReviewLink_Click("),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Focus", Method(DialogCode(), "private void ViewModel_PropertyChanged(")
+            .Replace("FocusedFieldMessage", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var resources = Resources(locale);
+            Assert.Contains(resources["FormReviewLink.Content"], resources["FormReviewLinkName"], StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void MessagesAreReadOutOnceAfterTypingPausesAndTheAnnouncerIsReleased()
     {
@@ -244,7 +279,7 @@ public sealed class NetworkAttachUiContractTests
                 .Where(uid => uid is "NetworksRowConnect" or "NetworksRowDisconnect" or "NetworksEndpointDisconnect"))
             .Where(uid => uid is not null).Select(uid => uid!).Distinct().ToArray();
 
-        Assert.Equal(8, uids.Length);
+        Assert.Equal(9, uids.Length);
         foreach (var locale in locales)
         {
             var resources = Resources(locale);
@@ -404,6 +439,39 @@ public sealed class NetworkAttachUiContractTests
         var change2 = Method(PageCode(), "private async Task ChangeAsync(");
         Assert.Contains("pages.ConnectNetworkAsync(request, xamlRoot)", change2, StringComparison.Ordinal);
         Assert.Contains("pages.DisconnectNetworkAsync(request, xamlRoot)", change2, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADialogThatAMenuOpenedGivesTheFocusBackToTheButtonOfTheSameRow()
+    {
+        var code = PageCode();
+        Assert.Contains("rowActionsOpener = menu.Target as Control;", Method(code, "private void RowActions_Opening("),
+            StringComparison.Ordinal);
+        foreach (var (method, opener) in new[]
+                 {
+                     ("private async void Delete_Click(", "var opener = rowActionsOpener;"),
+                     ("private async Task ChooseAndChangeAsync(", "var opener = rowActionsOpener;"),
+                     ("private async void DisconnectEndpoint_Click(", "var opener = openEndpointsFlyout?.Target as Control;")
+                 })
+        {
+            var click = Method(code, method);
+            var taken = click.IndexOf(opener, StringComparison.Ordinal);
+            var wait = click.IndexOf("await ", StringComparison.Ordinal);
+            // The menu can close and another can open while the dialog is up, so its button is taken first.
+            Assert.True(taken > 0 && wait > taken, method);
+            // Delete lets its menu close first. Nothing that a person can do comes before the count is taken.
+            var counted = click.IndexOf("var before = interactions;", StringComparison.Ordinal);
+            var asked = Regex.Match(click, @"await (?!Task\.Yield\(\))").Index;
+            Assert.True(counted > 0 && asked > counted, method);
+            Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row, before);", StringComparison.Ordinal) > wait, method);
+        }
+
+        // The change can run for long, and a person who went elsewhere meanwhile stays there.
+        Assert.Contains("pages.AppLifetimeToken.IsCancellationRequested || interactions != before ||", code,
+            StringComparison.Ordinal);
+        // A list that changed or scrolled can show another network at the same button.
+        Assert.Contains("!VisualTree.IsWithin(opener, container)", code, StringComparison.Ordinal);
+        Assert.Contains("!ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance)", code, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.Presentation;
 
@@ -60,7 +61,16 @@ public enum DiagnosticEvent
     ContainerCopyToCompleted = 50,
     ContainerCopyToRefused = 51,
     ContainerCopyToFailed = 52,
-    ContainerCopyToCanceled = 53
+    ContainerCopyToCanceled = 53,
+    // Run (#357): one event per step that a Run can fail at. See ContainerRunDiagnostics.
+    ContainerRunRefused = 54,
+    ContainerRunImageCheckFailed = 55,
+    ContainerRunSettingsRefused = 56,
+    ContainerRunCreateFailed = 57,
+    ContainerRunCreateUnknown = 58,
+    ContainerRunStartFailed = 59,
+    ContainerRunStateUnknown = 60,
+    ContainerRunExitedQuickly = 61
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.
@@ -71,10 +81,19 @@ public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
     private readonly bool isAvailable = !string.IsNullOrWhiteSpace(directoryPath);
     private readonly object gate = new();
 
+    /// <summary>The fuller local log. Every event that is recorded here also goes there, even when this file can't be written.</summary>
+    public PodWinLog? Log { get; init; }
+
     public bool Record(DiagnosticEvent operation, int? hresult = null)
     {
         if (!Enum.IsDefined(operation))
             return false;
+        Log?.Operations.Mirror(operation, hresult);
+        return Write(operation, hresult);
+    }
+
+    private bool Write(DiagnosticEvent operation, int? hresult)
+    {
         if (!isAvailable)
             return false;
         var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}\n";
@@ -130,7 +149,8 @@ public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
                 foreach (var field in fields)
                     if (field.Key == "HResult" && field.Value is int value)
                         hresult = value;
-            owner.Record(operation.Value, hresult);
+            // The same ILogger event reaches the fuller log by itself.
+            owner.Write(operation.Value, hresult);
         }
     }
 }

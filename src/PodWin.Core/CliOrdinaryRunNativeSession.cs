@@ -9,8 +9,8 @@ namespace PodWin.Core;
 /// </summary>
 /// <remarks>
 /// No value is ever on the command line: the environment values go to a private file that WSLc reads, and the file is gone
-/// when the command returns, whatever the outcome. The text that WSLc prints is never kept or shown, because a failure to read
-/// the file could echo a line of it. Only the exit code and the name of a known error code are used.
+/// when the command returns, whatever the outcome. A failure to read the file could echo a line of it, so the text that
+/// WSLc prints leaves this class only through <see cref="WslcErrorText"/>, which knows the values and takes them out.
 /// </remarks>
 public sealed partial class CliOrdinaryRunNativeSession(
     IOrdinaryRunNativeSession sdk,
@@ -20,15 +20,10 @@ public sealed partial class CliOrdinaryRunNativeSession(
     RuntimeSession target,
     Func<RuntimeCapabilityContext> readContext) : IOrdinaryRunNativeSession
 {
-    private const int unspecifiedFailure = unchecked((int)0x80004005);
-    private const int containersBlockedByPolicy = unchecked((int)0x8004060C);
     private RuntimeCapabilityContext? context;
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ContainerId();
-
-    [GeneratedRegex(@"Error code:\s*([A-Z][A-Z0-9_]*)", RegexOptions.CultureInvariant)]
-    private static partial Regex ErrorCode();
 
     public bool IsCapabilityAvailable()
     {
@@ -63,11 +58,16 @@ public sealed partial class CliOrdinaryRunNativeSession(
                 ContainerCreationMode.Create);
             // The arguments hold the file's path and no value, and they were checked by the same builder as the preview.
             if (preview.CliArguments is not { } arguments)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.Unclassified, unspecifiedFailure);
+                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.SettingsRefused, OrdinaryRunFailureCodes.NoCode);
 
             var result = runner.RunAsync(arguments, CancellationToken.None).GetAwaiter().GetResult();
             if (result.ExitCode != 0)
-                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.Unclassified, FailureCode(result.StandardError));
+            {
+                var code = OrdinaryRunFailureCodes.FromPrinted(ResourceCreateOutcome.ErrorCodeOf(result.StandardError));
+                // The cause holds only the words of WSLc, because the result shows them as such. No words, no cause.
+                throw new OrdinaryRunNativeException(OrdinaryRunFailureCodes.OnCreate(code), code,
+                    WslcErrorText.For(spec).Clean(result.StandardError) is { } said ? new IOException(said) : null);
+            }
 
             // A command that succeeded without an ID may still have created a container, so this is not a failed create.
             var id = ReadContainerId(result.StandardOutput)
@@ -92,7 +92,7 @@ public sealed partial class CliOrdinaryRunNativeSession(
             exception is IOException or UnauthorizedAccessException or System.Security.SecurityException or
                 System.ComponentModel.Win32Exception or ArgumentException)
         {
-            throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.PrivateFileUnavailable, unspecifiedFailure);
+            throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.PrivateFileUnavailable, OrdinaryRunFailureCodes.NoCode);
         }
     }
 
@@ -128,12 +128,6 @@ public sealed partial class CliOrdinaryRunNativeSession(
         var last = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
         return last is not null && ContainerId().IsMatch(last) ? last : null;
     }
-
-    // Only the name of a code that PodWin knows is used. Nothing else that WSLc printed is kept.
-    private static int FailureCode(string standardError) =>
-        ErrorCode().Match(standardError) is { Success: true } match && match.Groups[1].Value == "WSLC_E_CONTAINER_DISABLED"
-            ? containersBlockedByPolicy
-            : unspecifiedFailure;
 
     // Starting and watching go through the SDK. A container that was created and then can't be opened is a container that
     // exists, so that failure comes from Start and the Run says that the container was created.

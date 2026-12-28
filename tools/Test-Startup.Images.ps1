@@ -6,12 +6,30 @@
         $element = By-Id 'ImagePullSource'
         if ($element -and $element.Current.IsEnabled) { $element }
     } 'the From choice in the Pull image dialog'
+    if ($PseudoLocale) { Assert-StarterTextsArePseudo }
     $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name $directName } 'the Type a reference choice in From').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
+}
+
+# The sentence of every starter row on screen is a resource, so in the pseudo-locale none is plain English. Names of products,
+# publishers and image references are not translated and are not looked at.
+function Assert-StarterTextsArePseudo {
+    $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\Assets\Catalog\safe-starters.json') -Raw -Encoding UTF8 |
+        ConvertFrom-Json
+    $null = Wait-ForUi {
+        foreach ($starter in $catalog.items) {
+            $element = By-Name (Get-ExpectedUiText (Get-ResourceValue "StarterSummary_$($starter.id -replace '-', '_')"))
+            if ($element) { return $element }
+        }
+    } 'the pseudo-locale text of a starter'
+    foreach ($starter in $catalog.items) {
+        if (By-Name $starter.summary) { throw "The starter $($starter.id) showed its English text in the pseudo-locale." }
+    }
+    Write-Host 'PASS: the starter texts on screen came from the resources, not from the English catalog.'
 }
 
 # Where the Images page split its height between the controls and the list. The smoke build reports it on the page
@@ -440,6 +458,7 @@ function Assert-ImageTagJourney {
     $null = Open-ImageTagDialog $freeLong
     Invoke-Button 'ImageTagReview'
     Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed
+    Save-DetailsScreenshot 'image-tag-review'
     Invoke-Button 'ImageTagConfirm'
     Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
         ((Get-OutcomeText 'ImageTagResultAdded') -f $freeListed, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'long spelling of a free name' -Framing $tagFraming
@@ -465,6 +484,7 @@ function Assert-ImageTagJourney {
     Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'OutcomeUnknownTitle') (
         ((Get-OutcomeText 'OutcomeUnknownMessage') -f $uncertain) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'uncertain outcome' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
+    Save-DetailsScreenshot 'image-tag-uncertain'
     Write-Host 'PASS: local tag cancel, back, Enter, collision, already-present, alias, long spellings of a held, a present and a free name, stale-plan, and uncertain-outcome journeys completed.'
 }
 
@@ -725,6 +745,19 @@ function Assert-ImagePullJourney {
             @($inside).Count -eq 2 -and $pull -and
                 $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
         } 'the Pull image button and result notice share one viewport'
+    }
+    # A pull that succeeded doesn't read like a list that failed. Rows of the last read stay, so the empty state is there only without them.
+    $emptyTitle = By-Id 'ImagesEmptyStateTitle'
+    if ($emptyTitle) {
+        $pulledTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagesEmptyTitlePulled')
+        if ($emptyTitle.Current.Name -cne $pulledTitle) {
+            throw "The empty list after a completed pull says '$($emptyTitle.Current.Name)' instead of '$pulledTitle'."
+        }
+        Write-Host "PASS: the empty list after a completed pull says '$pulledTitle'."
+    }
+    else { Write-Host 'MEASURED: the list keeps its rows after the completed pull, so it has no empty state.' }
+    if (By-Name (Get-ExpectedUiText (Get-ResourceValue 'ImagesEmptyTitleStale'))) {
+        throw 'The unavailable inventory title showed directly after a completed pull.'
     }
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace

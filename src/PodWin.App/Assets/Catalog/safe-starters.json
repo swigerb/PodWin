@@ -152,7 +152,7 @@
         ],
         "environment": [
           { "name": "ACCEPT_EULA", "defaultValue": "", "required": true, "isSecret": false, "description": "Your acceptance of the SQL Server license terms.", "licenseUrl": "https://www.microsoft.com/content/dam/microsoft/usetm/documents/sql-server/sql-server-2022-developer-express-evaluation/retail-packaged/SQLServer2022_SQLServer2022DeveloperExpressEvaluation_English.pdf", "acceptedValue": "Y" },
-          { "name": "MSSQL_SA_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Strong SA password (8+ chars, mixed complexity)." },
+          { "name": "MSSQL_SA_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Strong SA password (at least 8 characters, mixed complexity)." },
           { "name": "MSSQL_PID", "defaultValue": "Developer", "required": false, "isSecret": false, "description": "SQL Server edition identifier." }
         ],
         "mounts": [

@@ -35,6 +35,25 @@ function Initialize-ContainerRunForm($Scenario, [string] $Name) {
     $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
     $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
     if ($Scenario.ContainsKey('Port')) { Set-ContainerRunPort $Scenario.Port }
+    Assert-ContainerRunShellNote $Scenario
+}
+
+# Only an image that is known to start a shell has the note, and only while Arguments is empty. PodWin never fills them in.
+function Assert-ContainerRunShellNote($Scenario) {
+    $isShell = $Scenario.Image.EndsWith('/run-shell:fixture', [StringComparison]::Ordinal)
+    if (-not $isShell) {
+        if (By-Id 'ContainerRunArgumentsNote') { throw "The $($Scenario.Name) form said that its image starts a shell." }
+        return
+    }
+    $note = Get-ResourceValue 'ContainerRunArgumentsShellNote'
+    $null = Wait-ForUi { $text = By-Id 'ContainerRunArgumentsNote'; $text -and $text.Current.Name -ceq $note } 'the note of an image that starts a shell'
+    $box = Wait-ForUi { By-Id 'ContainerRunArguments' } 'the empty Arguments box'
+    $typed = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if ($typed) { throw "The form filled in the arguments of a shell image: $typed" }
+    if ($Scenario.ContainsKey('Arguments')) {
+        Set-ContainerRunArguments ($Scenario.Arguments -join "`r`n")
+        $null = Wait-ForUi { -not (By-Id 'ContainerRunArgumentsNote') } 'the note to go once Arguments has a command'
+    }
 }
 
 function Set-ContainerRunPort([int] $Port) {
@@ -93,12 +112,14 @@ function Assert-ContainerRunReview($Scenario, [string] $Name) {
     }
     else { Get-ResourceValue 'ContainerRunPortNone' }
     foreach ($text in @($Scenario.Image, $Name,
-            (Get-ResourceValue 'ContainerRunCommandImageDefault'),
             (Get-ResourceValue 'ContainerRunNetworkBridged'),
             $port,
             (Get-ResourceValue 'ContainerRunConsentExplanation'))) {
         $null = Wait-ForUi { Visible-Name $text } "review text '$text'"
     }
+    $command = if ($Scenario.ContainsKey('Arguments')) { $Scenario.Arguments -join "`r`n" }
+    else { Get-ResourceValue 'ContainerRunCommandImageDefault' }
+    Assert-ContainerRunReviewTexts @($command) 'the arguments of the review'
 }
 
 function Get-ContainerRunDialogText {
@@ -146,6 +167,9 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
     return $calls.Count
 }
 
+# What the fake WSLc says about a Run that it can't create or start (NativeSmokeRuntime.RunWslcText).
+function Get-ContainerRunWslcText { "Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90" }
+
 # The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
 # the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
@@ -165,6 +189,12 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
+    # The title of a failed create or start, or of a lost session, comes with the words of WSLc, whole. No other result has them.
+    $failed = @('ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreatedStartFailedTitle',
+        'ContainerRunOutcomeUnknownTitle' | Where-Object { $Scenario.Texts -ccontains $_ }).Count -gt 0
+    $said = Get-ResourceValue 'ContainerRunOutcomeWslcSaid'
+    if ($failed -and -not $text.Contains($said -f (Get-ContainerRunWslcText))) { throw "The $($Scenario.Name) outcome lacked the words of the runtime." }
+    if (-not $failed -and $text.Contains(($said -split '\{0\}')[0])) { throw "The $($Scenario.Name) outcome had words of the runtime." }
     if ([bool] ($text -match $idPattern) -ne [bool] $Scenario.Id) {
         throw "The $($Scenario.Name) outcome container ID presence was wrong."
     }
@@ -175,7 +205,32 @@ function Assert-ContainerRunOutcome($Scenario) {
         if ($text.Contains($forbidden)) { throw "The $($Scenario.Name) outcome offered $forbidden." }
     }
     if ($Scenario.ContainsKey('RefreshFails')) { Assert-ContainerRunRefreshRecovery $Scenario }
+    elseif ($Scenario.ContainsKey('Unread')) {
+        $null = Wait-InViewport { By-Id 'ContainerRunOutcomeRefresh' } 'Refresh inventory in a failed create whose list was not read' -PreserveFocus
+        $calls = @(Get-ContainerRunCalls).Count
+        Invoke-Button 'ContainerRunOutcomeRefresh'
+        $null = Wait-ForUi {
+            $now = Get-ContainerRunDialogText
+            $now -and $now.Contains((Get-ResourceValue 'ContainerRunOutcomeTraceNone')) -and
+                -not $now.Contains((Get-ResourceValue 'ContainerRunOutcomeTraceNotRead')) -and
+                -not (By-Id 'ContainerRunOutcomeRefresh')
+        } 'the failed create compared with the list that Refresh inventory read'
+        Assert-ContainerRunCalls $calls 'Refresh inventory in the failed create'
+    }
     elseif (By-Id 'ContainerRunOutcomeRefresh') { throw "The $($Scenario.Name) outcome asked for a refresh that already worked." }
+    if ($Scenario.ContainsKey('View')) {
+        Invoke-Button 'SecondaryButton'
+        $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "View in Containers to close the $($Scenario.Name) outcome"
+        # The page shows only the container of the result: its filter holds the full ID.
+        $filterName = Get-ResourceValue 'ContainerFilter.AutomationProperties.Name'
+        $null = Wait-ForUi {
+            $edit = Get-FilterEdit 'ContainerFilter' $filterName
+            $edit -and $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -match '^[0-9a-f]{64}$'
+        } 'the container of the result in Containers'
+        Set-UiValue 'ContainerFilter' '' 'the container filter after View in Containers'
+        Select-Navigation 'NavigateImages' 'Images after View in Containers'
+        return
+    }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "the $($Scenario.Name) outcome dialog to close"
 }
@@ -750,6 +805,11 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     Invoke-ContainerRunButton 'ContainerRunPresetApply'
     $applied = (Get-ResourceValue 'ContainerRunPresetApplied') -f 'smoke-preset'
     Wait-ContainerRunMessage 'ContainerRunPresetMessage' $applied 'the message that the preset was applied'
+    # The preset brings back the name of the container that the form before it made, so Review stays off until it gets another one.
+    $taken = Get-ResourceValue 'ContainerRunErrorNameInUse'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $taken } 'the message that the name of the preset is taken'
+    $name = "$name-again"
+    Set-ContainerRunField 'ContainerRunName' $name
     $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1)) -ceq 'MODE' } 'the first environment name of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the first environment value of the preset'
@@ -824,6 +884,11 @@ function Assert-ContainerRun {
            Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
+        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false
+           Texts = 'ContainerRunOutcomeExitedQuicklyTitle', 'ContainerRunOutcomeExitedQuicklyZeroReason' },
+        # The fixture keeps running only when it gets exactly these arguments.
+        @{ Name = 'shell image with arguments'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; Arguments = 'sleep', '300'
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
         @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
         @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false
@@ -835,7 +900,13 @@ function Assert-ContainerRun {
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' },
         @{ Name = 'failed refresh'; Image = "${prefix}run-refresh-failed:fixture"; Id = $true; Link = $false; RefreshFails = $true
-           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' }
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' },
+        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false
+           Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNone' },
+        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; View = $true
+           Texts = 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreateReportedErrorMessage', 'ContainerRunOutcomeTraceNew', 'ContainerRunResultViewInContainers' },
+        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Unread = $true
+           Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNotRead' }
     )
     Connect-ContainerRunOwnedSession
     Select-Navigation 'NavigateImages' 'Images for the Run journey'

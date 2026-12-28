@@ -6,6 +6,7 @@ public enum EmptyStateActionKind
     Unavailable,
     Connect,
     Read,
+    Refresh,
     OpenSessionControls,
     ClearFilters,
     SwitchToPodWinSession

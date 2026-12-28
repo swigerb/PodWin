@@ -1304,7 +1304,7 @@ public sealed class DocsContractTests
             Assert.Equal(outline, Outline(description));
 
             var features = TextLines(FirstTextBlock(Read("store-submission", $"{locale}.md"), "## Feature bullets"));
-            // tools\New-StoreListingImport.ps1 requires exactly 20.
+            // tools\New-StoreFolder.ps1 requires exactly 20.
             Assert.Equal(20, features.Count);
             foreach (var feature in features)
                 Assert.True(feature.Length <= 100, $"{locale}: keep features to a few words: {feature}");
@@ -1608,28 +1608,22 @@ public sealed class DocsContractTests
                 $"### Restricted capability justification ({capability})");
             Assert.False(string.IsNullOrWhiteSpace(justification), capability);
             Assert.DoesNotMatch(@"https?://|www\.", justification);
-            Assert.Contains("No elevation", justification, StringComparison.Ordinal);
+            // Partner Center cuts off the rest and doesn't say so.
+            Assert.True(justification.Length <= 500, $"{capability}: {justification.Length} characters");
+            Assert.Contains("no administrator rights", justification, StringComparison.Ordinal);
         }
 
         var runFullTrust = FirstTextBlock(raw,
             "### Restricted capability justification (runFullTrust)");
         Assert.Contains("desktop (Win32) app", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("Microsoft wslc CLI", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("Microsoft's wslc command-line tool", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("WSLc SDK", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("local container sessions", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("second full-trust executable, PodWin.McpServer.exe",
+        Assert.Contains("second full-trust program, PodWin.McpServer.exe (alias podwin-mcp.exe)",
             runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("podwin-mcp.exe execution alias", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("user's MCP client launches that sidecar", runFullTrust,
+        Assert.Contains("The user's AI coding tool starts it", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("local named pipe", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("refuses it if its Windows account or elevation differs", runFullTrust,
             StringComparison.Ordinal);
-        Assert.Contains("current-user local named pipe", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("No elevation is requested for normal use", runFullTrust,
-            StringComparison.Ordinal);
-        Assert.Contains("must match PodWin's Windows account and elevation", runFullTrust,
-            StringComparison.Ordinal);
-        Assert.Contains("mismatch is refused before MCP data is sent", runFullTrust,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("host the local MCP sidecar", runFullTrust, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1853,7 +1847,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 2.0.1 update.");
+            "What's new must not be empty for the 2.0.2 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -1946,7 +1940,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 1023 | 1,500 characters |",
+            "| What's new | 1102 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -1956,7 +1950,7 @@ public sealed class DocsContractTests
         Assert.Contains("| Privacy policy URL | 26 | Exact field value |", summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |",
+            "| Restricted capability justification (runFullTrust) | 471 | 500; one per declared restricted capability |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -2424,8 +2418,8 @@ public sealed class DocsContractTests
         var runbook = Read("docs", "distribution", "store-submission-runbook.rst");
         var root = Root();
         // The identity version on its own. "192.0.0.0" and the package full name in the path of an installed package
-        // (MightyB.PodWin_2.0.1.0_x64__...) only look like a pin.
-        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.0\.1\.0(?![0-9])", RegexOptions.CultureInvariant);
+        // (MightyB.PodWin_2.0.2.0_x64__...) only look like a pin.
+        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.0\.2\.0(?![0-9])", RegexOptions.CultureInvariant);
         var pinFiles = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var directory in new[] { "tools", "tests", "src", "docs" })
         {
@@ -2442,7 +2436,7 @@ public sealed class DocsContractTests
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 2.0.1.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 2.0.2.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2623,7 +2617,7 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 2.0.1.0 pin set is:", runbook);
+        Assert.Contains("The complete 2.0.2.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
@@ -2641,20 +2635,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
             runbook);
-        Assert.Contains("$identity.Version -cne '2.0.1.0'", runbook);
+        Assert.Contains("$identity.Version -cne '2.0.2.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``2.0.1.0`` script pins together", runbook);
+        Assert.Contains("replace both ``2.0.2.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>2.0.1</Version>",
+        Assert.Contains("<Version>2.0.2</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"2.0.1.0\"",
+        Assert.Contains("Version=\"2.0.2.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '2.0.1.0'",
+        Assert.Contains("$identity.Version -cne '2.0.2.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '2.0.1.0'",
+        Assert.Contains("$identity.Version -cne '2.0.2.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
     }
 

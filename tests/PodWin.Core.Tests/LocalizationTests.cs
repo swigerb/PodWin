@@ -22,6 +22,8 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "LogLevelFilterDetails", "LogLevelInformation", "LogLevelDetails", "LogSourcePodWin", "LogSourceWslc",
+            "LogFieldCode",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
@@ -45,6 +47,7 @@ public sealed class LocalizationTests
             "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
+            "LogLevelError", "LogSourcePodWin", "LogSourceWslc",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
@@ -61,6 +64,8 @@ public sealed class LocalizationTests
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
+            "LogViewerSourceHeader.Text", "LogViewerMessageHeader.Text", "LogLevelInformation", "LogSourcePodWin", "LogSourceWslc",
+            "LogFieldSource", "LogFieldCause", "LogFieldCode", "LogFieldException",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
@@ -90,6 +95,7 @@ public sealed class LocalizationTests
             "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
+            "LogSourcePodWin", "LogSourceWslc",
             "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
@@ -2751,7 +2757,7 @@ public sealed class LocalizationTests
             ("StoreUpdatesHeader.Text", "Microsoft Store updates"),
             ("StoreUpdatesDescription.Text", "Microsoft Store manages updates for this channel. PodWin does not check for, download, or install updates itself."),
             ("SettingsPrivacyTitle.Text", "Privacy and environment"),
-            ("SettingsDiagnosticsNote.Text", "Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded."),
+            ("SettingsDiagnosticsNote.Text", "The logs hold WSLc's error messages with real folder paths, IDs and names, but without passwords, environment values, Run arguments or your Windows user name. Files are kept for up to 14 days; nothing is uploaded."),
             ("SettingsPrivacyNote.Text", "PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing."),
         })
             Assert.Equal(english, resources[key]);
@@ -2809,7 +2815,7 @@ public sealed class LocalizationTests
     [Fact]
     public void EnglishTextUsesSentenceCaseInsteadOfAllCapitals()
     {
-        string[] acronyms = ["HTTP", "HTTPS", "JSON", "VHDX", "LOCALAPPDATA", "USERPROFILE"];
+        string[] acronyms = ["HTTP", "HTTPS", "JSON", "VHDX", "LOCALAPPDATA", "USERPROFILE", "CNCF", "AMQP", "OIDC", "UNIX"];
         var shouted = resources
             .SelectMany(pair => Regex.Matches(pair.Value, @"\b\p{Lu}{4,}\b")
                 .Where(match => !acronyms.Contains(match.Value))
@@ -2961,7 +2967,7 @@ public sealed class LocalizationTests
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
             "FirstRunSessionStatus", "FirstRunBlockingStoragePath", "FirstRunCopyPath",
             "FirstRunSessionAction", "FirstRunConnectedStatus",
-            "PageContent"];
+            "PageContent", "LogsButton"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
         Assert.Equal(expectedAutomationIds, automationIds);

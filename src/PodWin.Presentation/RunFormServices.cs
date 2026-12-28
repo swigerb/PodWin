@@ -1,4 +1,5 @@
 using PodWin.Core;
+using PodWin.Core.Catalog;
 
 namespace PodWin.Presentation;
 
@@ -17,6 +18,12 @@ public sealed record RunFormServices
     /// <summary>The names in the current volume list, or null when the list is not current.</summary>
     public Func<IReadOnlyList<string>?>? CurrentVolumeNames { get; init; }
 
+    /// <summary>The names of the session's containers, running and stopped, or null when the list is not current.</summary>
+    public Func<IReadOnlyCollection<string>?>? CurrentContainerNames { get; init; }
+
     public IRunFolderPicker? FolderPicker { get; init; }
     public RunPresetCatalog? Presets { get; init; }
+
+    /// <summary>Reads the Safe starters catalog of the package, or gives null when it can't be used.</summary>
+    public Func<CancellationToken, Task<SafeStartersCatalog?>>? LoadStarters { get; init; }
 }

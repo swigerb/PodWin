@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Media;
 using PodWin.App.Shell;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.ApplicationModel.DataTransfer;
@@ -28,6 +29,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly MainViewModel viewModel;
     private readonly SettingsViewModel settings;
     private readonly LocalDiagnostics diagnostics;
+    private readonly NewLogErrors newLogErrors;
     private readonly WindowPlacementCoordinator windowPlacement;
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
@@ -127,6 +129,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.navigation = navigation;
         this.firstRun = firstRun;
         this.diagnostics = diagnostics;
+        newLogErrors = new(diagnostics.Log?.Recent, strings, action => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing)
+                action();
+        }));
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.UseLog(diagnostics.Log?.Operations ?? OperationLog.None);
+#endif
         this.sessionFlow = sessionFlow;
         this.sessionStatus = sessionStatus;
         this.strings = strings;
@@ -174,6 +184,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             OpenSessionControls = () => sessionFlyout.Open(),
             SwitchToPodWinSession = SwitchToPodWinSession,
             SessionSwitch = sessionSwitch,
+            LastRunFailure = () => diagnostics.Log?.LastRunFailure(),
+            ShowLogsAsync = ShowLogsAsync,
             ShowContainer = ShowContainer,
             CreatePortLinks = createPortLinks,
             ChannelCapabilities = channelCapabilities,
@@ -544,6 +556,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (disposed)
             return;
         disposed = true;
+        newLogErrors.Dispose();
         lifetime.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -592,6 +605,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var root = Root.XamlRoot;
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
+        // A focus on the log button counts as left there by WinUI (FocusRestorer.IsParkedByWinUI). Here a person can have it.
+        var onLogs = ReferenceEquals(FocusManager.GetFocusedElement(root), LogsButton);
         var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
             dialog =>
             {
@@ -600,7 +615,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             });
         // Alt+F4 can come from the open session flyout. The flyout is gone when the person cancels, so WinUI has nothing to
         // give the focus back to and can park it on the title bar. The focus then goes to the button that opens the flyout.
-        if (!confirmed)
+        // Whoever closed the window from the log button stays there.
+        if (!confirmed && !onLogs)
             FocusRestorer.RestoreAfterDialog(SessionStatusButton, () => Root.XamlRoot, () => closing);
         return confirmed;
     }
@@ -1505,6 +1521,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var form = runFormServices with
         {
             CurrentVolumeNames = () => viewModel.Volumes.CurrentVolumeNames(target),
+            CurrentContainerNames = () => target == connectedSession && viewModel.Containers.IsListCurrent
+                ? inventory?.Containers.Select(container => container.Name).ToArray()
+                : null,
 #if !PODWIN_UI_SMOKE
             FolderPicker = new WindowRunFolderPicker(() => AppWindow.Id)
 #endif
@@ -1541,8 +1560,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         ? null
                         : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
                 });
+            host = RunLogging.Observe(host, diagnostics.Log?.Operations ?? OperationLog.None);
             outcome = await ContainerRunComposition.RunAsync(
                 containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
+            if (outcome.Result is { } result && ContainerRunDiagnostics.EventFor(result) is { } diagnosticEvent)
+                diagnostics.Record(diagnosticEvent, result.NativeHResult);
         });
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
@@ -2955,19 +2977,53 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ApplyAppearance();
     }
 
+    private async void Logs_Click(object sender, RoutedEventArgs e) => await ShowLogsAsync(null);
+
+    /// <summary>
+    /// Opens the log at an entry, or at the list. It only reads the log, so it works while an operation runs and without a session.
+    /// </summary>
+    private async Task ShowLogsAsync(LogEntryKey? entry)
+    {
+        var token = lifetime.Token;
+        if (Root.XamlRoot is not { } xamlRoot || token.IsCancellationRequested)
+            return;
+#if PODWIN_UI_SMOKE
+        ILogFiles files = NativeSmokeRuntime.Instance.LogFiles;
+#else
+        ILogFiles files = new LogFolder(diagnostics.DirectoryPath);
+#endif
+        try
+        {
+            await ContentDialogPresenter.ShowOwnedAsync(xamlRoot,
+                () => new LogViewerDialog(new(new(files, diagnostics.Log?.Recent), strings, entry), strings,
+                    TryOpenLogsFolderAsync, () => AppWindow.Id) { XamlRoot = xamlRoot },
+                // Not before: when another dialog is open, this one doesn't come, and the errors stay new.
+                prepare: _ => newLogErrors.Seen(), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog.
+        }
+    }
+
     private async Task OpenLogsFolderAsync()
+    {
+        if (!await TryOpenLogsFolderAsync())
+            SetNotice(InfoBarSeverity.Error, strings.GetString("ShellLogsFolderTitle"),
+                strings.GetString("ShellLogsFolderMessage"));
+    }
+
+    private async Task<bool> TryOpenLogsFolderAsync()
     {
         try
         {
             Directory.CreateDirectory(diagnostics.DirectoryPath);
             var folder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(diagnostics.DirectoryPath);
-            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
-                throw new IOException();
+            return await Windows.System.Launcher.LaunchFolderAsync(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            SetNotice(InfoBarSeverity.Error, strings.GetString("ShellLogsFolderTitle"),
-                strings.GetString("ShellLogsFolderMessage"));
+            return false;
         }
     }
 

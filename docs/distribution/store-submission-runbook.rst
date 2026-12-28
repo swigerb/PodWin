@@ -39,7 +39,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``2.0.1.0`` for product version ``2.0.1``). The Store requires
+       Revision of ``0`` (``2.0.2.0`` for product version ``2.0.2``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -201,54 +201,34 @@ Record results with the `WACK evidence template
 <wack-evidence-template.rst>`_. Never submit the locally signed copy. Remove the
 test package and the certificate from both machine stores, or discard the VM.
 
-Listing import record
----------------------
+Listing folder
+--------------
 
-Every Store submission records the exact CSV imported into Partner Center. The
-listing text remains in ``store-submission\<locale>.md``. The recorded import
-CSV is a historical artifact; do not edit it when a later version changes the
-listing.
+``tools\New-StoreFolder.ps1`` builds the folder for Partner Center from the
+files in ``store-submission`` and from the two texts for certification in
+`store-listing.md <store-listing.md>`_. The
+`release checker <release-runbook.rst#what-you-do-next>`_ runs it after
+publication and adds the verified ``PodWin.msixupload``. To see the folder
+earlier:
 
-For screenshots and captions, use the `release checker <release-runbook.rst#what-you-do-next>`_
-with a fresh export and select **Import listings > Import folder > ListingImport**.
-It includes the listing text, all 30 PNGs and their captions. Keep the exact
-CSV from inside that folder for step 4 after acceptance and privacy review.
-Steps 1-3 below are the alternative for **text only**.
+.. code-block:: powershell
 
-1. In Partner Center, open the submission's Store listings and choose
-   **Export listings**. Save the download outside the repository.
-2. Generate the import CSV from that export:
+   .\tools\New-StoreFolder.ps1 -Version <version> -Destination .\artifacts\store
 
-   .. code-block:: powershell
+The CSV in the folder has only the fields that PodWin sets: the description,
+what's new, the title, the short description, 20 features, six Desktop
+screenshots and their captions. Partner Center keeps every field whose row is
+missing, so no export is needed first. The script stops before it writes
+anything if a text is too long, a picture is missing or too small, or another
+file is in the listing folder. ``StoreFolderTests`` builds the folder on every
+run.
 
-      $version = '2.0.1'
-      & .\tools\New-StoreListingImport.ps1 `
-          -ExportPath <downloaded-export.csv> `
-          -SubmissionDirectory .\store-submission `
-          -OutputPath "artifacts\PodWin-$version-listing-en-us-import.csv"
-
-   The generator keeps the export's rows, columns, encoding, row separators and
-   every untouched cell. It fills only Description, ReleaseNotes and Feature1
-   through Feature20 for language columns present in the export. The script
-   fails closed for an unexpected header, missing or duplicate required rows,
-   invalid carriage returns or values over Partner Center's limits.
-3. In Partner Center, choose **Import listings**, select **Import .csv**, and
-   import the generated file. Select **View errors** and correct any reported
-   issue before proceeding. Re-export after any listing change and generate a
-   new CSV; do not hand-edit a previously imported CSV.
-4. After the import succeeds, copy the exact imported file to
-   ``store-submission\listing-imports\<version>\``. Record its SHA-256 in the
-   submission evidence and in the commit description:
-
-   .. code-block:: powershell
-
-      Get-FileHash `
-          "store-submission\listing-imports\$version\PodWin-$version-listing-en-us-import.csv" `
-          -Algorithm SHA256
+The script makes the same CSV from the same files, so the tag of a version is
+the record of its import. ``store-submission\listing-imports`` has the CSVs of
+earlier versions whose tags can't build them. Do not edit those.
 
 To add a language, declare it in the package and add it in Partner Center
-first. Then export a fresh listing, which supplies the new language column, and
-generate the import from the matching ``store-submission\<locale>.md`` file.
+first. Then add it to the script, with its text, captions and pictures.
 
 msixupload verification
 -----------------------
@@ -314,13 +294,13 @@ tied to its commit by the release run's recorded SHA-256 values
 (``SHA256SUMS``) and the same-run WACK evidence, not by rebuilding.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``2.0.1.0``. The
-``$identity.Version -cne '2.0.1.0'`` guard is in both scripts.
+the product identity version to ``2.0.2.0``. The
+``$identity.Version -cne '2.0.2.0'`` guard is in both scripts.
 
-The complete 2.0.1.0 pin set is:
+The complete 2.0.2.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>2.0.1``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="2.0.1.0"``
+* ``Directory.Build.props`` — ``<Version>2.0.2``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="2.0.2.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -335,7 +315,7 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``2.0.1.0`` script pins together;
+* replace both ``2.0.2.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
 * change the places outside the pin list that ``VersionPinContractTests``
@@ -343,13 +323,12 @@ Change every pin together. For every update:
   the fallback version in ``src\PodWin.McpServer\SandboxMcpServer.cs``,
   ``tools\Package-Direct.ps1`` and
   ``tests\PodWin.Core.Tests\WackEvidenceTests.cs``. Its scan for the replaced
-  version names any other place that still has it, such as the examples in
-  ``docs\distribution\release-runbook.rst``;
+  version names any other place that still has it;
 * set the previous-version constant in
   ``tests\PodWin.Core.Tests\VersionPinContractTests.cs`` to the version being
   replaced, then move the previous-release notes and fixtures it allowlists to
-  that version. The 1.6.0 listing import was never recorded, and
-  2.0.0 never went to the Store; only their rows may be absent.
+  that version. 2.0.0 never went to the Store, so the Store files keep the notes
+  of the version before it;
 * refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
 * rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of
   the release asset.

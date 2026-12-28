@@ -11,7 +11,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "2.0.0";
+    private const string previous = "2.0.1";
 
     [Fact]
     public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
@@ -47,8 +47,9 @@ public sealed class VersionPinContractTests
             StringComparison.Ordinal);
     }
 
+    // listing-imports has the exact files that went to Partner Center for earlier versions.
     private static readonly string[] excludedDirectories =
-        [".git", ".squad", "artifacts", "evidence", "bin", "obj"];
+        [".git", ".squad", "artifacts", "evidence", "listing-imports", "bin", "obj"];
 
     private static readonly string[] gitEnvironmentVariables =
         ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"];
@@ -61,28 +62,18 @@ public sealed class VersionPinContractTests
         ".gitattributes",
     };
 
-    // The listing import of this version was never recorded, so only its row may be absent. The import of every later
-    // previous version must be committed, or the scan fails.
-    private const string versionWithoutRecordedImport = "1.6.0";
-
     // That version was released on GitHub only, and the next one took its place before the Store got it. So the Store files keep
-    // the notes of the version before it, it has no import, and the notes of the next version and the runbook name it.
+    // the notes of the version before it, and the notes of the next version and the runbook name it.
     private const string versionNeverInTheStore = "2.0.0";
 
     // These hold the version of the Squad CLI, which can be the same as one of PodWin.
     private static readonly HashSet<string> filesWithTheVersionOfAnotherProduct =
-        new(StringComparer.OrdinalIgnoreCase) { ".mcp.json", ".github/agents/squad.agent.md" };
+        new(StringComparer.OrdinalIgnoreCase) { ".mcp.json", ".github/agents/squad.agent.md", ".claude/agents/squad.md" };
 
     // Each entry is keyed by file and a line regex (never a line number) and states how many
-    // lines it must match, so a removed or added allowlisted line is itself a failure. A file that
-    // records an owner action (an import into Partner Center) may be absent only where its entry says so.
-    private sealed record Allowed(
-        string File, string LinePattern, int Count, string Reason, bool MayBeAbsent = false);
+    // lines it must match, so a removed or added allowlisted line is itself a failure.
+    private sealed record Allowed(string File, string LinePattern, int Count, string Reason);
 
-    private static int ExpectedCount(Allowed allowed, bool fileExists) =>
-        allowed.MayBeAbsent && !fileExists ? 0 : allowed.Count;
-
-    private const string behaviorReason = "a comment on how the previous release behaved, where the code keeps that behavior";
     private const string previousNotesReason = "previous-release heading and notes";
 
     private static Allowed[] BuildAllowlist(string previousVersion)
@@ -92,13 +83,8 @@ public sealed class VersionPinContractTests
             $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
         var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
         var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
-        var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
-        var withoutImport = previousVersion == versionWithoutRecordedImport;
         var inTheStore = previousVersion != versionNeverInTheStore;
         var previousNotesCount = inTheStore ? 2 : 0;
-        // The comments of those rows name the version whose behavior the code keeps, so the scan finds them only while that
-        // version is the previous one.
-        var behaviorCount = withoutImport ? 1 : 0;
 
         return
         [
@@ -111,53 +97,25 @@ public sealed class VersionPinContractTests
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
-                @"^\s*private const string (previous|versionWithoutRecordedImport|versionNeverInTheStore) = ",
-                1 + (withoutImport ? 1 : 0) + (inTheStore ? 0 : 1),
+                @"^\s*private const string (previous|versionNeverInTheStore) = ", inTheStore ? 1 : 2,
                 "the version constants of this test"),
-            new("docs/distribution/store-submission-runbook.rst",
-                $@"The {escaped} listing import was never recorded", withoutImport ? 1 : 0,
-                "the update checklist names the one import that was never recorded"),
             new("docs/distribution/store-submission-runbook.rst", $@"{escaped} never went to the Store", inTheStore ? 0 : 1,
                 "the update checklist names the version that the Store never got"),
-            new($"release-notes/{previousVersion}.md", escaped, 2,
+            new($"release-notes/{previousVersion}.md", escaped, 3,
                 "published previous release notes"),
-            new("release-notes/2.0.1.md", escaped, inTheStore ? 0 : 2,
-                "the notes of the version that took the place of the one that the Store never got"),
-            new($"store-submission/listing-imports/{previousVersion}/" +
-                $"PodWin-{previousVersion}-listing-en-us-import.csv",
-                escaped, 1, "the exact previous listing import", MayBeAbsent: withoutImport || !inTheStore),
-            new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
-                "the historical curated-release-note fixture"),
-            new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, withoutImport ? 2 : 0,
-                "the tests of the notes of one release"),
-            new("src/PodWin.App/AgentSandboxes/AgentMcpController.cs",
-                $@"saved hosts are read as {escaped} read them", behaviorCount, behaviorReason),
-            new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", behaviorCount, behaviorReason),
-            new("src/PodWin.App/NativeSmokeRuntime.cs", $@"or the {escaped} layout", behaviorCount, behaviorReason),
-            new("src/PodWin.App/SettingsPage.xaml.cs", $@"The {escaped} sentence says", behaviorCount, behaviorReason),
-            new("src/PodWin.McpServer/SandboxMcpTools.cs", $@"keeps the {escaped} behavior", behaviorCount, behaviorReason),
-            new("src/PodWin.Presentation/AgentMcpText.cs", $@"keeps the {escaped} layout", behaviorCount, behaviorReason),
-            new("src/PodWin.Presentation/AgentSandboxConsent.cs",
-                $@"read as it was in {escaped}\.", behaviorCount, behaviorReason),
-            new("src/PodWin.Presentation/AgentSandboxItemViewModel.cs",
-                $@"keep the card of {escaped} as it was", behaviorCount, behaviorReason),
-            new("tests/PodWin.Core.Tests/NativeSmokeRuntimeTests.FixturesAgentSandboxes.cs",
-                $@"in the {escaped} layout", behaviorCount, behaviorReason),
-            new("tests/PodWin.Core.Tests/SandboxDestinationsDarkGateTests.cs",
-                $@"behaves as {escaped} did", behaviorCount, behaviorReason),
-            new("tests/PodWin.Core.Tests/SandboxNetworkTextsFollowTheSwitchTests.cs",
-                $@"legacy text for {escaped}", behaviorCount, behaviorReason),
+            new("tests/PodWin.Core.Tests/StoreFolderTests.cs", $@"{escaped}/PodWin-{escaped}-listing-import\.csv", 1,
+                "the recorded Store import of the previous release"),
         ];
     }
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "D8707DD995C637F3F797CCD128F3E9BF82ECFCA0FA266FEA51055F59E2AADF0B"),
-        ("store-submission/en-US.md", "## What's new", "1E8CD71358ED90244812BD3DF67D27900A2FC757644603ABB696BA9BA75BD385"),
-        ("store-submission/es-ES.md", "## What's new", "2A2E505F172F40CC722B4AF9AB8F94336C9CDE682DE1E1B00FDDD9E1A41AFD31"),
-        ("store-submission/fr-FR.md", "## What's new", "C896BC118F770A15F93A353A2E9970FC4F04A780E427E57E510C9814CE6EE534"),
-        ("store-submission/ja-JP.md", "## What's new", "A2A33396FB4ED881624AC3DAAE9443827D598565663559565460162D314F2580"),
-        ("docs/distribution/store-listing.md", "### What's new", "1E8CD71358ED90244812BD3DF67D27900A2FC757644603ABB696BA9BA75BD385"),
+        ("store-submission/de-DE.md", "## What's new", "D38FCB8B1D2370E0D60272E95D3D1674B4F281816CE7C4901F232EEA16934903"),
+        ("store-submission/en-US.md", "## What's new", "580A8533F0A0B98735C1F0E86C985368988BA602AC6D9315B3F521D3B3E711BD"),
+        ("store-submission/es-ES.md", "## What's new", "B054FB7D7D9ED7FCC7A9AC8AFA0F68770373F8964BF982245BC2DB430A5BB06A"),
+        ("store-submission/fr-FR.md", "## What's new", "301F547E2B8ADBEF4C1E25B1CEADC9732DA6BA8249B44F12CB734FB91B0C99C0"),
+        ("store-submission/ja-JP.md", "## What's new", "14E963594A0C40ECFAFCE6379D7D001A5905B98859E524A6C2664A5021DE48B5"),
+        ("docs/distribution/store-listing.md", "### What's new", "580A8533F0A0B98735C1F0E86C985368988BA602AC6D9315B3F521D3B3E711BD"),
     ];
 
     [Fact]
@@ -210,26 +168,10 @@ public sealed class VersionPinContractTests
 
         for (var entry = 0; entry < allowlist.Length; entry++)
         {
-            var expected = ExpectedCount(allowlist[entry], File.Exists(Path.Combine(root, allowlist[entry].File)));
-            Assert.True(allowCounts[entry] == expected,
+            Assert.True(allowCounts[entry] == allowlist[entry].Count,
                 $"allowlist entry {allowlist[entry].File} /{allowlist[entry].LinePattern}/ matched " +
-                $"{allowCounts[entry]} line(s); expected {expected}.");
+                $"{allowCounts[entry]} line(s); expected {allowlist[entry].Count}.");
         }
-    }
-
-    // A comment that names the version whose behavior the code keeps is a stale pin only while that version is the previous one.
-    // At the next bump it names an older version, which the scan no longer looks for, and its row must then expect no line.
-    [Theory]
-    [InlineData(versionWithoutRecordedImport, 1)]
-    [InlineData("0.0.1", 0)]
-    [InlineData("0.0.2", 0)]
-    [InlineData("99.0.0", 0)]
-    public void CommentsOnHowAReleaseBehavedAreCountedOnlyWhileThatReleaseIsThePreviousOne(string previousVersion, int expected)
-    {
-        var rows = BuildAllowlist(previousVersion).Where(allowed => allowed.Reason == behaviorReason).ToArray();
-
-        Assert.NotEmpty(rows);
-        Assert.All(rows, allowed => Assert.Equal(expected, allowed.Count));
     }
 
     [Fact]
@@ -257,7 +199,7 @@ public sealed class VersionPinContractTests
                 $"{locale} What's new must be at most 1,500 characters.");
             Assert.StartsWith($"PodWin {product.Major}.{product.Minor}", whatsNew, StringComparison.Ordinal);
             Assert.True(outline == Outline(whatsNew), $"{locale} What's new has another structure than en-US: {Outline(whatsNew)}");
-            foreach (var name in new[] { "NGINX", "PostgreSQL", "GitHub Copilot", "Visual Studio Code", "Claude Desktop", "200" })
+            foreach (var name in new[] { "WSLc", "200" })
                 Assert.True(whatsNew.Contains(name, StringComparison.Ordinal), $"{locale} What's new does not name {name}.");
         }
     }
@@ -362,50 +304,15 @@ public sealed class VersionPinContractTests
 
         Assert.Contains(@"9\.8\.7", allowlist.Single(entry =>
             entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
-        Assert.Contains(@"9\.8\.7", allowlist.Single(entry =>
-            entry.File.Contains("listing-imports", StringComparison.Ordinal)).LinePattern);
         Assert.Contains(@"9\.8\.7\.0", allowlist.Single(entry =>
             entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
         Assert.DoesNotContain(@"1\.4\.1", string.Join("\n", allowlist.Select(entry => entry.LinePattern)));
     }
 
     [Fact]
-    public void OnlyTheRecordOfAnOwnerActionMayBeAbsent()
+    public void TheVersionThatTheStoreNeverGotNeedsNoPreviousNotesAndEveryOtherDoes()
     {
-        var allowlist = BuildAllowlist(versionWithoutRecordedImport);
-
-        var recorded = Assert.Single(allowlist, entry => entry.MayBeAbsent);
-        Assert.Contains("listing-imports", recorded.File, StringComparison.Ordinal);
-        Assert.Equal(0, ExpectedCount(recorded, fileExists: false));
-        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: true));
-        foreach (var entry in allowlist.Where(entry => !entry.MayBeAbsent))
-        {
-            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: false));
-            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: true));
-        }
-    }
-
-    [Theory]
-    [InlineData("1.5.0")]
-    [InlineData("2.0.1")]
-    [InlineData("2.1.0")]
-    public void AMissingListingImportOfAnyOtherPreviousVersionIsNotExcused(string previousVersion)
-    {
-        var allowlist = BuildAllowlist(previousVersion);
-
-        Assert.DoesNotContain(allowlist, entry => entry.MayBeAbsent);
-        var recorded = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
-        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: false));
-    }
-
-    [Fact]
-    public void TheVersionThatTheStoreNeverGotNeedsNoImportAndNoPreviousNotesAndEveryOtherDoes()
-    {
-        var allowlist = BuildAllowlist(versionNeverInTheStore);
-        var imported = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
-        Assert.Equal(0, ExpectedCount(imported, fileExists: false));
-
-        foreach (var (rows, expected) in new[] { (allowlist, 0), (BuildAllowlist("9.8.7"), 2) })
+        foreach (var (rows, expected) in new[] { (BuildAllowlist(versionNeverInTheStore), 0), (BuildAllowlist("9.8.7"), 2) })
         {
             var notes = rows.Where(entry => entry.Reason == previousNotesReason).ToArray();
             Assert.Equal(6, notes.Length);

@@ -20,6 +20,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
         viewport = new(this, DialogBody);
         reveal = new(this, FormScroll);
         fieldMessages = [(NameBox, NameError), (SubnetBox, SubnetError), (GatewayBox, GatewayError), (OptionsBox, OptionsError)];
+        FormFieldFocus.ScrollAtOnce(fieldMessages);
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
         AutomationProperties.GetDescribedBy(InternalBox).Add(InternalHelp);
@@ -46,6 +47,10 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
     public static Visibility VisibleWithText(string text) =>
         text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
+    // The help of a field gives way to its message, which says the same rule and how to meet it.
+    public static Visibility VisibleWithoutText(string text) =>
+        text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         if (GetTemplateChild("PrimaryButton") is Control primary)
@@ -57,6 +62,26 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
     {
         Accepted = ViewModel.IsReviewEnabled;
         args.Cancel = !Accepted;
+    }
+
+    // The link beside Review goes to the field that Review waits for. Nothing else moves the focus.
+    private void ReviewLink_Click(object sender, RoutedEventArgs e)
+    {
+        var target = ViewModel.Review.Field;
+        Control? field = target switch
+        {
+            FormField.Name => NameBox,
+            FormField.Subnet => SubnetBox,
+            FormField.Gateway => GatewayBox,
+            FormField.Options => OptionsBox,
+            _ => null
+        };
+        if (field is null)
+            return;
+        // A person can close the advanced group again while a field in it still needs attention.
+        if (target != FormField.Name)
+            AdvancedExpander.IsExpanded = true;
+        FormFieldFocus.GoTo(this, ReviewLink, field, reveal, fieldMessages);
     }
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

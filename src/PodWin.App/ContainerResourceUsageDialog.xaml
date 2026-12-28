@@ -10,164 +10,205 @@
     <Grid x:Name="DialogBody" MinWidth="560" MaxHeight="720"
           RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceSmall}">
-            <InfoBar x:Uid="ContainerResourceUsageStale"
-                     IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
-                     IsClosable="False" Severity="Warning"
-                     AutomationProperties.AutomationId="ContainerResourceUsageStale"
-                     AutomationProperties.LiveSetting="Polite" />
-            <!-- No LiveSetting: while a live run's status line is shown it speaks, and this is the same fact, silently. -->
-            <InfoBar x:Uid="ContainerResourceUsageLiveOld"
-                     IsOpen="{x:Bind ViewModel.IsLiveValuesOld, Mode=OneWay}"
-                     IsClosable="False" Severity="Warning"
-                     AutomationProperties.AutomationId="ContainerResourceUsageLiveOld" />
-            <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                              RowSpacing="{StaticResource PodWinSpaceSmall}">
-                <ToggleSwitch x:Name="LiveToggle" x:Uid="ContainerResourceUsageLive"
-                              AutomationProperties.AutomationId="ContainerResourceUsageLiveToggle"
-                              IsOn="{x:Bind ViewModel.IsLive, Mode=OneWay}"
-                              IsEnabled="{x:Bind ViewModel.CanToggleLive, Mode=OneWay}"
-                              Toggled="LiveToggle_Toggled" />
-                <ComboBox x:Name="IntervalBox" x:Uid="ContainerResourceUsageInterval"
-                          AutomationProperties.AutomationId="ContainerResourceUsageInterval"
-                          IsEnabled="{x:Bind local:ContainerResourceUsageDialog.Not(ViewModel.IsLive), Mode=OneWay}"
-                          SelectionChanged="IntervalBox_SelectionChanged" />
-                <Button x:Name="LivePauseButton" Click="LivePause_Click"
-                        VerticalAlignment="Bottom"
-                        Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLive), Mode=OneWay}"
-                        Content="{x:Bind ViewModel.LivePauseButtonText, Mode=OneWay}"
-                        AutomationProperties.Name="{x:Bind ViewModel.LivePauseButtonText, Mode=OneWay}"
-                        AutomationProperties.AutomationId="ContainerResourceUsageLivePause" />
-            </controls:WrapRow>
-            <TextBlock Text="{x:Bind ViewModel.CaptureText, Mode=OneWay}"
-                       Style="{StaticResource PodWinCaptionStyle}"
-                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasCapture), Mode=OneWay}"
-                       AutomationProperties.AutomationId="ContainerResourceUsageCapture" />
-            <!-- The only live text of a live run. It changes when the run changes, never for a reading. -->
-            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                       AutomationProperties.AutomationId="ContainerResourceUsageStatus"
-                       controls:LiveText.Announces="Polite" TextWrapping="Wrap" />
-            <TextBlock Text="{x:Bind ViewModel.LiveLockNote, Mode=OneWay}"
-                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLockNote), Mode=OneWay}"
-                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLockNote" />
-            <TextBlock Text="{x:Bind ViewModel.LiveBusyNote, Mode=OneWay}"
-                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveBusyNote), Mode=OneWay}"
-                       AutomationProperties.AutomationId="ContainerResourceUsageLiveBusyNote" />
-            <TextBlock Text="{x:Bind ViewModel.LiveEmptyNote, Mode=OneWay}"
-                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveEmptyNote), Mode=OneWay}"
-                       AutomationProperties.AutomationId="ContainerResourceUsageLiveEmptyNote" />
-        </StackPanel>
-        <Grid x:Name="UsageColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
-              Margin="{StaticResource PodWinTableHeaderOverMediumSpaceMargin}"
-              AutomationProperties.AutomationId="ContainerResourceUsageHeaders">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="1.5*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Uid="ContainerResourceUsageContainerHeader" TextWrapping="Wrap" />
-            <TextBlock Grid.Column="1" x:Uid="ContainerResourceUsageIdHeader" TextWrapping="Wrap" />
-            <TextBlock Grid.Column="2" x:Uid="ContainerResourceUsageCpuHeader" TextWrapping="Wrap" />
-            <TextBlock Grid.Column="3" x:Uid="ContainerResourceUsageMemoryHeader" TextWrapping="Wrap" />
-        </Grid>
-        <ListView x:Name="SnapshotList" Grid.Row="2" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
-                  Visibility="{x:Bind local:ContainerResourceUsageDialog.Hidden(ViewModel.HasLiveRows), Mode=OneWay}"
-                  SelectionMode="None" IsItemClickEnabled="False"
-                  HorizontalContentAlignment="Stretch"
-                  AutomationProperties.AutomationId="ContainerResourceUsageTable">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
-                    <Setter Property="IsTabStop" Value="True" />
-                </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="presentation:ContainerResourceUsageRow">
-                    <Grid Style="{StaticResource PodWinTableRowStyle}"
-                          AutomationProperties.Name="{x:Bind AccessibleName}"
-                          AutomationProperties.AccessibilityView="Content">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="1.5*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind ShortId}" TextWrapping="Wrap"
-                                   ToolTipService.ToolTip="{x:Bind Id}"
-                                   FontFamily="{StaticResource PodWinMonospaceFont}" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind Cpu}" TextWrapping="Wrap" />
-                        <TextBlock Grid.Column="3" Text="{x:Bind Memory}" TextWrapping="Wrap" />
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
-        <!-- Live usage: the rows are updated in place, so a list that has focus is not rebuilt for a reading. -->
-        <ListView x:Name="LiveList" Grid.Row="2" x:Uid="ContainerResourceUsageLiveTable"
-                  ItemsSource="{x:Bind ViewModel.LiveRows}"
-                  Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasLiveRows), Mode=OneWay}"
-                  SelectionMode="None" IsItemClickEnabled="False"
-                  HorizontalContentAlignment="Stretch"
-                  AutomationProperties.AutomationId="ContainerResourceUsageLiveTable">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
-                    <Setter Property="IsTabStop" Value="True" />
-                </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="presentation:LiveUsageRow">
-                    <!-- The line goes under the whole row, charts included. The four columns of the first line are the columns of the heading. -->
-                    <Grid Style="{StaticResource PodWinTableRowStyle}"
-                          RowSpacing="{StaticResource PodWinSpaceSmall}"
-                          AutomationProperties.Name="{x:Bind AccessibleName}"
-                          AutomationProperties.AccessibilityView="Content">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="1.5*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind ShortId}" TextWrapping="Wrap"
-                                       ToolTipService.ToolTip="{x:Bind Id}"
-                                       FontFamily="{StaticResource PodWinMonospaceFont}" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind Cpu, Mode=OneWay}" TextWrapping="Wrap" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind Memory, Mode=OneWay}" TextWrapping="Wrap" />
-                        </Grid>
-                        <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
-                                <controls:UsageChart Kind="Percent" Series="{x:Bind CpuSeries, Mode=OneWay}" />
-                                <TextBlock Text="{x:Bind CpuChartText, Mode=OneWay}"
-                                           Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
-                                <controls:UsageChart Kind="Bytes" Series="{x:Bind MemorySeries, Mode=OneWay}" />
-                                <TextBlock Text="{x:Bind MemoryChartText, Mode=OneWay}"
-                                           Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"
+        <!-- It scrolls only when large text or a small window would leave less than one whole row. DialogRowRoom sets the height. -->
+        <ScrollViewer x:Name="DialogScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="ContainerResourceUsageScroll">
+            <Grid x:Name="DialogContent" Margin="{StaticResource PodWinScrollBarGutter}" RowSpacing="{StaticResource PodWinSpaceMedium}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceSmall}">
+                    <InfoBar x:Uid="ContainerResourceUsageStale"
+                             IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
+                             IsClosable="False" Severity="Warning"
+                             AutomationProperties.AutomationId="ContainerResourceUsageStale"
+                             AutomationProperties.LiveSetting="Polite" />
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                      RowSpacing="{StaticResource PodWinSpaceSmall}">
+                        <ToggleSwitch x:Name="LiveToggle" x:Uid="ContainerResourceUsageLive"
+                                      AutomationProperties.AutomationId="ContainerResourceUsageLiveToggle"
+                                      IsOn="{x:Bind ViewModel.IsLive, Mode=OneWay}"
+                                      IsEnabled="{x:Bind ViewModel.CanToggleLive, Mode=OneWay}"
+                                      Toggled="LiveToggle_Toggled" />
+                        <ComboBox x:Name="IntervalBox" x:Uid="ContainerResourceUsageInterval"
+                                  AutomationProperties.AutomationId="ContainerResourceUsageInterval"
+                                  IsEnabled="{x:Bind local:ContainerResourceUsageDialog.Not(ViewModel.IsLive), Mode=OneWay}"
+                                  SelectionChanged="IntervalBox_SelectionChanged" />
+                        <Button x:Name="LivePauseButton" Click="LivePause_Click"
+                                VerticalAlignment="Bottom"
+                                Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLive), Mode=OneWay}"
+                                Content="{x:Bind ViewModel.LivePauseButtonText, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind ViewModel.LivePauseButtonText, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ContainerResourceUsageLivePause" />
+                    </controls:WrapRow>
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                      RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                        <!-- No LiveSetting: while a live run's status line is shown it speaks, and this is the same fact, silently. -->
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}"
+                                    Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLiveValuesOld), Mode=OneWay}">
+                            <FontIcon Glyph="&#xE7BA;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="ContainerResourceUsageLiveOld" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveOld" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.CaptureText, Mode=OneWay}"
+                                   Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                                   Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasCapture), Mode=OneWay}"
+                                   AutomationProperties.AutomationId="ContainerResourceUsageCapture" />
+                    </controls:WrapRow>
+                    <!-- The only live text of a live run. It changes when the run changes, never for a reading. -->
+                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                               AutomationProperties.AutomationId="ContainerResourceUsageStatus"
+                               controls:LiveText.Announces="Polite" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.LiveBusyNote, Mode=OneWay}"
+                               Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                               Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveBusyNote), Mode=OneWay}"
+                               AutomationProperties.AutomationId="ContainerResourceUsageLiveBusyNote" />
+                    <TextBlock Text="{x:Bind ViewModel.LiveEmptyNote, Mode=OneWay}"
+                               Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                               Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveEmptyNote), Mode=OneWay}"
+                               AutomationProperties.AutomationId="ContainerResourceUsageLiveEmptyNote" />
+                    <!-- The status line says what happened and what to do. The reasons and the longer steps are one key press away. -->
+                    <Expander x:Name="UsageDetails" x:Uid="ContainerResourceUsageDetails"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasUsageDetails), Mode=OneWay}"
+                              AutomationProperties.AutomationId="ContainerResourceUsageDetails">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBlock Text="{x:Bind ViewModel.LiveStatusDetails, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveStatusDetails), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveStatusDetails" />
+                            <TextBlock x:Uid="ContainerResourceUsageLiveOldDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLiveValuesOld), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveOldDetails" />
+                            <TextBlock x:Uid="ContainerResourceUsageStaleDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsSnapshotStale), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageStaleDetails" />
+                            <TextBlock Text="{x:Bind ViewModel.LiveLockNote, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLockNote), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLockNote" />
+                            <TextBlock Text="{x:Bind ViewModel.LiveLimitsNote, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLimitsNote), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLimits" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+                <Grid x:Name="UsageColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
+                      Margin="{StaticResource PodWinTableHeaderOverMediumSpaceMargin}"
+                      AutomationProperties.AutomationId="ContainerResourceUsageHeaders">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="1.5*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Uid="ContainerResourceUsageContainerHeader" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" x:Uid="ContainerResourceUsageIdHeader" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="2" x:Uid="ContainerResourceUsageCpuHeader" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="3" x:Uid="ContainerResourceUsageMemoryHeader" TextWrapping="Wrap" />
+                </Grid>
+                <ListView x:Name="SnapshotList" Grid.Row="2" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+                          Visibility="{x:Bind local:ContainerResourceUsageDialog.Hidden(ViewModel.HasLiveRows), Mode=OneWay}"
+                          SelectionMode="None" IsItemClickEnabled="False"
+                          HorizontalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="ContainerResourceUsageTable">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
+                            <Setter Property="IsTabStop" Value="True" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="presentation:ContainerResourceUsageRow">
+                            <Grid Style="{StaticResource PodWinTableRowStyle}"
+                                  AutomationProperties.Name="{x:Bind AccessibleName}"
+                                  AutomationProperties.AccessibilityView="Content">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="1.5*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind ShortId}" TextWrapping="Wrap"
+                                           ToolTipService.ToolTip="{x:Bind Id}"
+                                           FontFamily="{StaticResource PodWinMonospaceFont}" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind Cpu}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="3" Text="{x:Bind Memory}" TextWrapping="Wrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <!-- Live usage: the rows are updated in place, so a list that has focus is not rebuilt for a reading. -->
+                <ListView x:Name="LiveList" Grid.Row="2" x:Uid="ContainerResourceUsageLiveTable"
+                          ItemsSource="{x:Bind ViewModel.LiveRows}"
+                          Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasLiveRows), Mode=OneWay}"
+                          SelectionMode="None" IsItemClickEnabled="False"
+                          HorizontalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="ContainerResourceUsageLiveTable">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
+                            <Setter Property="IsTabStop" Value="True" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="presentation:LiveUsageRow">
+                            <!-- The line goes under the whole row, charts included. The four columns of the first line are the columns of the heading. -->
+                            <Grid Style="{StaticResource PodWinTableRowStyle}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}"
+                                  AutomationProperties.Name="{x:Bind AccessibleName}"
+                                  AutomationProperties.AccessibilityView="Content">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="1.5*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ShortId}" TextWrapping="Wrap"
+                                               ToolTipService.ToolTip="{x:Bind Id}"
+                                               FontFamily="{StaticResource PodWinMonospaceFont}" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind Cpu, Mode=OneWay}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="3" Text="{x:Bind Memory, Mode=OneWay}" TextWrapping="Wrap" />
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                        <controls:UsageChart Kind="Percent" Series="{x:Bind CpuSeries, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind CpuChartText, Mode=OneWay}"
+                                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                        <controls:UsageChart Kind="Bytes" Series="{x:Bind MemorySeries, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind MemoryChartText, Mode=OneWay}"
+                                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </ScrollViewer>
+        <StackPanel x:Name="DialogActions" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right"
                     Spacing="{StaticResource PodWinSpaceSmall}">
             <Button x:Uid="ContainerResourceUsageRefresh" Click="Refresh_Click"
                     AutomationProperties.AutomationId="ContainerResourceUsageRefresh"

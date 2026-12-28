@@ -70,7 +70,9 @@ public sealed class SettingsRetentionWiringTests
                 "ShellAbandoned", "ShellUnavailable",
                 "ContainerCopyFromCompleted", "ContainerCopyFromRefused", "ContainerCopyFromFailed",
                 "ContainerCopyFromCanceled", "ContainerCopyToCompleted", "ContainerCopyToRefused",
-                "ContainerCopyToFailed", "ContainerCopyToCanceled"
+                "ContainerCopyToFailed", "ContainerCopyToCanceled",
+                "ContainerRunRefused", "ContainerRunImageCheckFailed", "ContainerRunSettingsRefused", "ContainerRunCreateFailed",
+                "ContainerRunCreateUnknown", "ContainerRunStartFailed", "ContainerRunStateUnknown", "ContainerRunExitedQuickly"
             ],
             Enum.GetNames<DiagnosticEvent>());
         Assert.Equal(9, (int)DiagnosticEvent.PlacementSaveFailed);
@@ -89,6 +91,8 @@ public sealed class SettingsRetentionWiringTests
         Assert.Equal(45, (int)DiagnosticEvent.ShellUnavailable);
         Assert.Equal(46, (int)DiagnosticEvent.ContainerCopyFromCompleted);
         Assert.Equal(53, (int)DiagnosticEvent.ContainerCopyToCanceled);
+        Assert.Equal(54, (int)DiagnosticEvent.ContainerRunRefused);
+        Assert.Equal(61, (int)DiagnosticEvent.ContainerRunExitedQuickly);
     }
 
     [Theory]

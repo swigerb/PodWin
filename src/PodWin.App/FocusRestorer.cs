@@ -54,8 +54,12 @@ internal static class FocusRestorer
     }
 
     // WinUI parks focus on the title bar control itself, or on nothing, when a dialog closes or the focused row goes.
-    // Nobody tabs to the control, so neither is a choice. Whoever needs to tell a parked focus from a chosen one asks here.
-    public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;
+    // Nobody tabs to the control, so neither is a choice. The log button in the footer is the control after the page, so WinUI
+    // moves focus there when the focused row or button goes or turns off. A person who goes there presses a key or clicks,
+    // which a page that waits for something long counts by itself (interactions).
+    // Whoever needs to tell a parked focus from a chosen one asks here.
+    public static bool IsParkedByWinUI(object? focused) =>
+        focused is null or TitleBar or Button { Name: "LogsButton" };
 
     public static bool TryRestoreAfterDialogNow(
         Control? target,

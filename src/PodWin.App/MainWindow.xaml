@@ -233,7 +233,8 @@
                                                        AutomationProperties.LiveSetting="Polite" />
                                         </StackPanel>
                                         <!-- Visibility, order, and the two-column placement of these buttons come from SessionFlyoutActions
-                                             (ApplyFlyoutState). XAML order is the tab order and matches every display order. -->
+                                             (ApplyFlyoutState). XAML order is the tab order and matches every display order.
+                                             A long text wraps, and the two buttons of a row keep one height. -->
                                         <Grid x:Name="PrimaryActions" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                                               RowSpacing="{StaticResource PodWinSpaceSmall}">
                                             <Grid.ColumnDefinitions>
@@ -245,47 +246,56 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
                                             <Button x:Name="ConnectButton" x:Uid="ShellConnectButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     IsEnabled="False"
                                                     AccessKey="T"
                                                     AutomationProperties.AutomationId="ConnectButton" />
                                             <Button x:Name="SwitchSessionButton" x:Uid="ShellSwitchSessionButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     IsEnabled="False"
                                                     AccessKey="J"
                                                     AutomationProperties.AutomationId="SwitchSessionButton" />
                                             <Button x:Name="ObserveOwnedSessionButton" x:Uid="OwnedSessionObserveButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="H"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="ObserveOwnedSessionButton" />
                                             <Button x:Name="DisconnectButton" x:Uid="ShellDisconnectButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     IsEnabled="False"
                                                     AccessKey="Z"
                                                     AutomationProperties.AutomationId="DisconnectButton" />
                                             <Button x:Name="CreateOwnedSessionButton" x:Uid="SessionLaunchCreateButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="M"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="CreateOwnedSessionButton" />
                                             <Button x:Name="RemoveEmptySessionRootButton" x:Uid="SessionStorageRemoveEmptyAction"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="2"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="RemoveEmptySessionRoot" />
                                             <Button x:Name="ReconnectOwnedSessionButton" x:Uid="SessionLaunchReconnectButton"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="F"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="ReconnectOwnedSessionButton" />
                                             <Button x:Name="CheckAgainButton" x:Uid="SessionFlyoutCheckAgain"
-                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
                                                     IsEnabled="False"
                                                     AccessKey="1"
                                                     AutomationProperties.AutomationId="CheckAgainButton" />
                                             <Button x:Name="DiscoverButton" x:Uid="ShellDiscoverButton"
-                                                    HorizontalAlignment="Stretch"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                     Content="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"
                                                     AccessKey="D"
                                                     AutomationProperties.Name="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"
@@ -296,6 +306,7 @@
                                             <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
                                                        AutomationProperties.AccessibilityView="Raw" />
                                             <Button x:Name="TerminateOwnedSessionButton" x:Uid="SessionLaunchTerminateButton"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                                     HorizontalAlignment="Left"
                                                     AccessKey="Y"
                                                     IsEnabled="False"
@@ -309,6 +320,7 @@
                                                 </Button.Resources>
                                             </Button>
                                             <Button x:Name="WatchEventsButton" x:Uid="SessionEventsAction"
+                                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                                     HorizontalAlignment="Left" Click="WatchEvents_Click"
                                                     AutomationProperties.AutomationId="WatchSessionEventsButton"
                                                     IsEnabled="False" />
@@ -677,10 +689,26 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="SnapshotText"
                                Style="{StaticResource PodWinCaptionStyle}" AutomationProperties.LiveSetting="Polite" />
                     <ProgressRing x:Name="BusyRing" x:Uid="ShellBusyRing" Grid.Column="1" IsActive="False" Width="20" Height="20" />
+                    <Button x:Name="LogsButton" Grid.Column="2" Click="Logs_Click" VerticalAlignment="Center"
+                            Margin="{StaticResource PodWinFooterButtonMargin}"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTipService.ToolTip="{x:Bind newLogErrors.AccessibleName, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind newLogErrors.AccessibleName, Mode=OneWay}"
+                            AutomationProperties.AutomationId="LogsButton">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <FontIcon Glyph="&#xE9D9;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <InfoBadge Value="{x:Bind newLogErrors.Count, Mode=OneWay}"
+                                       Style="{ThemeResource CriticalValueInfoBadgeStyle}"
+                                       Visibility="{x:Bind newLogErrors.HasNew, Mode=OneWay}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
                 </Grid>
             </Grid>

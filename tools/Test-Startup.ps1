@@ -568,6 +568,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
         'ImagePicker+MinimumSize' = 'ImagePicker'
+        'ImagePicker+PseudoLocale' = 'ImagePicker'
         'ImageLoad+MinimumSize' = 'ImageLoad'
         'ImageLoad+PseudoLocale' = 'ImageLoad'
         'ImageTag+MinimumSize' = 'ImageTag'
@@ -1201,6 +1202,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.LogViewer.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
@@ -1576,7 +1579,18 @@ try {
     if ($EmptyPicker) {
         $phase = 'disconnected empty session picker'
         Assert-EmptySessionPicker 'Disconnected with no external sessions'
+        Assert-SessionFlyoutButtonTexts 'Disconnected with no external sessions'
+        Save-DetailsScreenshot 'session-flyout-button-texts'
         Close-SessionFlyout
+        # The guide isn't localized, but the text that says how many topics it has is.
+        if ($Language) {
+            $phase = 'user guide topics in another language'
+            Open-AboutUserGuide
+            Assert-UserGuideTopicWhole -Last
+            Save-DetailsScreenshot 'user-guide-topics'
+            Close-Dialog 'User guide' 'AboutUserGuideLink'
+            Close-AboutUserGuide
+        }
     }
 
     if ($EmptyPicker -and -not $OwnedSession) {
@@ -1848,8 +1862,12 @@ try {
         return
     }
     if ($ContainerRun) {
+        $phase = 'synthetic log viewer'
+        Assert-LogViewer
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        $phase = 'synthetic log viewer from a failed Run'
+        Assert-LogViewerFromRun
         return
     }
     if ($ContainerCopy) {

@@ -415,6 +415,19 @@ public sealed class MaintenanceWorkflowContractTests
             () => AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(mutated));
     }
 
+    // A journey that passes with only the startup picture leaves an audit nothing to look at (#376), so it fails the run. The
+    // startup picture and the picture of a failure don't count.
+    [Fact]
+    public void AUiJourneyThatSavesNoPictureAfterStartupFails()
+    {
+        var workflow = WorkflowText.Load("ui-journeys.yml");
+
+        Assert.Contains("Get-ChildItem -LiteralPath $evidence -Filter *.png -File", workflow, StringComparison.Ordinal);
+        Assert.Contains("Where-Object Name -NotIn '001-environment.png', 'failure.png').Count", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "Result = if ($journey.ExitCode -eq 0 -and $pictures -gt 0) { 'PASS' } else { 'FAIL' }", workflow, StringComparison.Ordinal);
+    }
+
     // Every journey of ui-journeys.yml runs in the manual ARM64 smoke, or the comment above its second step names it as
     // left out, so a journey that is added there can't skip ARM64 unnoticed.
     [Fact]
@@ -1340,8 +1353,13 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.Contains("'-PrerequisiteRetry'", scenarioList, StringComparison.Ordinal);
         Assert.Contains("'-UnknownArchitecture'", scenarioList, StringComparison.Ordinal);
         Assert.Contains(
-            "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog'))",
+            "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-CloseWithDialog'))",
             smoke, StringComparison.Ordinal);
+        // The Direct updater isn't in the Store build, so a picture of it in the Store evidence fails the step.
+        Assert.Contains(
+            @"$directCaptures = @(Get-ChildItem -LiteralPath 'artifacts\ci\native-smoke-evidence' -Recurse -File -Filter 'update-restart*')",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains("if ($directCaptures.Count -gt 0) {", smoke, StringComparison.Ordinal);
         var core = Assert.Single(steps, step => step.StartsWith("      - name: Core and presentation contracts and bounded process behavior\n", StringComparison.Ordinal));
         Assert.Contains("if ($LASTEXITCODE -ne 0) { throw \"Core tests failed with exit code $LASTEXITCODE.\" }", core);
         Assert.Contains(@".\tools\Test-CoreTestResults.ps1 -Path $report", core);

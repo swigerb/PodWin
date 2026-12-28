@@ -5,8 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.ApplicationModel.Resources;
 using PodWin.Core;
+using PodWin.Core.Catalog;
 using PodWin.Core.Egress;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -73,7 +75,12 @@ internal static partial class AppServices
     internal static ServiceProvider Create(LocalDiagnostics diagnostics, ChannelStoragePaths storagePaths)
     {
         var services = new ServiceCollection();
-        services.AddLogging(logging => logging.AddProvider(diagnostics));
+        services.AddLogging(logging =>
+        {
+            diagnostics.Log?.AddTo(logging);
+            logging.AddProvider(diagnostics);
+        });
+        services.AddSingleton(diagnostics.Log?.Operations ?? OperationLog.None);
         services.AddSingleton(diagnostics);
         services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));
         services.AddSingleton<OpenShellList>();
@@ -105,7 +112,8 @@ internal static partial class AppServices
         if (SupportsImageLoad)
             services.AddSingleton<IImageLoadStaging>(_ => new StoreImageLoadStaging(
                 () => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
-        services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
+        services.AddSingleton<ICommandRunner>(provider => new LoggedCommandRunner(
+            new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)), provider.GetRequiredService<OperationLog>()));
         services.AddSingleton<IContainerShellLauncher>(provider => new ContainerShells.WindowsContainerShellLauncher(
             new ShellLaunchDiagnostics(provider.GetRequiredService<LocalDiagnostics>())));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
@@ -146,7 +154,8 @@ internal static partial class AppServices
             provider.GetRequiredService<IRunFolderChecker>(),
             provider.GetRequiredService<IHostPortReader>(),
             provider.GetRequiredService<ICommandRunner>(),
-            provider.GetRequiredService<IRunEnvironmentFileStore>()));
+            provider.GetRequiredService<IRunEnvironmentFileStore>(),
+            provider.GetRequiredService<OperationLog>()));
         services.AddSingleton<ISettingsStore>(_ =>
         {
             var store = new JsonSettingsStore(storagePaths.SettingsDirectory);
@@ -169,7 +178,11 @@ internal static partial class AppServices
             Folders = provider.GetRequiredService<IRunFolderChecker>(),
             Presets = provider.GetRequiredService<RunPresetCatalog>(),
 #if PODWIN_UI_SMOKE
+            LoadStarters = async token => NativeSmokeRuntime.WithShellStarter(
+                (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog),
             FolderPicker = NativeSmokeRuntime.Instance.RunFolderPicker
+#else
+            LoadStarters = async token => (await SafeStartersCatalogLoader.LoadFileAsync(SafeStartersCatalogPath, token)).Catalog
 #endif
         });
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(

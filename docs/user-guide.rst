@@ -1,5 +1,5 @@
 ﻿PodWin user guide
-=================
+==================
 
 PodWin is a Windows 11 app for running and managing Linux containers with WSLc, the
 container feature in Windows Subsystem for Linux (WSL). It can also give a local AI coding
@@ -70,7 +70,7 @@ contents, or start a VM. The notice at the top of the window shows the result:
   change the policy. Contact your administrator, then select **Check again**. `Managed by
   your organization`_ shows what PodWin read.
 * **Any other failure:** Select **Retry discovery** (Alt+D). `Troubleshooting
-  <troubleshooting.rst>`_ explains each message.
+  <troubleshooting.rst>`__ explains each message.
 * **Container features aren't available on this PC:** PodWin can't recognize the processor.
   **Learn about supported PCs** opens `Limits`_ in this guide.
 
@@ -118,7 +118,7 @@ To remove your PodWin session's data:
    still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
    A restart clears the list, because WSLc keeps it in memory.
 3. If your session is still listed after the restart, keep the folder and `ask for help
-   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+   <https://podwin.app/privacy#support>`__. Keeping it costs only disk space.
 4. After your session is absent, remove only the
    ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.
 
@@ -404,6 +404,8 @@ that brings the same rows does the same. If it brings other rows there, such as 
 network that you just created, PodWin does not move the list, so the new row stays in view. If
 you scrolled away from the row that has the keyboard focus, the focus goes to the row that you
 selected. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
+On Networks, a row that gets the keyboard focus is scrolled until you see all of it, also after a refresh
+or when a dialog closes. The list is empty while PodWin reads, and then the row gets the focus back.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.
@@ -420,8 +422,9 @@ While a watch runs, **Pause** stops the list from changing so that you can read 
 stops showing events, not reading them: PodWin keeps reading, holds the new events and counts
 them on the button, for example **Resume (12 new)**. **Resume** adds the held events to the
 list in the order they arrived. The list keeps the 100 newest events, and so does the held
-group. If more than 100 events arrive while you are paused, a note says how many were
-dropped. **Stop**, a watch that ends, or a changed session ends the pause and shows
+group. If more than 100 events arrive while you are paused, a note beside the status says how
+many were dropped, for example **30 new events dropped.** Open **Details** for the reason, for
+what **Pause** does and for the limit of the list. **Stop**, a watch that ends, or a changed session ends the pause and shows
 everything that PodWin read. A screen reader announces that you paused or resumed, not each new
 event that arrives while you are paused. Image events, such as a pull, tag, or delete, and event
 kinds that PodWin does not know appear as the runtime reports them.
@@ -499,7 +502,9 @@ its own icon and word.
 * Each row separates the container and image, a labeled state pill and runtime status,
   ports, and actions. The state dot is a secondary cue; the localized state text carries
   the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
-  Overview shows structured details, and Inspect shows a redacted inspect view.
+  Overview shows structured details, and Inspect shows a redacted inspect view. Overview shows
+  **Exit code** only for a container that has exited. A container that runs, is paused, restarts
+  or was only created has no such row, and **Not reported** means that PodWin can't tell.
   Environment values stay hidden until you reveal them, and closing the dialog discards
   the inspect data. The ellipsis (**More**) button offers **Copy full container ID**,
   **View container logs**, **Copy from container…** and **Copy to container…**. The last two
@@ -520,7 +525,7 @@ its own icon and word.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context, and **Details** says how to update it.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -553,6 +558,8 @@ finite read.
   stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
   dialog opens again with the run going. PodWin remembers your interval until you close PodWin.
   It asks for the confirmation every time.
+* CPU, memory and the chart texts write numbers in the format of your region, for example
+  **12,5 GiB** in German. **Copy snapshot** copies what the table shows, so it uses that format too.
 * The next reading starts one interval after the previous one ended, so readings never overlap
   and a slow reading delays the next one. If PodWin is busy with another action on the session,
   it skips that reading and says so in a note. A skipped reading is not a failure.
@@ -563,19 +570,23 @@ finite read.
 * **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
   the screen.
 * If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
-  screen, and an **Old values** bar says that they are old. PodWin does not try again by itself: a
+  screen, and an **Old values** label says that they are old. PodWin does not try again by itself: a
   failed reading also makes it lose track of whether the session is running. The status line says
-  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`_).
+  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`__).
+  **Details** lists the steps.
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
   minimize the window, a reading fails, you change or lose the session, or you give no input for
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
-  **Interval** are off while live usage is on.
+  **Interval** are off while live usage is on. **Details** says so too, and lists what ends live
+  usage.
+* With large text or a small window, the dialog scrolls when the text above the table would leave
+  less than one whole row. **Watch session events** does the same.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. A screen reader reads the status line when live usage starts, pauses,
 resumes, or stops, and says why it stopped. After you confirm, the dialog opens again and the
 status line says that live usage is on a moment later, so that it is read. It does not read out
-the values or the charts as they change, and the **Old values** bar stays silent, because the
+the values or the charts as they change, and the **Old values** label stays silent, because the
 status line already said why the values are old. The values and the chart texts are ordinary
 text in each row, so you can read them when you want.
 
@@ -640,7 +651,8 @@ the dialog opens on **Safe starters**.
 * **Safe starters** lists a short set of public images that PodWin ships. Each row names the
   image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
   Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
-  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  its exact reference. What an image is, and what its environment values are for, is in the
+  language of PodWin. Names and references are never translated. Use the filter box and the category buttons to narrow the list. The
   category buttons are one group, named **Starter categories**: Tab reaches it once, on the
   chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
   chooses it. A row can carry
@@ -680,7 +692,8 @@ the dialog opens on **Safe starters**.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons says which image **Review pull…** will review, or why that button
-is off. If the image has no build for this PC, the line says so in a few words, for example
+is off. A search or look-up that fails doesn't change an image that you chose before it. The
+line then says **Still chosen** in front of that image, and **Review pull…** acts on it. If the image has no build for this PC, the line says so in a few words, for example
 "x64 only. This PC uses ARM64, so it may not run.", and **Review pull…** stays on because you
 may want the image anyway. The review says it in full and shows the digest. When the window
 and the text size leave the list less than one whole row, PodWin moves that short note to the
@@ -793,7 +806,9 @@ start the pull, or **Cancel** to stop without changes. If the image or the sessi
 that dialog is open, PodWin starts nothing and asks again.
 While a pull runs, the pull status area below the toolbar shows a progress bar and the
 layer progress. A pull never reads the list on its own, so its result offers
-**Refresh inventory** and the list is marked as last known until you refresh it.
+**Refresh inventory** and the list is marked as last known until you refresh it. If the list
+has no images to show, it says **Pulled. Refresh to show the image.** If that refresh fails,
+the image is still pulled, and PodWin doesn't pull it again.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh
@@ -1044,10 +1059,13 @@ you chose. PodWin never downloads images for Run, and never deletes or retries w
 something fails.
 
 The form starts with the container name, the arguments and one published port. Arguments are
-one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
-PC can reach it. Everything else is in groups that stay closed until you open them. A group
-that has a problem opens by itself. Each problem is written beside its field, and the first
-one is also written next to **Review**, which stays off until the form is valid.
+one per line, with no shell. For an image that PodWin knows to start a shell, such as
+Alpine, a note says that the container stops at once without arguments and gives ``sleep``
+and ``300``, on separate lines, as an example. PodWin never fills in the arguments itself. A
+published port is TCP and bound to ``127.0.0.1``, so only this PC can reach it. Everything
+else is in groups that stay closed until you open them. A group that has a problem opens by
+itself. Each problem is written beside its field, and the first one is also written next to
+**Review**, which stays off until the form is valid.
 
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
   use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
@@ -1087,11 +1105,31 @@ one is also written next to **Review**, which stays off until the form is valid.
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
 Every result is reported honestly: running, exited quickly (with its exit code when PodWin
-can read it), not created, refused because a shared folder changed or a published port is no
+can read it), not created, possibly created, refused because a shared folder changed or a published port is no
 longer free, created but not started (the container ID is shown and the container is left in
 place), or outcome unknown when PodWin lost contact with the operation. If the Containers
 list could not be read after the run, the result says so and offers **Refresh inventory**.
 Check **Containers** before you try again.
+
+A failed Run also says what is known about a container:
+
+* **The name is taken:** A stopped container keeps its name, so the form refuses a name that a
+  container in the current list already has. If the list was out of date, the result says that
+  the name is in use and that nothing was created.
+* **No container with this name:** Nothing was found after the run. Images can still show the
+  image as in use, because other containers use it.
+* **Container may have been created:** WSLc reported an error, but a new container with the
+  name appeared. PodWin can't prove that it came from this run.
+* **Exit code 0:** The command finished without an error. An image that starts a shell, such
+  as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
+  command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
+
+When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
+a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
+IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
+addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
+there is one. **View logs** closes the result and opens the log at the entry of this failure. A Run
+that PodWin stopped before it reached WSLc has no such entry, so the log then opens at its list.
 
 Container logs
 --------------
@@ -1393,7 +1431,8 @@ The form asks for:
 * **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
   up to this size.
 
-When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+When **Review** is off, the reason is shown once, beside the field, in place of the field's help. The line next to the
+buttons names the field, and **Go to field** takes you there. Choose **Review**
 to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
 size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
 larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
@@ -1496,8 +1535,9 @@ so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver option
 line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
 to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
 empty, WSLc chooses
-one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
-is off, the reason is also shown next to the buttons.
+one. Each message appears right beside the field it describes, in place of the field's help, and names the line of a
+driver option. When **Review** is off, the line next to the buttons names the field that needs attention, and
+**Go to field** takes you there. It opens **Advanced settings** when the field is in that group.
 
 PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
 inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
@@ -1549,7 +1589,8 @@ it: it uses the host network, no network, or the network of another container. T
 * **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
 * **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
   letter or digit. Other containers on the network can use it as a name for this container. The default ``bridge``
-  network takes no alias, so the dialog says so there instead of showing the field.
+  network takes no alias, so the dialog says so there instead of showing the field. When an alias can't be used, the
+  reason is beside the field, and **Go to field** next to the buttons takes you there.
 
 **Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
 the container is already chosen, and the list closes before the review opens.
@@ -1565,9 +1606,9 @@ container can reach the other containers on the network, and they can reach it, 
 A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
 the internet, and containers on an internal network can't reach other networks. A container that is only on an
 internal network can reach your network and the internet once it joins an open one.
-When PodWin knows that the network is the only one of the container, the review says that the container loses all
-network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
-default button, and it changes nothing and leaves no result.
+When PodWin knows that the network is the only one of the container, the first line of the review, above the session and
+the IDs, says that the container loses all network access. When the container publishes ports, the review names those
+that may stop answering. **Cancel** is the default button, and it changes nothing and leaves no result.
 
 After you confirm, PodWin reads the networks and the containers again and compares the session, both IDs, both names,
 the state of the container and what the review said. If anything differs, nothing runs and the result says so.
@@ -1612,12 +1653,19 @@ keyboard-accessible sections:
   and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
   looks up images at a registry only when you ask it to and allowed that registry,
   as `What PodWin sends`_ explains.
-  Local diagnostics use fixed event names from a closed list and numeric HRESULTs
+  The file ``diagnostics.log`` has fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
   IDs, paths, file sizes, or event content. Open shell adds one event name for each way
   that a shell launch can end, for example ``ShellOpened``; the number in those lines is a
   reason code, not a Windows result, and no container name, path or command is written.
+  The files ``podwin-<date>.log`` are fuller, stay on this PC for up to 14 days, and say what WSLc
+  answered when something failed. PodWin first takes out environment values, credentials, the
+  arguments of a Run, email addresses and your Windows user name. Folder paths, IDs and the names of
+  containers, images and registries stay, because they help to find the cause, so read a line before
+  you share it. The **Logs and diagnostics** button at the lower right of the window shows this log
+  with a search, a filter by level, **Copy details** and **Export**. See `Settings and local
+  diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`__.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.
@@ -1922,7 +1970,7 @@ If PodWin can't verify an item, you can remove its folder yourself:
    still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
    A restart clears the list, because WSLc keeps it in memory.
 3. If the ID is still listed after the restart, keep the folder and `ask for help
-   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+   <https://podwin.app/privacy#support>`__. Keeping it costs only disk space.
 4. After that exact ID is absent, remove only the exact
    ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder. If the folder is a
    link, don't follow it. Never remove the whole ``.podwin`` directory.
@@ -1957,7 +2005,7 @@ opening PodWin yourself, and nothing more.
 Windows stores this choice, so Settings shows what Windows reports. If the switch is off in
 Windows, turn it on in **Windows Settings > Apps > Startup** or in **Task Manager > Startup
 apps**, because PodWin can't override it. `Troubleshooting
-<troubleshooting.rst#start-at-sign-in>`_ explains each state.
+<troubleshooting.rst#start-at-sign-in>`__ explains each state.
 
 Compatibility
 -------------

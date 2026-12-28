@@ -54,7 +54,9 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
     public ImagePickerViewModel CreatePicker(Func<bool>? trialAvailable = null) => picker is null
         ? throw new InvalidOperationException("The images page has no picker services.")
         : new ImagePickerViewModel(
-            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
+            strings, Pull, picker.Lists,
+            async cancellationToken => StarterCatalogText.Localize(await picker.LoadCatalog(cancellationToken), strings),
+            picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
             trial: trialAvailable is null ? null : new ImagePickerTrial(TrialCandidates, trialAvailable));
 
     // The images that the page itself starts a trial from, whatever its search hides: the list is current and the identity is full.
@@ -80,6 +82,9 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -133,15 +138,19 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
                 ? EmptyStateActionKind.Connect
                 : EmptyStateKind == InventoryEmptyKind.NoMatches
                     ? EmptyStateActionKind.ClearFilters
-                    : EmptyStateActionKind.None;
+                    // The result above offers the same refresh, so the empty state offers it only once that result is closed.
+                    : IsUnlistedPull && Items.Count == 0 && CanRefresh && !Outcome.OffersRefresh
+                        ? EmptyStateActionKind.Refresh
+                        : EmptyStateActionKind.None;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
         EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
+        EmptyStateActionKind.Refresh => strings.GetString("ImagesEmptyStateRefreshActionText"),
         _ => ""
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction is
-        EmptyStateActionKind.Connect or EmptyStateActionKind.ClearFilters;
+        EmptyStateActionKind.Connect or EmptyStateActionKind.ClearFilters or EmptyStateActionKind.Refresh;
     public bool IsInventoryToolbarVisible =>
         RuntimeAvailability == RuntimeAvailability.Available &&
         EmptyStateKind != InventoryEmptyKind.NotConnected;
@@ -159,6 +168,11 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
     public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+
+    // The pull succeeded and is the only reason that the list is out of date: no read has failed, and none has run since.
+    private bool IsUnlistedPull => Pull.HasSucceeded &&
+        inventory?.StaleReason == InventoryStaleReason.ImagePull &&
+        InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
 
     // What VoiceOrder needs to know about this page.
     public bool IsTransferRunning => Pull.IsPulling || Load.IsLoading;
@@ -550,6 +564,8 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
     {
         if (e.PropertyName == nameof(ImagePullViewModel.IsPulling))
             NotifyStatusVisibility();
+        else if (e.PropertyName == nameof(ImagePullViewModel.HasSucceeded))
+            Filter();
     }
 
     private void OnLoadPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -560,8 +576,17 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 
     private void OnOutcomePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(OutcomeBannerViewModel.IsOpen) or nameof(OutcomeBannerViewModel.OffersRefresh))
-            NotifyStatusVisibility();
+        if (e.PropertyName is not (nameof(OutcomeBannerViewModel.IsOpen) or nameof(OutcomeBannerViewModel.OffersRefresh)))
+            return;
+        NotifyStatusVisibility();
+        NotifyEmptyStateAction();
+    }
+
+    private void NotifyEmptyStateAction()
+    {
+        OnPropertyChanged(nameof(EmptyStateAction));
+        OnPropertyChanged(nameof(EmptyStateActionText));
+        OnPropertyChanged(nameof(IsEmptyStateActionVisible));
     }
 
     private void NotifyStatusVisibility()
@@ -672,15 +697,20 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 
         var kind = InventoryEmptyKinds.Resolve(InventoryState, images?.Length, Items.Count);
         EmptyStateKind = kind;
+        // A list that is out of date only because a pull succeeded isn't a failure, so it doesn't read like one.
+        var pulled = IsUnlistedPull && Items.Count == 0;
         EmptyStateTitle = RuntimeAvailability != RuntimeAvailability.Available && Items.Count == 0
             ? RuntimeAvailabilityText.EmptyTitle(strings, RuntimeAvailability)
             : kind == InventoryEmptyKind.None ? "" :
+                pulled ? strings.GetString("ImagesEmptyTitlePulled") :
                 strings.GetString(InventoryEmptyKinds.TitleKey("Images", kind));
         EmptyStateSubtitle = RuntimeAvailability != RuntimeAvailability.Available && Items.Count == 0
             ? RuntimeAvailabilityText.EmptySubtitle(strings, RuntimeAvailability)
             : kind == InventoryEmptyKind.None ? "" :
+                pulled && images is not { Length: > 0 } ? strings.GetString("ImagesEmptySubtitlePulled") :
                 strings.GetString(InventoryEmptyKinds.SubtitleKey("Images", kind, images?.Length > 0));
         UpdateStatus();
+        NotifyEmptyStateAction();
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(IsCountVisible));
         OnPropertyChanged(nameof(IsEmptyStateVisible));
