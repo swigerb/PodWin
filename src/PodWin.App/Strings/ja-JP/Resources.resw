@@ -8101,6 +8101,7 @@ ID: {1}
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>[コンテナー] で表示</value></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>エラー コード: {0}。</value></data>
+  <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>WSLc のメッセージ: {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>終了コード 0 は、コマンドがエラーなしで完了したことを示します。実行ではターミナルが提供されないため、シェルを起動するイメージはすぐに停止します。</value></data>
   <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>ホスト ポートが既に使用されています。</value></data>
   <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin は、コンテナーが残っているかどうかを確認できませんでした。コンテナーでこの名前を探してください。</value></data>

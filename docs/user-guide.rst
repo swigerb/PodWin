@@ -1122,8 +1122,11 @@ A failed Run also says what is known about a container:
   as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
   command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
 
-When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
-can't name the cause, the result shows WSLc's error code, if there is one.
+When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
+a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
+IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
+addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
+there is one.
 
 Container logs
 --------------
