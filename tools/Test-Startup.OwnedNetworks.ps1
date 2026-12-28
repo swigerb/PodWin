@@ -78,7 +78,7 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         throw 'The owned network row did not expose its endpoints and Copy ID buttons.'
     }
     # The row has only just opened, and its button has no place before the next layout.
-    $endpoint = Wait-InViewport { By-Id $endpointId } "$Theme network endpoints button" -PreserveFocus
+    $null = Wait-InViewport { By-Id $endpointId } "$Theme network endpoints button" -PreserveFocus
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle "$Theme network endpoints button"
     Assert-VisibleBounds $endpoint $NetworkList.Current.BoundingRectangle "$Theme network endpoints button in results list"
     $endpointsLabel = Wait-InViewport {
