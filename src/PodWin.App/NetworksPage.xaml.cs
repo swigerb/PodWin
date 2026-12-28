@@ -18,6 +18,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private readonly InventoryRows rows;
     private readonly RefreshPlaceKeeper refreshPlace;
     private CancellationTokenSource? activeRead;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? rowFocusTimer;
+    private NetworkListItem? rowBeforeRead;
     private int interactions;
     // The same delegates are added and removed: WinUI removes a routed handler by the COM object that it was given.
     private readonly PointerEventHandler pointerInput;
@@ -44,6 +46,13 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         // Create scrolls to the new row, so a read that brings that row must not put the list back.
         refreshPlace = new(this, NetworksList, item => InventoryRowIdentity.KeyOf((NetworkListItem)item),
             RefreshRowsPolicy.SameRowsOnly);
+        FocusedRowReveal.Attach(NetworksList);
+        // A click, an access key and a screen reader all move the focus to the button before it starts the read.
+        NetworksRead.GettingFocus += (_, args) =>
+            rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement) as NetworkListItem;
+        // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
+        PointerEventHandler listScrolled = (_, _) => StopRowFocusReturn();
+        NetworksList.AddHandler(PointerWheelChangedEvent, listScrolled, true);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
         // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
         // navigation pane too, not only this page. The window's content is known once the page is in it.
@@ -78,6 +87,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private void Page_Unloaded(object sender, RoutedEventArgs e)
     {
         UnwatchWindowInput();
+        StopRowFocusReturn();
         activeRead?.Cancel();
     }
 
@@ -162,6 +172,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is not MenuFlyout menu)
             return;
+        rowActionsOpener = menu.Target as Control;
         // Every action waits for another operation of the window, so each item is checked again as the menu opens. The
         // items tell themselves apart by the automation ID that their row gave them.
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
@@ -198,17 +209,33 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanStartDelete(row))
             return;
+        var opener = rowActionsOpener;
         await Task.Yield();
         var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
+        ReturnFocusToOpener(opener, row, before);
         // The person may have gone elsewhere while the delete ran, and focus stays where they put it. A key or a click in
         // the window says so, and so does focus that is now outside this page. WinUI moves focus by itself when the list
-        // closes with the focused row, to the title bar control or to nothing, and that says nothing about what they want.
+        // closes with the focused row, to a place that FocusRestorer.IsParkedByWinUI knows. That says nothing about what they
+        // want.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
             NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
                 before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
     }
 
+    // WinUI gives the focus back to what had it when a dialog opened. A dialog that a menu opens can come before the menu has
+    // let go of the focus, and then its item is remembered, which is gone by the end, and the focus drops on the title bar.
+    // The button that opened the menu gets it then. A list that changed or scrolled meanwhile can show another network at
+    // that button, so it gets the focus only while it is still in the row that was asked about. A person who pressed or typed
+    // in the window since then has chosen a place, and a dialog is not part of that.
+    private void ReturnFocusToOpener(Control? opener, NetworkListItem row, int before) =>
+        FocusRestorer.RestoreAfterDialog(opener, () => XamlRoot, () =>
+            pages.AppLifetimeToken.IsCancellationRequested || interactions != before ||
+            !ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance) ||
+            NetworksList.ContainerFromItem(row) is not { } container ||
+            !VisualTree.IsWithin(opener, container));
+
+    private Control? rowActionsOpener;
     private int createInFlight;
     private int attachInFlight;
     private FlyoutBase? openEndpointsFlyout;
@@ -235,6 +262,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } ||
             Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
             return;
+        var opener = rowActionsOpener;
+        var before = interactions;
         try
         {
             if (ViewModel.AttachmentPicker(row, action) is not { } picker)
@@ -255,6 +284,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         finally
         {
             Volatile.Write(ref attachInFlight, 0);
+            ReturnFocusToOpener(opener, row, before);
         }
     }
 
@@ -265,6 +295,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             !ViewModel.CanStartDisconnect(endpoint) || ViewModel.NetworkOf(endpoint) is not { } row ||
             Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
             return;
+        var opener = openEndpointsFlyout?.Target as Control;
+        var before = interactions;
         try
         {
             openEndpointsFlyout?.Hide();
@@ -277,6 +309,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         finally
         {
             Volatile.Write(ref attachInFlight, 0);
+            ReturnFocusToOpener(opener, row, before);
         }
     }
 
@@ -336,7 +369,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             }));
 
     // Narrator and Voice Access move focus, and a click inside a popup does too, and none of them raises a key or a click
-    // in the window. Focus on nothing, or on the title bar control, is WinUI's doing (FocusRestorer.IsParkedByWinUI).
+    // in the window. Focus where WinUI leaves it by itself is not their doing (FocusRestorer.IsParkedByWinUI).
     private bool FocusIsElsewhere() =>
         XamlRoot is { } root &&
         FocusManager.GetFocusedElement(root) is { } focused &&
@@ -359,6 +392,16 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             return;
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
+        var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as FrameworkElement : null;
+        // The person can have scrolled the row away since the button took the focus.
+        var place = ReferenceEquals(focused, NetworksRead) && rowBeforeRead is { } row
+            ? NetworksList.ContainerFromItem(row) : focused;
+        var focusedRow = FocusedRowReveal.ItemInView(NetworksList, place) as NetworkListItem;
+        StopRowFocusReturn();
+        TraceRowFocus(NetworksRead, $"row={focusedRow is not null},focus={focused?.Name}", first: true);
+        // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.
+        var before = interactions;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () => before = interactions);
         try
         {
             var context = new RuntimeCapabilityContext(
@@ -373,7 +416,86 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 NetworksStatusLine);
         }
         finally { activeRead = null; }
+        if (focusedRow is not null)
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                AppShutdown.Run(NetworksList, () => ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)));
     }
+
+    // The list is empty while a read asks and runs, so a row that had the focus loses it to the title bar or to nothing, and
+    // the Refresh button that took the focus from a row is off meanwhile. The row gets the focus back when it is still there,
+    // unless the person or a screen reader put the focus somewhere (RowFocusReturn).
+    private void ReturnFocusToRow(string key, int before)
+    {
+        StopRowFocusReturn();
+        var started = Environment.TickCount64;
+        var timer = DispatcherQueue.CreateTimer();
+        rowFocusTimer = timer;
+        timer.Interval = TimeSpan.FromMilliseconds(100);
+        timer.Tick += (_, _) => AppShutdown.Tick(Look, StopRowFocusReturn);
+        timer.Start();
+        Look();
+
+        void Look()
+        {
+            if (!ReferenceEquals(rowFocusTimer, timer))
+                return;
+            if (!NetworksList.IsLoaded || XamlRoot is not { } root)
+            {
+                StopRowFocusReturn();
+                return;
+            }
+
+            var index = NetworksList.Items.Cast<NetworkListItem>().ToList()
+                .FindIndex(item => string.Equals(InventoryRowIdentity.KeyOf(item), key, StringComparison.Ordinal));
+            var focused = FocusManager.GetFocusedElement(root);
+            var place = FocusRestorer.IsParkedByWinUI(focused) || ReferenceEquals(focused, NetworksList) ? RowFocusPlace.Parked
+                : FocusedRowReveal.ItemWithFocus(NetworksList) is NetworkListItem held &&
+                    string.Equals(InventoryRowIdentity.KeyOf(held), key, StringComparison.Ordinal) ? RowFocusPlace.OnRow
+                : RowFocusPlace.Elsewhere;
+            var elapsed = Environment.TickCount64 - started;
+            var step = RowFocusReturn.Next(
+                interactions != before, ContentDialogPresenter.IsShowing(root), index >= 0, place, elapsed);
+            TraceRowFocus(NetworksRead, $"{elapsed}ms,{place},{(focused as FrameworkElement)?.Name},listed={index >= 0},input={interactions - before},{step}");
+            if (step == RowFocusStep.Stop)
+                StopRowFocusReturn();
+            else if (step == RowFocusStep.Focus)
+            {
+                // The Store build leaves out the trace with its arguments, so the work can't be one of them.
+                var took = FocusRow(index);
+                TraceRowFocus(NetworksRead, $"took={took}");
+            }
+        }
+    }
+
+    private bool FocusRow(int index)
+    {
+        // A row that is far out of view after the read isn't drawn yet, and only a row that is drawn can take the focus.
+        NetworksList.UpdateLayout();
+        if (NetworksList.ContainerFromIndex(index) is null)
+        {
+            NetworksList.ScrollIntoView(NetworksList.Items[index]);
+            NetworksList.UpdateLayout();
+        }
+
+        return NetworksList.ContainerFromIndex(index) is Control row && row.Focus(FocusState.Programmatic);
+    }
+
+    private void StopRowFocusReturn()
+    {
+        rowFocusTimer?.Stop();
+        rowFocusTimer = null;
+    }
+
+    // Says how the focus came back, for the interface test. It holds no text of the page.
+    static partial void TraceRowFocus(Button read, string step, bool first = false);
+#if PODWIN_UI_SMOKE
+    static partial void TraceRowFocus(Button read, string step, bool first)
+    {
+        var said = first ? "" : Microsoft.UI.Xaml.Automation.AutomationProperties.GetItemStatus(read);
+        if (said.Length < 1500)
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(read, $"{said}{step}; ");
+    }
+#endif
 
     public async Task<bool> ConfirmAsync(RuntimeSession target, CancellationToken cancellationToken)
     {

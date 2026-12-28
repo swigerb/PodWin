@@ -272,8 +272,12 @@ On x64, the ``-OwnedSession`` run reports WSLc client 3.1.0 (the first version t
 then creates networks through **Create network…**, with ``zz-`` names. The form check runs again at 900 x 640
 and puts the window back. The form refuses a taken name, ``bridge``, ``-bad``, a subnet with host bits, a subnet
 that is no address, a gateway outside the subnet, an IPv6 subnet without IPv6 and a driver option without an
-equals sign, each beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that
-**Review** is off, **Review** and **Cancel** lie inside the window with the advanced settings open. Cancel is the
+equals sign, and dispatches nothing. Each reason has to be in the form once, beside its field and in place of the
+field's help. The line next to **Review** names the field, and its link, chosen with Enter after the form was scrolled away,
+has to focus the field and show it with its reason (``Assert-FormFieldRefused``, for all three forms). Where the
+two together are taller than the form, the whole reason is enough. At 900 x 640 the
+line that says why **Review** is off, its link, **Review** and **Cancel** lie inside the window with the advanced settings
+open. Cancel is the
 focused default in each review, the review of a network with every option and of a plain network name every
 value that is sent, and Cancel dispatches nothing and leaves no result. Then it creates ``zz-net`` with a subnet,
 a gateway, **Internal only** and one driver option, and requires the success result, the exact ordered trace with
@@ -299,12 +303,13 @@ container can leave the network that it was made on. It refuses a connect to a n
 disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net``, requires the title that every
 network shares and the first line that names the network (**Network: zz-net**), and requires the reason that ``smoke-host``
 can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
-field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
-inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
+field, with the link to it next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and
+**Cancel** inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
 ``smoke-web`` with the alias ``web-1``, which says that ``zz-net`` is internal only, the Disconnect review from the
 endpoint list, which names the published port and
 does not say that this is the container's last network, and the Disconnect review of the endpoint container of
-``podwin-smoke``, which does. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
+``podwin-smoke``, which does, in the line above the fields. At 900 x 640 that whole line has to be in view before
+anything scrolls, above the full IDs. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
 one list read and the success result) and disconnects it from the endpoint list (one
 ``owned:network-disconnect:zz-net:smoke-web``). The other containers give the other results: ``smoke-fails`` (WSLc
 reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning that the list doesn't show it yet, and one
@@ -354,6 +359,12 @@ external sessions are not terminated, and the session is not confirmed stopped.
 The default scenario (default 1200 x 800 effective-pixel window) also asserts, on every destination, that the wrapped page description matches its resource text and is fully visible. On Images it opens the image-usage text flyout by keyboard, checks the exact usage note, and requires Escape to restore focus. The separate ``-ContainerDetails`` journey checks the exact visible text and accessible names of the published-port rows, not only their bounds. The default scenario then opens the **WSLc session** flyout from the title-bar **SessionStatusButton**, checks that the flyout lies inside the window with its session picker and every visible flyout action button fitting inside it, and closes the flyout. After connecting to the external fake session, it also verifies the **External · Read-only** capability pill and the create-session guidance; ``-OwnedSession`` verifies the owned pill after an explicit connect and ``-ImagePull`` verifies the held-owner guidance and then the **PodWin-owned** state after switching. With ``-EvidenceDirectory`` the default run saves ``shell-status-<disconnected|connected|owned|unknown>-<light|dark>.png`` for each session state it reaches, ``environment-disconnected-<theme>.png``, and ``prerequisite-checklist-<theme>.png``. Networks also checks its subtitle and saves ``networks-subtitle-<default|minimum>.png``. Agent Sandboxes requires the status beside the **Agent connection** heading to be drawn whole: the NativeSmoke build publishes how its text was laid out (``NativeSmokeTextLayoutProbe``), and the text must not be trimmed at any window or text size. The harness scrolls the status into view first, without moving the focus, because the page stands where the last step left it and UI Automation gives an element that is scrolled out of view an empty rectangle.
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
 ``-ContainerDetails`` runs alone except with ``-PseudoLocale`` or ``-Language <locale>``. A run with a language, or with the pseudo-locale, also reads the health value of a container in the details card: it has to sit inside the card, with its icon in a column of its own beside the text. The icon is text in the icon font, so it grows with the text size as the word does (a ``FontIcon`` keeps its size, and at 200 percent text a tiny icon stood high beside a large word). The harness reads the width of the icon from where the word starts, less the gap that the app leaves behind the icon, and requires at least 12 DIP times the text scale, in ``Get-HealthIconProblem``.
+
+``-OwnedSession`` checks where Networks leaves its list at 900 x 640 in three cases, each by itself and each with the offset,
+the viewport, the scrollable height and the row in the log (``MEASURED: Networks at 900 x 640``). On the first open the list
+has to start at offset 0 with its first row whole, and the session button has to say the whole session state in its name when
+the title bar shortens it. After a dialog closes, and after a refresh, the row that has the focus has to be whole. The last
+row is scrolled partly out of view before the dialog opens, so a list that only keeps its offset fails the check.
 
 The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-ImagePicker``, ``-ManagedPolicy``, ``-Volumes``,
@@ -559,8 +570,9 @@ button, as it does in the other scenarios that hold an owned session; ``-OwnedSe
 The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
 the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
 puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
-beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that **Review**
-is off, **Review** and **Cancel** lie inside the window with a VHD form open. Cancel is the focused default
+once beside the field, with the link to it next to **Review**, and dispatches nothing. At 900 x 640 the line that says why
+**Review** is off, its link, **Review** and **Cancel** lie inside the window with a VHD form open, and an empty maximum size
+is refused the same way. Cancel is the focused default
 in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the session is
 ``PodWin``, and the VHD
 review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates

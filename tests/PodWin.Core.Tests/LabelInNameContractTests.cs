@@ -38,6 +38,7 @@ public sealed class LabelInNameContractTests
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
         ["ImageDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName"),
+        ["FormReviewLink"] = ("{x:Bind ViewModel.Review.LinkName, Mode=OneWay}", "FormReviewLinkName"),
         ["ImagePickerTryInSandbox"] = ("{x:Bind TrialName, Mode=OneWay}", "ImagePickerTrialName")
     };
     private static readonly Dictionary<string, string> resources =

@@ -123,7 +123,8 @@ message, with a sentence end after the title so that a screen reader pauses befo
 message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
-above the fields (``ConsentConsequence``). The dialog and its primary button
+above the fields (``ConsentConsequence``). The review that disconnects a container from its only network has that line
+too, so that the loss of all network access comes before the two full IDs and is in view without scrolling. The dialog and its primary button
 carry it as their description, and Cancel carries nothing.
 ``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
 line and which button carries the text. The dialog describes its primary button
@@ -291,10 +292,14 @@ the page (``VolumesCreateNotice``), because the keyboard
 can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
 It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
 after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
-reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
-(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view, and
-a message is announced once, after typing pauses. The messages beside the fields are said as one notification, without
-the one that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
+line that says why **Review** (``VolumeCreateReview``) is off is the form's one live region
+(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view. While
+a message shows beside a field, the line only names that field (**To continue, check this field: Volume name**), so the
+reason is on screen once, and the help of the field gives way to it (``VolumeCreateNameHelp``). The link after the line,
+**Go to field** (``VolumeCreateReviewLink``, whose name also says the field), puts the focus in the field and shows it
+with its message. Nothing else moves the focus, so it stays put while a person types. The three forms share this pattern
+(``FormReviewHint``, ``FormFieldFocus``). Each text is announced once, after typing pauses. The messages beside the fields
+are said as one notification, without the text that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
 (``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
 message once and that the reason, **Review** and **Cancel** stay in view.
 
@@ -308,7 +313,8 @@ field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreate
 ``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
 (``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``, announced by
 ``controls:LiveText``), outside the scroll
-area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
+area. It names the field, and the link after it (``NetworkCreateReviewLink``) goes there and opens
+**Advanced settings** when it has to, as in the volume form. A message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
 900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
 opens it, and that the reason, **Review** and **Cancel** stay in view.
 
@@ -328,8 +334,13 @@ the container, its short ID, its state and, for a container that can't be chosen
 **Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
 reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
 announced by ``controls:LiveText``),
-outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
-text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+outside the scroll area. For an alias it names the field, and the link after it (``NetworkAttachReviewLink``) goes there. A
+message is announced once, after typing pauses. In the list of networks, a row that takes the focus is shown whole
+(``FocusedRowReveal``), also after a dialog closes, and a click moves nothing. A dialog that is canceled gives the focus back
+to the button in the row that opened its menu. After **Refresh**, the row that had the
+focus before it gets it back (``RowFocusReturn``), unless the person moved on or had scrolled that row out of view.
+Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each container with its state and
+reason, that it reads each message once, that
 the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
 endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 

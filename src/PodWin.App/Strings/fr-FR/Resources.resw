@@ -6667,6 +6667,36 @@ Ports : {5}</value>
   <data name="NetworkAttachErrorGeneric" xml:space="preserve">
     <value>Vérifiez ce paramètre, puis réessayez.</value>
   </data>
+  <data name="FormReviewHintField" xml:space="preserve">
+    <value>Pour continuer, vérifiez ce champ : {0}</value>
+  </data>
+  <data name="FormReviewLink.Content" xml:space="preserve">
+    <value>Accéder au champ</value>
+  </data>
+  <data name="FormReviewLinkName" xml:space="preserve">
+    <value>Accéder au champ : {0}</value>
+  </data>
+  <data name="FormLabelNetworkName" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="FormLabelSubnet" xml:space="preserve">
+    <value>Sous-réseau</value>
+  </data>
+  <data name="FormLabelGateway" xml:space="preserve">
+    <value>Passerelle</value>
+  </data>
+  <data name="FormLabelDriverOptions" xml:space="preserve">
+    <value>Options du pilote</value>
+  </data>
+  <data name="FormLabelVolumeName" xml:space="preserve">
+    <value>Nom du volume</value>
+  </data>
+  <data name="FormLabelVolumeSize" xml:space="preserve">
+    <value>Taille maximale (GB)</value>
+  </data>
+  <data name="FormLabelNetworkAlias" xml:space="preserve">
+    <value>Alias réseau</value>
+  </data>
   <data name="NetworksConnectConsentTitle" xml:space="preserve">
     <value>Connecter le conteneur {0} au réseau {1} ?</value>
   </data>

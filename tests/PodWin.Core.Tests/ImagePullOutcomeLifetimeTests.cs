@@ -489,13 +489,22 @@ public sealed class ImagePullOutcomeLifetimeTests
             delete, StringComparison.Ordinal);
     }
 
-    // One rule says that WinUI parked focus: the title bar control itself, or nothing. A person's focus anywhere else is theirs.
+    // One rule says that WinUI parked focus: the title bar control itself, nothing, or the log button after the page. Anywhere else is a person's choice.
     [Fact]
     public void OneRuleTellsFocusThatWinUIParkedFromFocusThatSomeoneChose()
     {
         var restorer = SourceTree.Read(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
-        Assert.Contains("public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;", restorer, StringComparison.Ordinal);
+        Assert.Contains("public static bool IsParkedByWinUI(object? focused) =>\n        focused is null or TitleBar or Button { Name: \"LogsButton\" };", restorer, StringComparison.Ordinal);
+        // The rule names the button that the window has after its page.
+        Assert.Contains("<Button x:Name=\"LogsButton\"", SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml")), StringComparison.Ordinal);
         Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);", restorer, StringComparison.Ordinal);
+
+        // The close dialog is the one that a person can open while the log button has the focus, and Cancel leaves it there.
+        var window = SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml.cs"));
+        var had = window.IndexOf("var onLogs = ReferenceEquals(FocusManager.GetFocusedElement(root), LogsButton);", StringComparison.Ordinal);
+        var asked = window.IndexOf("var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content", StringComparison.Ordinal);
+        Assert.True(had > 0 && asked > had);
+        Assert.Contains("if (!confirmed && !onLogs)", window, StringComparison.Ordinal);
 
         // No second copy of the rule: no other code asks whether the focused element is the title bar control.
         var copies = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)

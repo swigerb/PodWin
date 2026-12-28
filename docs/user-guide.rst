@@ -404,6 +404,8 @@ that brings the same rows does the same. If it brings other rows there, such as 
 network that you just created, PodWin does not move the list, so the new row stays in view. If
 you scrolled away from the row that has the keyboard focus, the focus goes to the row that you
 selected. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
+On Networks, a row that gets the keyboard focus is scrolled until you see all of it, also after a refresh
+or when a dialog closes. The list is empty while PodWin reads, and then the row gets the focus back.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.
@@ -1429,7 +1431,8 @@ The form asks for:
 * **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
   up to this size.
 
-When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+When **Review** is off, the reason is shown once, beside the field, in place of the field's help. The line next to the
+buttons names the field, and **Go to field** takes you there. Choose **Review**
 to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
 size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
 larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
@@ -1532,8 +1535,9 @@ so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver option
 line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
 to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
 empty, WSLc chooses
-one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
-is off, the reason is also shown next to the buttons.
+one. Each message appears right beside the field it describes, in place of the field's help, and names the line of a
+driver option. When **Review** is off, the line next to the buttons names the field that needs attention, and
+**Go to field** takes you there. It opens **Advanced settings** when the field is in that group.
 
 PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
 inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
@@ -1585,7 +1589,8 @@ it: it uses the host network, no network, or the network of another container. T
 * **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
 * **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
   letter or digit. Other containers on the network can use it as a name for this container. The default ``bridge``
-  network takes no alias, so the dialog says so there instead of showing the field.
+  network takes no alias, so the dialog says so there instead of showing the field. When an alias can't be used, the
+  reason is beside the field, and **Go to field** next to the buttons takes you there.
 
 **Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
 the container is already chosen, and the list closes before the review opens.
@@ -1601,9 +1606,9 @@ container can reach the other containers on the network, and they can reach it, 
 A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
 the internet, and containers on an internal network can't reach other networks. A container that is only on an
 internal network can reach your network and the internet once it joins an open one.
-When PodWin knows that the network is the only one of the container, the review says that the container loses all
-network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
-default button, and it changes nothing and leaves no result.
+When PodWin knows that the network is the only one of the container, the first line of the review, above the session and
+the IDs, says that the container loses all network access. When the container publishes ports, the review names those
+that may stop answering. **Cancel** is the default button, and it changes nothing and leaves no result.
 
 After you confirm, PodWin reads the networks and the containers again and compares the session, both IDs, both names,
 the state of the container and what the review said. If anything differs, nothing runs and the result says so.

@@ -605,6 +605,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var root = Root.XamlRoot;
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
+        // A focus on the log button counts as left there by WinUI (FocusRestorer.IsParkedByWinUI). Here a person can have it.
+        var onLogs = ReferenceEquals(FocusManager.GetFocusedElement(root), LogsButton);
         var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
             dialog =>
             {
@@ -613,7 +615,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             });
         // Alt+F4 can come from the open session flyout. The flyout is gone when the person cancels, so WinUI has nothing to
         // give the focus back to and can park it on the title bar. The focus then goes to the button that opens the flyout.
-        if (!confirmed)
+        // Whoever closed the window from the log button stays there.
+        if (!confirmed && !onLogs)
             FocusRestorer.RestoreAfterDialog(SessionStatusButton, () => Root.XamlRoot, () => closing);
         return confirmed;
     }

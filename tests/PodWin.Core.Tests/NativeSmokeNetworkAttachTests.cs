@@ -174,8 +174,8 @@ public sealed class NativeSmokeNetworkAttachTests
             picker.Alias = bad;
             Assert.False(picker.IsReviewEnabled);
             Assert.Equal("Use 1 to 63 letters (a to z and A to Z), digits and hyphens (-). Start and end with a letter or digit.",
-                picker.ReviewHint);
-            Assert.Equal(picker.ReviewHint, picker.Messages.Alias);
+                picker.Messages.Alias);
+            Assert.Equal("To continue, check this field: Network alias", picker.ReviewHint);
         }
 
         picker.Alias = "web-1";
@@ -248,10 +248,11 @@ public sealed class NativeSmokeNetworkAttachTests
         var lastReview = smokePicker.ReviewContent!;
         Assert.Equal(["PodWin", "podwin-smoke", NativeSmokeRuntime.OwnedNetworkId, "smoke-endpoint",
             NativeSmokeRuntime.OwnedNetworkEndpointContainerId, "running", "None"], Values(lastReview));
-        Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.\n" +
-            "This is the only network of the container. It loses all network access.", lastReview.Explanation);
+        Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.",
+            lastReview.Explanation);
+        Assert.Equal("This is the only network of the container. It loses all network access.", lastReview.Consequence);
         AssertHarnessHas("'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint'");
-        AssertHarnessHas("@($disconnectExplanation, $lastNetwork) @($portsSentence) $connectedTrace 'last-network'");
+        AssertHarnessHas("@($disconnectExplanation) @($portsSentence, $lastNetwork) $connectedTrace 'last-network' $lastNetwork");
         Assert.Equal("", Delta(fake, ref trace));
 
         clock.Advance();
@@ -355,7 +356,13 @@ public sealed class NativeSmokeNetworkAttachTests
         Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint connected to podwin-smoke", "Inventory refreshed.", false),
             model.Outcome.Current);
         AssertHarnessHas("Assert-Calls 0 $backTrace");
-        AssertHarnessHas("$script:networkAttachFinalTrace = $backTrace");
+        // The journey ends with one more read, which the check of the row that keeps its place asks for.
+        clock.Advance();
+        await ReadAsync(connection, model);
+        var placeRead = Delta(fake, ref trace);
+        Assert.Equal($"gate:NetworkInspect,info,{Read(4)}", placeRead);
+        AssertHarnessHas($"$placeTrace = \"$backTrace,{Script(placeRead)}\"");
+        AssertHarnessHas("$script:networkAttachFinalTrace = $placeTrace");
 
         // Eight commands were dispatched, once for every change, and no container list of the other pages was read.
         Assert.Equal(mutationsBefore + 8, fake.NetworkMutations);
@@ -426,7 +433,7 @@ public sealed class NativeSmokeNetworkAttachTests
         var leaving = model.AttachmentPicker(Row("podwin-smoke"), NetworkAttachmentAction.Disconnect)!;
         Assert.Equal(["smoke-endpoint"], Names(leaving.Candidates));
         leaving.SelectedCandidate = Assert.Single(leaving.Candidates);
-        Assert.Contains("It loses all network access.", leaving.ReviewContent!.Explanation, StringComparison.Ordinal);
+        Assert.Contains("It loses all network access.", leaving.ReviewContent!.Consequence, StringComparison.Ordinal);
         clock.Advance();
         Assert.True(await ChangeAsync(connection, model, leaving.Request));
         Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint disconnected from podwin-smoke", "Inventory refreshed.", false),
@@ -464,8 +471,9 @@ public sealed class NativeSmokeNetworkAttachTests
         var last = model.AttachmentPicker(Row("zz-net"), NetworkAttachmentAction.Disconnect)!;
         Assert.Equal(["smoke-endpoint"], Names(last.Candidates));
         last.SelectedCandidate = Assert.Single(last.Candidates);
-        Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.\n" +
-            "This is the only network of the container. It loses all network access.", last.ReviewContent!.Explanation);
+        Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.",
+            last.ReviewContent!.Explanation);
+        Assert.Equal("This is the only network of the container. It loses all network access.", last.ReviewContent.Consequence);
         clock.Advance();
         Assert.True(await ChangeAsync(connection, model, last.Request));
         (mode, networks) = await InspectAsync();

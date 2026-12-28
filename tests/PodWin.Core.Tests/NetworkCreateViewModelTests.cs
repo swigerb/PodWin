@@ -25,6 +25,8 @@ public sealed class NetworkCreateViewModelTests
         Assert.Equal(new NetworkCreateRequest(""), form.Request);
         Assert.Null(form.ReviewContent);
         Assert.Equal(["Enter a network name."], form.CurrentMessages);
+        Assert.Equal(FormField.Name, form.Review.Field);
+        Assert.Equal("Go to field: Network name", form.Review.LinkName);
     }
 
     [Fact]
@@ -36,6 +38,7 @@ public sealed class NetworkCreateViewModelTests
 
         Assert.True(form.IsReviewEnabled);
         Assert.Equal("", form.ReviewHint);
+        Assert.False(form.Review.HasLink);
         Assert.Equal(new NetworkCreateRequest("data-1.v2_x"), form.Request);
         Assert.Equal("Create network data-1.v2_x?", Assert.IsType<ConsentContent>(form.ReviewContent).Title);
     }
@@ -57,7 +60,10 @@ public sealed class NetworkCreateViewModelTests
         const string message = "Start the name with a letter or digit. Use only the letters a to z and A to Z, digits, underscores (_), periods (.) or hyphens (-).";
         Assert.False(form.IsReviewEnabled);
         Assert.Equal(message, form.Messages.Name);
-        Assert.Equal(message, form.ReviewHint);
+        Assert.Equal("To continue, check this field: Network name", form.ReviewHint);
+        Assert.Equal(FormField.Name, form.Review.Field);
+        // The reason is said once: beside the field, and not again beside Review.
+        Assert.Single(form.CurrentMessages, line => line == message);
         Assert.Equal("", form.Messages.Subnet + form.Messages.Gateway + form.Messages.Options);
         Assert.Null(form.ReviewContent);
     }
@@ -97,7 +103,7 @@ public sealed class NetworkCreateViewModelTests
     }
 
     [Fact]
-    public void EachSubnetAndGatewayProblemIsSaidBesideItsOwnFieldAndTheFirstOneIsTheReviewHint()
+    public void EachSubnetAndGatewayProblemIsSaidBesideItsOwnFieldAndTheReviewHintNamesTheFirstField()
     {
         var form = Form();
         form.Name = "data";
@@ -110,7 +116,16 @@ public sealed class NetworkCreateViewModelTests
         Assert.Equal(
             "The subnet has host bits set. Use the network address, for example 10.20.0.0/24 instead of 10.20.0.5/24.",
             form.Messages.Subnet);
-        Assert.Equal(form.Messages.Subnet, form.ReviewHint);
+        Assert.Equal("To continue, check this field: Subnet", form.ReviewHint);
+        Assert.Equal(FormField.Subnet, form.Review.Field);
+        Assert.Single(form.CurrentMessages, line => line == form.Messages.Subnet);
+        // The hint follows the form order, whichever field was changed last.
+        form.OptionsText = "broken";
+        Assert.Equal(FormField.Subnet, form.Review.Field);
+        form.Subnet = "";
+        Assert.Equal("To continue, check this field: Driver options", form.ReviewHint);
+        Assert.Equal(FormField.Options, form.Review.Field);
+        form.OptionsText = "";
 
         form.Subnet = "fd00::/64";
         Assert.Equal("An IPv6 subnet needs IPv6. Select Enable IPv6 or enter an IPv4 subnet.", form.Messages.Subnet);
@@ -121,6 +136,8 @@ public sealed class NetworkCreateViewModelTests
         form.Subnet = "10.0.0.0/24";
         form.Gateway = "10.0.1.1";
         Assert.Equal("The gateway must be an address inside the subnet 10.0.0.0/24.", form.Messages.Gateway);
+        Assert.Equal("To continue, check this field: Gateway", form.ReviewHint);
+        Assert.Equal(FormField.Gateway, form.Review.Field);
         Assert.Equal("", form.Messages.Subnet);
 
         form.Gateway = "gateway";
@@ -158,15 +175,11 @@ public sealed class NetworkCreateViewModelTests
     }
 
     [Fact]
-    public void TheFirstMessageFollowsTheOrderOfTheForm()
+    public void TheMessagesFollowTheOrderOfTheForm()
     {
         var messages = new NetworkCreateMessages(General: "g", Name: "n1\nn2", Subnet: "s", Gateway: "w", Options: "o");
 
-        Assert.Equal("g", messages.First);
         Assert.Equal(["g", "n1", "n2", "s", "w", "o"], messages.ToLines().ToArray());
-        Assert.Equal("n1\nn2", (messages with { General = "" }).First);
-        Assert.Equal("w", (new NetworkCreateMessages(Gateway: "w", Options: "o")).First);
-        Assert.Equal("", new NetworkCreateMessages().First);
     }
 
     [Fact]
@@ -231,7 +244,9 @@ public sealed class NetworkCreateViewModelTests
         form.Name = "data";
 
         Assert.False(form.IsReviewEnabled);
-        Assert.Equal("Creating networks needs WSLc 3.1.0 or later.", form.Messages.General);
+        Assert.Equal("", form.Messages.General);
+        Assert.Equal(["Creating networks needs WSLc 3.1.0 or later."], form.CurrentMessages);
+        Assert.False(form.Review.HasLink);
         Assert.Equal("", form.Messages.Name);
         Assert.Equal("Creating networks needs WSLc 3.1.0 or later.", form.ReviewHint);
     }
