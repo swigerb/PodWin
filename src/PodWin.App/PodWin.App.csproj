@@ -151,6 +151,15 @@
       <PRIResource Include="@(_PodWinApprovedLocaleResource)" />
     </ItemGroup>
   </Target>
+  <!-- WinUI brings its own texts in 86 languages. Keep every region of the languages that PodWin offers (#401). -->
+  <Target Name="RemoveOtherWinUILanguages" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <PropertyGroup>
+      <_PodWinLanguages>$([System.Text.RegularExpressions.Regex]::Replace('$(PodWinApprovedLocales)', '-\w+', '').Replace(';', '|'))</_PodWinLanguages>
+    </PropertyGroup>
+    <ItemGroup>
+      <None Remove="@(None)" Condition="'%(Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '(?i)^($(_PodWinLanguages))-'))" />
+    </ItemGroup>
+  </Target>
   <Target Name="IncludePodWinPseudoLocale" BeforeTargets="PrepareForBuild" DependsOnTargets="GeneratePodWinPseudoLocale" Condition="'$(Configuration)' == 'NativeSmoke'">
     <ItemGroup>
       <PRIResource Include="Strings\qps-ploc\Resources.resw" />

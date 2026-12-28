@@ -1616,6 +1616,22 @@ so Windows has an associated application for them.
 Direct publish CI checks the files against their source bytes.
 Launching a legal document from a packaged (Store) build has not been natively
 verified. Store payload verification is a release gate.
+
+The Store package leaves out files that PodWin never uses, and
+``tools\Test-StorePayload.ps1`` fails if one returns:
+
+* the AI, machine learning, search, widget and DWriteCore parts of the Windows
+  App SDK;
+* WinUI's texts for languages that PodWin does not offer;
+* a second copy of the third-party notices;
+* the .NET debugger files (``createdump.exe``, ``mscordbi.dll``,
+  ``mscordaccore*.dll`` and ``Microsoft.DiaSymReader.Native.*.dll``).
+
+Without the debugger files, .NET cannot write its own crash dump from an
+installed PodWin. To analyze a crash, let Windows Error Reporting or a debugger
+write the dump, and let the debugger download the matching files from Microsoft's
+symbol server.
+
 To validate the existing contracts and the direct publish asset layout::
 
     dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release

@@ -48,6 +48,13 @@ try {
         @{ Entry = 'Microsoft.Windows.AI.Text.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.AI\.Text\.dll' }
         @{ Entry = 'Microsoft.Windows.Search.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Search\.dll' }
         @{ Entry = 'Microsoft.Windows.Widgets.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Widgets\.dll' }
+        @{ Entry = 'createdump.exe'; Mode = 'Add'; Expected = '\.NET debugger file.*createdump\.exe' }
+        @{ Entry = 'mscordbi.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*mscordbi\.dll' }
+        @{ Entry = 'mscordaccore.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*mscordaccore\.dll' }
+        @{ Entry = 'Microsoft.DiaSymReader.Native.amd64.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*DiaSymReader' }
+        @{ Entry = 'THIRD_PARTY_NOTICES.txt'; Mode = 'Add'; Expected = 'Second copy of the third-party notices.*THIRD_PARTY_NOTICES\.txt' }
+        @{ Entry = 'nl-NL/Microsoft.ui.xaml.dll.mui'; Mode = 'Add'; Expected = 'language that PodWin does not offer.*nl-NL' }
+        @{ Entry = 'ja-JP/Microsoft.ui.xaml.dll.mui'; Mode = 'Remove'; Expected = 'Missing or empty WinUI texts in Store payload: ja-JP' }
         @{ Entry = 'PodWin.deps.json'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.deps.json' }
         @{ Entry = 'PodWin.dll'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.dll' }
         @{ Entry = 'PodWin.dll'; Mode = 'UpdaterType'; Expected = 'Direct updater reference.*PodWin.dll' }

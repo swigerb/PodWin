@@ -64,6 +64,24 @@ try {
         if ($entry.Name -match $unusedSdkFile) { throw "Unused Windows App SDK file in Store payload: $($entry.FullName)" }
     }
 
+    # Files that the Store package leaves out on purpose (#401).
+    foreach ($entry in $zip.Entries) {
+        if ($entry.Name -match '(?i)^(createdump\.exe|mscordbi\.dll|mscordaccore.*\.dll|Microsoft\.DiaSymReader\.Native\..+\.dll)$') {
+            throw ".NET debugger file in Store payload: $($entry.FullName)"
+        }
+        if ($entry.Name -ieq 'THIRD_PARTY_NOTICES.txt' -and $entry.FullName -cne 'Assets/THIRD_PARTY_NOTICES.txt') {
+            throw "Second copy of the third-party notices in Store payload: $($entry.FullName)"
+        }
+        if ($entry.Name -match '(?i)\.mui$' -and $entry.FullName -notmatch '(?i)^(de|en|es|fr|ja)-[^\\/]+[\\/][^\\/]+$') {
+            throw "WinUI texts of a language that PodWin does not offer in Store payload: $($entry.FullName)"
+        }
+    }
+    foreach ($language in 'de-DE', 'en-US', 'es-ES', 'fr-FR', 'ja-JP') {
+        if (-not @($zip.Entries | Where-Object { $_.FullName -ieq "$language/Microsoft.ui.xaml.dll.mui" -and $_.Length -gt 0 })) {
+            throw "Missing or empty WinUI texts in Store payload: $language"
+        }
+    }
+
     $forbidden = '(?i)velopack|(^|[\\/])(?:update\.exe|sq\.version|releases)$'
     foreach ($entry in $zip.Entries) {
         if ($entry.FullName -match $forbidden) { throw "Direct updater file in Store payload: $($entry.FullName)" }
