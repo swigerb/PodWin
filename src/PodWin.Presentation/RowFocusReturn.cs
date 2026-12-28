@@ -6,7 +6,7 @@ public enum RowFocusPlace
     /// <summary>In the row that had it before the refresh.</summary>
     OnRow,
 
-    /// <summary>On nothing, on the title bar control or on the list itself, where WinUI puts it when a row or a dialog goes.</summary>
+    /// <summary>On the list itself or where FocusRestorer.IsParkedByWinUI finds it: WinUI put it there when a row or a dialog went.</summary>
     Parked,
 
     /// <summary>On anything else, so the person or a screen reader put it there.</summary>

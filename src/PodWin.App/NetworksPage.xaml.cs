@@ -216,7 +216,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         ReturnFocusToOpener(opener, row, before);
         // The person may have gone elsewhere while the delete ran, and focus stays where they put it. A key or a click in
         // the window says so, and so does focus that is now outside this page. WinUI moves focus by itself when the list
-        // closes with the focused row, to the title bar control or to nothing, and that says nothing about what they want.
+        // closes with the focused row, to a place that FocusRestorer.IsParkedByWinUI knows. That says nothing about what they
+        // want.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
             NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
                 before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
@@ -368,7 +369,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             }));
 
     // Narrator and Voice Access move focus, and a click inside a popup does too, and none of them raises a key or a click
-    // in the window. Focus on nothing, or on the title bar control, is WinUI's doing (FocusRestorer.IsParkedByWinUI).
+    // in the window. Focus where WinUI leaves it by itself is not their doing (FocusRestorer.IsParkedByWinUI).
     private bool FocusIsElsewhere() =>
         XamlRoot is { } root &&
         FocusManager.GetFocusedElement(root) is { } focused &&

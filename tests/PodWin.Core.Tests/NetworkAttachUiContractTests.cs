@@ -459,6 +459,10 @@ public sealed class NetworkAttachUiContractTests
             var wait = click.IndexOf("await ", StringComparison.Ordinal);
             // The menu can close and another can open while the dialog is up, so its button is taken first.
             Assert.True(taken > 0 && wait > taken, method);
+            // Delete lets its menu close first. Nothing that a person can do comes before the count is taken.
+            var counted = click.IndexOf("var before = interactions;", StringComparison.Ordinal);
+            var asked = Regex.Match(click, @"await (?!Task\.Yield\(\))").Index;
+            Assert.True(counted > 0 && asked > counted, method);
             Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row, before);", StringComparison.Ordinal) > wait, method);
         }
 
