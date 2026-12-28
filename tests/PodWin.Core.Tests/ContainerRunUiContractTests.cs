@@ -603,6 +603,17 @@ public sealed class ContainerRunUiContractTests
     }
 
     [Fact]
+    public void ResultDialogOpensTheLogAfterItClosedAndNeverAtTheEntryOfAnOlderRun()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
+
+        Assert.Contains("logEntry = flow.Dispatched ? pages.LastRunFailure() : null;", code, StringComparison.Ordinal);
+        Assert.Contains("\"ContainerRunResultViewLogs\"", code, StringComparison.Ordinal);
+        Assert.True(code.IndexOf("await pages.ShowLogsAsync(logEntry);", StringComparison.Ordinal) >
+            code.IndexOf("await ContentDialogPresenter.ShowAsync(", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RunUiThreadRunsInlineOnlyWhenAlreadyOnTheDispatcherThread()
     {
         var dispatcher = SourceTree.Read(@"src\PodWin.App\DispatcherRunUiThread.cs").ReplaceLineEndings("\n");

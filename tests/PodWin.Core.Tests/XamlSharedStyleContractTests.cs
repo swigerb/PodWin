@@ -370,6 +370,7 @@ public sealed class XamlSharedStyleContractTests
                  {
                      "ContainerDetailsDialog",
                      "ImageDetailsDialog",
+                     "LogViewerDialog",
                      "UserGuideDialog",
                      "VolumeDetailsDialog",
                  })
@@ -587,6 +588,7 @@ public sealed class XamlSharedStyleContractTests
     [InlineData("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageHeaders", "ContainerResourceUsageTable")]
     [InlineData("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageHeaders", "ContainerResourceUsageLiveTable")]
     [InlineData("SessionEventsDialog.xaml", "EventColumns", "EventList")]
+    [InlineData("LogViewerDialog.xaml", "LogColumns", "EntryList")]
     public void ATableHasItsLinesAndItsColumnNamesStandOverTheirColumns(string file, string headerName, string listName)
     {
         var document = LoadAppXaml(file);
@@ -628,6 +630,7 @@ public sealed class XamlSharedStyleContractTests
     [Theory]
     [InlineData("ContainerResourceUsageDialog", "UsageColumns", "SnapshotList, LiveList", "PodWinSpaceMedium", 12)]
     [InlineData("SessionEventsDialog", "EventColumns", "EventList", "PodWinSpaceSmall", 8)]
+    [InlineData("LogViewerDialog", "LogColumns", "EntryList", "PodWinSpaceSmall", 8)]
     public void ATableInADialogKeepsItsRowsAsWideAsItsHeadingAndCloseToIt(
         string dialog, string heading, string lists, string bodySpacing, int space)
     {
