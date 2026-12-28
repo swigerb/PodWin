@@ -38,7 +38,7 @@
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+            <StackPanel x:Name="VolumesControlsStack" Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid x:Name="VolumesToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
                       Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.RowDefinitions>

@@ -170,9 +170,15 @@ public sealed class OutcomeRevealTests
         Assert.Equal("ImagesControlsStack", (string?)stack.Attribute(xaml + "Name"));
         foreach (var child in new[] { "ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar" })
             Assert.Contains(stack.Elements(), element => (string?)element.Attribute(xaml + "Name") == child);
-        // Only that page asks. The other pages keep the reveal that they had.
+        // The Volumes page asks too (#391): its result is cut off when the window shrinks after the reveal ran out.
+        var volumes = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "VolumesPage.xaml.cs"));
+        Assert.Contains("VolumesOutcomeBar.ReframesResult = true;", volumes, StringComparison.Ordinal);
+        Assert.Contains("VolumesControlsViewport.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();", volumes, StringComparison.Ordinal);
+        Assert.Contains("VolumesControlsStack.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();", volumes, StringComparison.Ordinal);
+        // Only those pages ask. The other pages keep the reveal that they had.
         foreach (var other in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml.cs", SearchOption.AllDirectories)
                      .Where(path => !path.EndsWith("ImagesPage.xaml.cs", StringComparison.Ordinal) &&
+                                    !path.EndsWith("VolumesPage.xaml.cs", StringComparison.Ordinal) &&
                                     !path.EndsWith("OutcomeBar.xaml.cs", StringComparison.Ordinal)))
             Assert.DoesNotContain("ReframesResult", SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), other)), StringComparison.Ordinal);
     }
