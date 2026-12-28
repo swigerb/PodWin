@@ -3592,6 +3592,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, one per line</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>One argument per line. No shell.</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>This image starts a shell. Run gives it no terminal, so the container stops at once. To keep it running, enter a command: for example, sleep and 300 on separate lines.</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publish one port to this PC only</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Off</value></data>

@@ -1,4 +1,5 @@
 using PodWin.Core;
+using PodWin.Core.Catalog;
 
 namespace PodWin.Presentation;
 
@@ -22,4 +23,7 @@ public sealed record RunFormServices
 
     public IRunFolderPicker? FolderPicker { get; init; }
     public RunPresetCatalog? Presets { get; init; }
+
+    /// <summary>Reads the Safe starters catalog of the package, or gives null when it can't be used.</summary>
+    public Func<CancellationToken, Task<SafeStartersCatalog?>>? LoadStarters { get; init; }
 }

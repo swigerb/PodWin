@@ -45,6 +45,8 @@ public sealed partial class NativeSmokeRuntimeTests
         OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference, OrdinaryContainerRunOutcome.ExitedQuickly,
         OrdinaryContainerRunFailure.None, true, 3, null)]
+    [InlineData(NativeSmokeRuntime.RunShellReference, OrdinaryContainerRunOutcome.ExitedQuickly,
+        OrdinaryContainerRunFailure.None, true, 0, null)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
         OrdinaryContainerRunFailure.NameConflict, false, null, 0x800700B7L)]
     [InlineData(NativeSmokeRuntime.RunCreateFailureReference, OrdinaryContainerRunOutcome.CreateFailed,
@@ -82,6 +84,22 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Matches("^[0-9a-f]{64}$", result.ContainerId!);
         Assert.Equal(exitCode, result.ExitCode);
         Assert.Equal(hresult is null ? (int?)null : unchecked((int)hresult.Value), result.NativeHResult);
+    }
+
+    // The journey proves with this that the arguments arrive exactly as they were typed.
+    [Theory]
+    [InlineData("sleep|300", OrdinaryContainerRunOutcome.Running)]
+    [InlineData("sleep 300", OrdinaryContainerRunOutcome.ExitedQuickly)]
+    [InlineData("sleep|300|", OrdinaryContainerRunOutcome.ExitedQuickly)]
+    public async Task TheShellImageKeepsRunningOnlyWithExactlyTheSuggestedArguments(string typed, OrdinaryContainerRunOutcome expected)
+    {
+        var (_, owner) = RunFixture();
+
+        var result = await owner.RunContainerAsync(new OrdinaryContainerRunPlan(
+            runTarget, NativeSmokeRuntime.RunShellReference, NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunShellReference),
+            "smoke-run", [.. typed.Split('|')], port: null), default);
+
+        Assert.Equal(expected, result.Outcome);
     }
 
     [Theory]
