@@ -219,6 +219,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 if ($script:failResult) { throw 'Injected result failure.' }
             }
             function Invoke-Button {}
+            function Save-DetailsScreenshot([string] $Name) { $script:pictures += $Name }
             # The second trial after a stop has its own test. Here it has to be asked for after the stop trial and no other.
             function Assert-HumanTrialClosesFirstAfterStop { $script:closesFirstChecks++ }
             function Get-ResourceValue([string] $Name) { $Name }
@@ -252,7 +253,12 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:closesFirstChecks = 0
                 $script:failAt = 0
                 $script:failResult = $false
+                $script:pictures = @()
                 Assert-HumanSandboxTrialJourney $case.Scenario
+                $expectedPicture = "human-trial-$($case.Scenario.Substring('HumanTrial'.Length).ToLowerInvariant())-result"
+                if (($script:pictures -join ',') -cne $expectedPicture) {
+                    throw "$($case.Scenario) saved the pictures '$($script:pictures -join ',')', not '$expectedPicture'."
+                }
                 # A trial that finds the slot held answers in its result before any review, so its journey waits for the result
                 # only and then looks that no review is there. The others wait for the review and then for the result.
                 $busy = $case.Scenario -ceq 'HumanTrialBusy'
@@ -494,6 +500,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 }
                 New-Element $Id $Message
             }
+            function Save-DetailsScreenshot([string] $Name) {}
             function Invoke-Button(
                 [string] $Id, [switch] $Prefix, [switch] $Popup) {
                 $script:buttonCalls.Add($Id)
@@ -729,6 +736,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             }
 
             $dialogTolerance = 4.0
+            $script:pictures = @()
+            function Save-DetailsScreenshot([string] $Name) { $script:pictures += $Name }
             $script:probeData = @(
                 @{ Id = 'LinuxRelease'; Name = 'Linux release'; Command = 'cat /etc/os-release' },
                 @{ Id = 'KernelAndArchitecture'; Name = 'Kernel and architecture'; Command = 'uname -a' },
@@ -993,6 +1002,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
 
             Reset-Probes ''
             Assert-HumanSandboxTrialJourney 'HumanTrialProbes'
+            if (($script:pictures -join ',') -cne 'human-trial-probes-result') { throw "The journey saved the pictures '$($script:pictures -join ',')'." }
             if ($script:connected -ne 1) { throw "The journey connected $($script:connected) times." }
             if ($script:reviewCount -ne 2) { throw "The journey opened $($script:reviewCount) reviews, expected 2." }
             if (($script:buttonCalls -join ',') -cne 'CloseButton,CloseButton,PrimaryButton,CloseButton') {
