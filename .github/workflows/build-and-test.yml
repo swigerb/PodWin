@@ -51,6 +51,9 @@ jobs:
       - name: Verify CI artifact retention policy
         if: matrix.architecture == 'x64'
         run: .\tools\Test-CiArtifactRetention.ps1
+      - name: Prove the performance calculation rejects failed runs
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-PerformanceMeasurement.ps1
       - name: Restore NuGet packages cache
         id: nuget_cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

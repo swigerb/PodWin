@@ -136,6 +136,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # It reports only: the draft doesn't wait for it, so a slow or broken measurement can't hold back a release.
+  performance:
+    name: Measure performance
+    needs: validate
+    uses: ./.github/workflows/performance.yml
+    permissions:
+      contents: read
+
   store-upload:
     name: Store multi-architecture upload
     needs: store

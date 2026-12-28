@@ -835,6 +835,23 @@ be on screen, and then says ``FailureCaptureSkipped``. ``-ContainerRun`` holds t
 (``Resume-FailureCapture``) as soon as a scan of the window (``Assert-NoSecretInWindow``, after
 each typing) finds the value in no text of UI Automation. The box shows only bullets, as in the
 captures that a success saves, so a failure after the scan is captured.
+The ``Performance`` workflow measures the Store smoke build on hosted x64 and ARM64 runners:
+the time from the start of the process to the first usable window, the first visit to
+**Images**, and one refresh of 1,000 containers and 1,000 images from the fake runtime. PodWin
+times itself (``NativeSmokeMeasurement.cs``), and only the NativeSmoke build has that code.
+``tools\Measure-Performance.ps1`` starts it 15 times after one launch that isn't counted, and
+reports the median, the fastest and the slowest value in the summary of the run and in the
+``performance-x64`` and ``performance-arm64`` artifacts. A failed run is listed with its reason
+and never gives a time, and with fewer than half of the runs there is no result. The fake runtime
+answers at once, so the refresh shows PodWin's own work and not the time of WSLc. Hosted runners
+vary: compare two builds only by runs of the same day, and look at the spread first. There is no
+limit yet, and the draft release doesn't wait for this workflow. To measure on a PC:
+
+.. code-block:: powershell
+
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 -o artifacts\native-smoke
+    .\tools\Measure-Performance.ps1 -Executable artifacts\native-smoke\PodWin.exe -Architecture x64 -OutputDirectory artifacts\performance
+
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:

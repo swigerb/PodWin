@@ -493,6 +493,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ContentFrame.LayoutUpdated += (_, _) => ReportSmokeState();
         ReportSmokeState();
         NativeSmokeHangRecord.Watch(DispatcherQueue);
+        NativeSmokeMeasurement.Start(new(
+            () => settingsReady && !busy && viewModel.Environment is not null,
+            () => viewModel.Environment?.Sessions ?? [],
+            target => sessionFlyout.ConnectAsync(target),
+            () => connectedSession is not null,
+            page => navigation.NavigateCommand.Execute(page),
+            () => ContentFrame.Content,
+            RefreshAsync,
+            () => Root.XamlRoot));
 #endif
         ApplyNavigationKeyTipPlacement();
         rootFlowDirectionChangedToken = Root.RegisterPropertyChangedCallback(
