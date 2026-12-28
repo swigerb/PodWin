@@ -43,7 +43,7 @@ SANDBOXES FÜR KI-CODING-AGENTEN
 Die Isolation der Sandboxes wurde nicht unabhängig geprüft.
 
 STANDARDMÄSSIG PRIVAT
-PodWin benötigt kein Konto, sendet keine Telemetrie und liest Ihre Container nur, wenn Sie es verlangen, oder solange Sie die Live-Nutzung eingeschaltet lassen. Es schlägt Images nur dann in einer Registry nach, wenn Sie darum bitten und es zuvor erlaubt haben.
+PodWin benötigt kein Konto, sendet keine Telemetrie und liest Ihre Container nur, wenn Sie es verlangen, oder solange Sie die Live-Nutzung eingeschaltet lassen. Es schlägt Images nur dann in einer Registry nach, wenn Sie darum bitten, und nennt die Registry vorher.
 
 Die Diagnoseprotokolle bleiben auf Ihrem PC und enthalten niemals Containerausgaben.
 

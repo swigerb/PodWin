@@ -75,14 +75,16 @@ public sealed class VolumeMutationService
             catch (Exception)
             {
                 Stop(results, plan.Preview, target.Name, index,
-                    VolumeMutationItemStatus.Failed, "Fresh volume inventory could not be verified.");
+                    VolumeMutationItemStatus.Failed, "Fresh volume inventory could not be verified.",
+                    VolumeMutationSkip.NotVerified);
                 break;
             }
 
             if (freshInventory.Session != plan.Session)
             {
                 Stop(results, plan.Preview, target.Name, index,
-                    VolumeMutationItemStatus.Failed, "The exact session changed; volume removal was stopped.");
+                    VolumeMutationItemStatus.Failed, "The exact session changed; volume removal was stopped.",
+                    VolumeMutationSkip.NotVerified);
                 break;
             }
 
@@ -95,14 +97,16 @@ public sealed class VolumeMutationService
             catch (Exception)
             {
                 Stop(results, plan.Preview, target.Name, index,
-                    VolumeMutationItemStatus.Failed, "Fresh volume inventory blocked removal.");
+                    VolumeMutationItemStatus.Failed, "Fresh volume inventory blocked removal.",
+                    WhyBlocked(freshInventory, target.Name));
                 break;
             }
 
             if (!freshPlan.IsExecutable)
             {
                 Stop(results, plan.Preview, target.Name, index,
-                    VolumeMutationItemStatus.Failed, "Fresh volume inventory blocked removal.");
+                    VolumeMutationItemStatus.Failed, "Fresh volume inventory blocked removal.",
+                    WhyBlocked(freshInventory, target.Name));
                 break;
             }
 
@@ -254,6 +258,14 @@ public sealed class VolumeMutationService
         }
     }
 
+    private static VolumeMutationSkip WhyBlocked(VolumeInventory inventory, string volumeName)
+    {
+        var rows = inventory.Items.Where(item => string.Equals(item.Volume.Name, volumeName, StringComparison.Ordinal)).ToArray();
+        return rows.Length == 0 ? VolumeMutationSkip.Gone
+            : rows.Any(row => row.ReferencingContainerCount > 0) ? VolumeMutationSkip.InUse
+            : VolumeMutationSkip.NotVerified;
+    }
+
     private static void AddNotAttempted(
         List<VolumeMutationItemResult> results,
         IReadOnlyList<VolumeMutationPreviewItem> preview,
@@ -270,9 +282,10 @@ public sealed class VolumeMutationService
         string volumeName,
         int index,
         VolumeMutationItemStatus status,
-        string message)
+        string message,
+        VolumeMutationSkip? skip = null)
     {
-        results.Add(new(volumeName, status, message));
+        results.Add(new(volumeName, status, message, skip));
         AddNotAttempted(results, preview, index + 1);
     }
 }

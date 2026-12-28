@@ -43,7 +43,7 @@ BACS À SABLE POUR AGENTS DE CODAGE IA
 L’isolement des bacs à sable n’a pas été vérifié de manière indépendante.
 
 CONFIDENTIALITÉ PAR DÉFAUT
-PodWin ne demande aucun compte, n’envoie aucune télémétrie et ne lit vos conteneurs que lorsque vous le demandez ou tant que vous gardez l’utilisation en temps réel activée. Il ne consulte un registre que si vous le demandez et l’autorisez.
+PodWin ne demande aucun compte, n’envoie aucune télémétrie et ne lit vos conteneurs que lorsque vous le demandez ou tant que vous gardez l’utilisation en temps réel activée. Il ne consulte un registre que si vous le demandez, après vous avoir indiqué lequel.
 
 Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
 

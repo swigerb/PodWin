@@ -180,7 +180,7 @@ internal sealed partial class NativeSmokeRuntime(
     RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false, bool pullAndRun = false,
     string? containerCopyRoot = null, bool sessionSwitchConnectFailure = false,
     bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false,
-    bool storageInsights = false, bool listing = false)
+    bool storageInsights = false, bool listing = false, bool cleanup = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -665,6 +665,10 @@ internal sealed partial class NativeSmokeRuntime(
                 !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 1)
             throw new ArgumentException(
                 "The listing native smoke scenario runs alone, or with a language.", nameof(arguments));
+        var cleanupScenario = arguments.Contains(CleanupArgument, StringComparer.Ordinal);
+        if (cleanupScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The cleanup native smoke scenario runs alone.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -720,7 +724,7 @@ internal sealed partial class NativeSmokeRuntime(
             sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
             containerShell: containerShellScenario, ownedSessionLaunch: succeed, storageInsights: storageInsightsScenario,
             imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal),
-            listing: listingScenario);
+            listing: listingScenario, cleanup: cleanupScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1322,6 +1326,11 @@ internal sealed partial class NativeSmokeRuntime(
             return Task.FromResult(new CommandResult(0,
                 $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"{{ServerVersionReported}}","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
+        }
+        if (cleanupMode && CleanupCommand(arguments) is { } cleaned)
+        {
+            Changed?.Invoke();
+            return Task.FromResult(cleaned);
         }
         // The listing scenario answers every read of the session that PodWin made from its own table of one believable PC.
         if (listingMode && ListingRead(arguments) is { } listed)

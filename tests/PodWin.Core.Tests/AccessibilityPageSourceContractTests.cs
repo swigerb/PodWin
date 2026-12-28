@@ -60,6 +60,8 @@ public sealed class AccessibilityPageSourceContractTests
         ("EnvironmentPage", "CopyDiagnosticsButton", "EnvironmentCopyDiagnosticsButton",
             "EnvironmentCopyDiagnosticsButton", "EnvironmentCopyDiagnosticsButton.AutomationProperties.Name",
             "EnvironmentCopyDiagnosticsButton.AccessKey", null, null),
+        ("EnvironmentPage", null, "EnvironmentCleanUp", "EnvironmentCleanUp",
+            "EnvironmentCleanUp.AutomationProperties.Name", null, null, null),
         ("EnvironmentPage", "EnvironmentDiscoverButton", "EnvironmentDiscoverButton", "",
             "DiscoveryNoticeDiscover", null, null, null),
         ("EnvironmentPage", "EnvironmentSessionConnectButton",

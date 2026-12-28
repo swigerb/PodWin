@@ -219,6 +219,8 @@ Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organiz
 Drives "Pull & run" against the owned-session fixture (launch argument --native-smoke-pull-and-run, which runs alone and takes no -Language, -RightToLeft or -UnknownArchitecture). It creates and connects the PodWin-owned session and checks, on the Images page, that Pull & run and Pull only are offered only for a starter that keeps running, and Review pull only for any other starter and for a typed reference; that the review of Pull only has no second step; that declining the review of step 1 pulls nothing; and that declining the form of step 2, or declining its review, keeps the image and creates nothing. Nine synthetic starters then end in their own ways: one runs and shows its link, one exits at once, one is created and cannot start, one has its ID changed before the run, one cannot be pulled, one has a pull that ends without an answer, one is pulled but is not in the list, one is pulled and its list cannot be read, and PostgreSQL needs a password that the harness types with the keyboard. Each launch must end in one banner that names what happened to the image and to the container. The exact fake trace is the oracle: owned:image-pull, owned:image-pull-fail and owned:image-pull-unknown count the pulls, and owned:run-create and owned:run-start must stay as they were for every exit before the second confirmation. The port 8080 is in use on the fixture's PC, so the forms move to 8081 and say so. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and not overlap. Run it once at 100 percent text, once with -ExpectTextScale 2, and once with -ExpectHighContrast. It rejects -Maximize. Fake-only.
 .PARAMETER ImageLoad
 Drives the dark Load archive journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). One dialog with the steps of the load: the file, the check and the facts with the consent. It declines the dialog at its first step (nothing is read), checks a synthetic archive and cancels at the facts (the file is read and the space measured once and the file is let go of), and shows a refusal with Choose another file, an archive for another architecture (Load stays on), an archive that does not fit on the drive (the reason is the one line above the buttons and Load is off), and Stop while the file is read followed by a second check. The first button of a step is off for the double-click time of Windows after the step changed, so the journey waits for Load and reads it off only after the hold. Then it loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), and requires the exact outcome text each time, one owned:image-load-cleanup per dispatched load, and one automatic inventory read per settled load. It shows the facts of an archive with a tag that the list has, and a load whose automatic read fails, with Refresh inventory that never loads again. The journey runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale, where every name that it looks for is the transformed text. Fake-only.
+.PARAMETER Cleanup
+Launches --native-smoke-cleanup, a fixture with one session that has something unused of every kind, and drives Clean up… on the Environment page. It requires that nothing is selected at first, that an image with two names can't be selected and says why, that volumes have their own warning and no Select all, and that Cancel removes nothing. It then selects two containers, two images and a volume, and requires a review with every exact item and the focus on Cancel. The fake lets one container run after the first removal and refuses one image, so the results must say removed, skipped and refused, and the exact fake trace must hold the four removals that were due and no other. It runs alone and rejects -Language, -RightToLeft and -UnknownArchitecture. Fake-only.
 .PARAMETER ImageTag
 Drives the Add a local tag journey against the owned-session fixture (--native-smoke-image-tag, which runs alone). It opens the dialog from the More button of the smoke image, and requires the review with the exact image, the exact name and the session, with Cancel in focus. The first button of the review is off for the double-click time of Windows after the step changed and then comes on: the journey looks at it right after the click and says so with a NOTE when the PC is too slow to see it. Cancel, Back, and Enter (in the name box it reviews, in the review it presses Cancel) add nothing (the exact trace of owned:image-tag stays). A name that another image has is refused beside the field with the short ID of that image; the image that has the name already reports Already tagged; a free name is added, one list read follows, and the list shows it. Docker reads docker.io/library/nginx:mine as nginx:mine, so the journey types the long spellings of a name that another image has (refused), of one that this image has (Already tagged) and of a free one (added), and requires that the review names the listed name, says so in one line, and that exactly that name goes out and appears in the list. A list that changed after the review sends nothing, and a tag whose check fails is reported as unknown and never repeated. It runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale. Fake-only.
 .PARAMETER Volumes
@@ -424,6 +426,7 @@ param(
     [switch] $SandboxDestinations,
     [switch] $RetainedStorage,
     [switch] $StorageInsights,
+    [switch] $Cleanup,
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
     [switch] $AgentOperationConsent,
@@ -538,6 +541,14 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
             if ($BoundParameters.ContainsKey($option)) {
                 throw ("Invalid native smoke scenario combination: -StorageInsights -{0}." -f $option)
+            }
+        }
+    }
+    # The same holds for --native-smoke-cleanup.
+    if ($boundScenarios -contains 'Cleanup') {
+        foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -Cleanup -{0}." -f $option)
             }
         }
     }
@@ -841,6 +852,7 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.Environment.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.StorageInsights.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.Cleanup.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.RetainedBatch.ps1')
 
@@ -1437,6 +1449,7 @@ try {
     if ($AgentOperationConsent) { $startInfo.Arguments = '--native-smoke-agent-operation-consent' }
     if ($RetainedStorage) { $startInfo.Arguments = '--native-smoke-retained-sandbox-storage' }
     if ($StorageInsights) { $startInfo.Arguments = '--native-smoke-storage-insights' }
+    if ($Cleanup) { $startInfo.Arguments = '--native-smoke-cleanup' }
     if ($OwnedStartFailure) { $startInfo.Arguments = '--native-smoke-owned-start-failure' }
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
@@ -1709,6 +1722,12 @@ try {
     if ($Volumes) {
         $phase = 'read-only volume inventory and details'
         Assert-VolumesJourney
+        return
+    }
+
+    if ($Cleanup) {
+        $phase = 'cleanup of unused containers, images and volumes'
+        Assert-CleanupJourney
         return
     }
 

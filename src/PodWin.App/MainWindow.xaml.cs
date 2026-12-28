@@ -208,6 +208,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             DeleteVolumeAsync = DeleteVolumeAsync,
             CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
+            CleanUpAsync = CleanUpAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
@@ -1422,6 +1423,34 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     connection.RemoveImagesAsync(session, plan, context, cancellation),
                 cancellation => ReadResultInventoryAsync(session, () => connectedSession == session, cancellation),
                 token);
+        });
+
+    // The dialog runs inside one operation, so nothing else changes the session while it checks and removes.
+    private Task CleanUpAsync(XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            if (connectedSession is not { } session)
+                throw new InvalidOperationException();
+            var resources = VolumeCapabilityContext();
+            var model = new CleanupViewModel(
+                strings, new ConnectionCleanupPort(connection, session, ContainerCapabilityContext(), resources), session,
+                pages.AgentSandboxes.ReadContainerIdsAsync,
+                failure => OperationErrorBoundary.OperationFailureNotice(failure, strings).Message, DoubleClickGuard.Create());
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => new CleanupDialog(model, strings), prepare: null, token,
+                kind: ContentDialogPresentationKind.Consent);
+            if (!model.MayHaveChanged || connectedSession != session)
+                return;
+            // The results were in the dialog. A read that fails here marks its own list as out of date.
+            await TryReadResultInventoryAsync(session, () => connectedSession == session, token);
+            try
+            {
+                if (connectedSession == session)
+                    await ReadVolumesAsync(session, token);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+            }
         });
 
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(

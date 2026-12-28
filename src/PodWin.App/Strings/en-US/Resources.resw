@@ -4026,4 +4026,52 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} refused the request, or it has a problem. The image may also be private or removed. Try again later.</value></data>
   <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} sent an answer that PodWin can't use. Try again later.</value></data>
   <data name="SessionNeedPullTitle" xml:space="preserve"><value>Pull unavailable</value></data>
+  <data name="EnvironmentCleanUp.Content" xml:space="preserve"><value>Clean up…</value></data>
+  <data name="EnvironmentCleanUp.AutomationProperties.Name" xml:space="preserve"><value>Clean up… unused containers, images and volumes</value></data>
+  <data name="CleanupDialog.Title" xml:space="preserve"><value>Clean up</value></data>
+  <data name="CleanupCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CleanupClose" xml:space="preserve"><value>Close</value></data>
+  <data name="CleanupStop" xml:space="preserve"><value>Stop</value><comment>Button that ends the cleanup after the item that is removed now.</comment></data>
+  <data name="CleanupBack" xml:space="preserve"><value>Back</value></data>
+  <data name="CleanupReview" xml:space="preserve"><value>Review…</value></data>
+  <data name="CleanupRemove" xml:space="preserve"><value>Remove {0} items</value><comment>{0} is the number of items, two or more.</comment></data>
+  <data name="CleanupRemoveOne" xml:space="preserve"><value>Remove 1 item</value></data>
+  <data name="CleanupScroll.AutomationProperties.Name" xml:space="preserve"><value>Cleanup</value></data>
+  <data name="CleanupProgress.AutomationProperties.Name" xml:space="preserve"><value>Progress of the cleanup</value></data>
+  <data name="CleanupReading" xml:space="preserve"><value>Reading what nothing uses…</value></data>
+  <data name="CleanupIntro" xml:space="preserve"><value>Nothing in the session {0} uses these items. Select the ones to remove.</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupContainers" xml:space="preserve"><value>Stopped containers</value></data>
+  <data name="CleanupContainersNote" xml:space="preserve"><value>Removing a container deletes the files that were written inside it. Its volumes stay.</value></data>
+  <data name="CleanupContainersNone" xml:space="preserve"><value>There are no stopped containers.</value></data>
+  <data name="CleanupImages" xml:space="preserve"><value>Unused images</value></data>
+  <data name="CleanupImagesNote" xml:space="preserve"><value>Images share layers, so PodWin can't say how much space you get back. A stopped container still uses its image, so that image isn't listed.</value></data>
+  <data name="CleanupImagesNone" xml:space="preserve"><value>There are no unused images.</value></data>
+  <data name="CleanupVolumes" xml:space="preserve"><value>Unused volumes</value></data>
+  <data name="CleanupVolumesWarning.Text" xml:space="preserve"><value>A volume holds data, such as the files of a database. Removing a volume deletes its data for good.</value></data>
+  <data name="CleanupVolumesNone" xml:space="preserve"><value>There are no unused volumes.</value></data>
+  <data name="CleanupListFailed" xml:space="preserve"><value>PodWin couldn't read this list, so it can't say whether anything is unused.</value></data>
+  <data name="CleanupListUsageUnknown" xml:space="preserve"><value>PodWin couldn't tell which of these items are in use, so it doesn't offer any of them.</value></data>
+  <data name="CleanupSelectAll.Content" xml:space="preserve"><value>Select all</value></data>
+  <data name="CleanupSelectAllName" xml:space="preserve"><value>Select all: {0}</value><comment>Accessible name of the Select all button of a list. {0} is the title of the list. Keep the visible label at the start.</comment></data>
+  <data name="CleanupNoName" xml:space="preserve"><value>Image without a name ({0})</value><comment>{0} is the short ID of the image.</comment></data>
+  <data name="CleanupDetailImage" xml:space="preserve"><value>Image: {0}</value><comment>{0} is the image of a container.</comment></data>
+  <data name="CleanupDetailDriver" xml:space="preserve"><value>Driver: {0}</value><comment>{0} is the driver of a volume.</comment></data>
+  <data name="CleanupSize" xml:space="preserve"><value>Size: {0}</value><comment>{0} is a size such as 187 MB.</comment></data>
+  <data name="CleanupSizeUnknown" xml:space="preserve"><value>Size: unknown</value></data>
+  <data name="CleanupSeveralNames" xml:space="preserve"><value>This image has more than one name. Remove it on the Images page.</value></data>
+  <data name="CleanupSelected" xml:space="preserve"><value>Selected: {0}</value></data>
+  <data name="CleanupReviewText" xml:space="preserve"><value>PodWin removes exactly these items from the session {0}. You can't undo this.</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupReviewNote.Text" xml:space="preserve"><value>Right before each removal, PodWin checks the item again. It skips an item that is in use by then, and it never uses force.</value></data>
+  <data name="CleanupRemoving" xml:space="preserve"><value>Removing item {0} of {1}…</value><comment>{0} is the place of the item, {1} the number of items.</comment></data>
+  <data name="CleanupStopping" xml:space="preserve"><value>Stopping after this item…</value></data>
+  <data name="CleanupSummary" xml:space="preserve"><value>Removed: {0}. Not removed: {1}. Unknown: {2}.</value><comment>{0}, {1} and {2} are numbers of items.</comment></data>
+  <data name="CleanupOutcomeRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="CleanupOutcomeInUse" xml:space="preserve"><value>Skipped, because it is in use now.</value></data>
+  <data name="CleanupOutcomeAlreadyGone" xml:space="preserve"><value>Skipped, because it was already gone.</value></data>
+  <data name="CleanupOutcomeChanged" xml:space="preserve"><value>Skipped, because its name changed after the review.</value></data>
+  <data name="CleanupOutcomeNotChecked" xml:space="preserve"><value>Not removed, because PodWin couldn't check it right before.</value></data>
+  <data name="CleanupOutcomeFailed" xml:space="preserve"><value>WSLc refused to remove it. The log has the reason.</value></data>
+  <data name="CleanupOutcomeUnknown" xml:space="preserve"><value>PodWin couldn't confirm whether it was removed. Check the list.</value></data>
+  <data name="CleanupOutcomeNotAttempted" xml:space="preserve"><value>Not removed, because you stopped the cleanup.</value></data>
+  <data name="CleanupDiskNote.Text" xml:space="preserve"><value>The disk file of the session on this PC may not get smaller. Containers and images that you add later use the free space inside it.</value></data>
 </root>
