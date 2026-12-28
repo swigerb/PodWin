@@ -38,6 +38,9 @@ public enum OrdinaryContainerRunFailure
     SettingsRefused
 }
 
+/// <summary>What the Run was doing when it failed.</summary>
+public enum OrdinaryContainerRunStep { ListImages, Create, ReadId, Start, Observe }
+
 public sealed record OrdinaryContainerRunResult(
     OrdinaryContainerRunOutcome Outcome,
     OrdinaryContainerRunFailure Failure,
@@ -47,6 +50,9 @@ public sealed record OrdinaryContainerRunResult(
 {
     /// <summary>What WSLc said about the failure, without private parts (<see cref="WslcErrorText"/>), or nothing.</summary>
     public string? WslcMessage { get; init; }
+
+    /// <summary>The step that failed with an error, or nothing when no step did.</summary>
+    public OrdinaryContainerRunStep? FailedStep { get; init; }
 }
 
 public enum OrdinaryRunQualification
@@ -206,7 +212,8 @@ public static class OrdinaryContainerRunExecutor
             return Result(
                 OrdinaryContainerRunOutcome.Refused,
                 OrdinaryContainerRunFailure.Unclassified,
-                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                failedStep: OrdinaryContainerRunStep.ListImages);
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -247,14 +254,16 @@ public static class OrdinaryContainerRunExecutor
                 },
                 exception.Failure,
                 nativeHResult: exception.HResult == OrdinaryRunFailureCodes.NoCode ? null : exception.HResult,
-                wslcMessage: WslcMessageOf(exception, errors));
+                wslcMessage: WslcMessageOf(exception, errors),
+                failedStep: OrdinaryContainerRunStep.Create);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return Result(
                 OrdinaryContainerRunOutcome.Unknown,
                 OrdinaryContainerRunFailure.Unclassified,
-                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                failedStep: OrdinaryContainerRunStep.Create);
         }
 
         using (container)
@@ -269,7 +278,8 @@ public static class OrdinaryContainerRunExecutor
                 return Result(
                     OrdinaryContainerRunOutcome.Unknown,
                     OrdinaryContainerRunFailure.Unclassified,
-                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                    failedStep: OrdinaryContainerRunStep.ReadId);
             }
 
             try
@@ -283,12 +293,14 @@ public static class OrdinaryContainerRunExecutor
                         OrdinaryContainerRunOutcome.Unknown,
                         OrdinaryContainerRunFailure.SessionLost,
                         containerId,
-                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors))
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                        failedStep: OrdinaryContainerRunStep.Start)
                     : Result(
                         OrdinaryContainerRunOutcome.CreatedStartFailed,
                         exception.Failure,
                         containerId,
-                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                        failedStep: OrdinaryContainerRunStep.Start);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -296,7 +308,8 @@ public static class OrdinaryContainerRunExecutor
                     OrdinaryContainerRunOutcome.Unknown,
                     OrdinaryContainerRunFailure.Unclassified,
                     containerId,
-                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                    nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                    failedStep: OrdinaryContainerRunStep.Start);
             }
 
             var started = timeProvider.GetTimestamp();
@@ -323,7 +336,8 @@ public static class OrdinaryContainerRunExecutor
                         OrdinaryContainerRunOutcome.Unknown,
                         OrdinaryContainerRunFailure.Unclassified,
                         containerId,
-                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors));
+                        nativeHResult: exception.HResult, wslcMessage: WslcMessageOf(exception, errors),
+                        failedStep: OrdinaryContainerRunStep.Observe);
                 }
 
                 if (observation.State == OrdinaryNativeState.Exited)
@@ -397,6 +411,7 @@ public static class OrdinaryContainerRunExecutor
         string? containerId = null,
         int? exitCode = null,
         int? nativeHResult = null,
-        string? wslcMessage = null) =>
-        new(outcome, failure, containerId, exitCode, nativeHResult) { WslcMessage = wslcMessage };
+        string? wslcMessage = null,
+        OrdinaryContainerRunStep? failedStep = null) =>
+        new(outcome, failure, containerId, exitCode, nativeHResult) { WslcMessage = wslcMessage, FailedStep = failedStep };
 }

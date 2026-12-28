@@ -1707,7 +1707,7 @@ internal sealed partial class NativeSmokeRuntime(
         RunShellReference
     ];
 
-    private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
+    private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost, int ExitCode = 3);
 
     internal int ContainerRunCreates => Volatile.Read(ref containerRunCreates);
 
@@ -1900,7 +1900,7 @@ internal sealed partial class NativeSmokeRuntime(
                 node["Config"]!["Image"] = row.Image;
                 node["State"]!["Status"] = row.State;
                 node["State"]!["Running"] = row.State == "running";
-                node["State"]!["ExitCode"] = row.State == "exited" ? 3 : 0;
+                node["State"]!["ExitCode"] = row.State == "exited" ? row.ExitCode : 0;
                 node["Ports"] = row.Port is { } port
                     ? new JsonObject
                     {
@@ -1957,7 +1957,10 @@ internal sealed partial class NativeSmokeRuntime(
                     reference == RunWildcardReference ? "0.0.0.0" : "127.0.0.1");
             if (reference == RunCreateLeftoverReference)
                 throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
-            return new RunContainer(fixture, reference, id, spec.Command);
+            // The first process that SdkOrdinaryContainerSettings sends. The command line route opens its container with one.
+            var hasFirstProcess = spec.Route == OrdinaryRunRoute.Cli || !spec.Command.IsDefaultOrEmpty ||
+                !spec.Environment.IsDefaultOrEmpty || spec.WorkingDirectory.Length > 0;
+            return new RunContainer(fixture, reference, id, spec.Command, hasFirstProcess);
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
@@ -1966,7 +1969,7 @@ internal sealed partial class NativeSmokeRuntime(
     }
 
     private sealed class RunContainer(
-        NativeSmokeRuntime fixture, string reference, string id, ImmutableArray<string> command)
+        NativeSmokeRuntime fixture, string reference, string id, ImmutableArray<string> command, bool hasFirstProcess)
         : IOrdinaryRunNativeContainer
     {
         private readonly bool endsAtOnce = reference == RunShellReference && command is not ["sleep", "300"];
@@ -1992,17 +1995,19 @@ internal sealed partial class NativeSmokeRuntime(
                 fixture.runRows[id] = fixture.runRows[id] with
                 {
                     State = endsAtOnce || reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
-                        ? "exited" : "running"
+                        ? "exited" : "running",
+                    ExitCode = endsAtOnce ? 0 : 3
                 };
                 if (reference == RunRefreshFailedReference)
                     fixture.failingRead = "owned:containers";
             }
         }
 
+        // Like the SDK, it gives no exit code for a container without a first process. Only the inspect has that one.
         public OrdinaryNativeObservation Observe() =>
-            endsAtOnce ? new(OrdinaryNativeState.Exited, 0)
+            endsAtOnce ? new(OrdinaryNativeState.Exited, hasFirstProcess ? 0 : null)
             : reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
-                ? new(OrdinaryNativeState.Exited, 3)
+                ? new(OrdinaryNativeState.Exited, hasFirstProcess ? 3 : null)
                 : new(OrdinaryNativeState.Running, null);
 
         public void Dispose()

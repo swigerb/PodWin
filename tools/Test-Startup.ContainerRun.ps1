@@ -170,6 +170,22 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
 # What the fake WSLc says about a Run that it can't create or start (NativeSmokeRuntime.RunWslcText).
 function Get-ContainerRunWslcText { "Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90" }
 
+# The exit code, the failed step and the error code are in the result exactly when the scenario has them.
+function Assert-ContainerRunFacts($Scenario, [string] $Text) {
+    $step = if ($Scenario['Step']) { Get-ResourceValue "LogStep$($Scenario['Step'])" }
+    foreach ($fact in @(
+        @('ContainerRunOutcomeExitedQuicklyCodeMessage', $Scenario['ExitCode']),
+        @('ContainerRunOutcomeFailedStep', $step),
+        @('ContainerRunOutcomeErrorCode', $Scenario['Code'])
+    )) {
+        $format = Get-ResourceValue $fact[0]
+        if ($null -ne $fact[1]) {
+            if (-not $Text.Contains($format -f $fact[1])) { throw "The $($Scenario.Name) outcome lacked $($fact[0]) with $($fact[1])." }
+        }
+        elseif ($Text.Contains(($format -split '\{0\}')[0])) { throw "The $($Scenario.Name) outcome had $($fact[0])." }
+    }
+}
+
 # The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
 # the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
@@ -189,6 +205,7 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
+    Assert-ContainerRunFacts $Scenario $text
     # The title of a failed create or start, or of a lost session, comes with the words of WSLc, whole. No other result has them.
     $failed = @('ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreatedStartFailedTitle',
         'ContainerRunOutcomeUnknownTitle' | Where-Object { $Scenario.Texts -ccontains $_ }).Count -gt 0
@@ -882,30 +899,30 @@ function Assert-ContainerRun {
            Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'wildcard bind'; Image = "${prefix}run-wildcard:fixture"; Id = $true; Link = $false; Port = 8081
            Texts = 'ContainerRunOutcomeRunningTitle' },
-        @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
+        @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false; ExitCode = 3
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
-        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false
+        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; ExitCode = 0
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle', 'ContainerRunOutcomeExitedQuicklyZeroReason' },
         # The fixture keeps running only when it gets exactly these arguments.
         @{ Name = 'shell image with arguments'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; Arguments = 'sleep', '300'
            Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
-        @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
+        @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x800700B7'
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
-        @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false
+        @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false; Step = 'Start'; Code = '0x80072740'
            Texts = 'ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage' },
-        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $true; Link = $false
+        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $true; Link = $false; Step = 'Start'; Code = '0x800706BA'
            Texts = 'ContainerRunOutcomeUnknownTitle', 'ContainerRunOutcomeUnknownMessage' },
-        @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false
+        @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false; Step = 'ListImages'; Code = '0x80131620'
            Texts = 'ContainerRunOutcomeRefusedTitle', 'ContainerRunOutcomeRefusedUnclassifiedMessage' },
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' },
         @{ Name = 'failed refresh'; Image = "${prefix}run-refresh-failed:fixture"; Id = $true; Link = $false; RefreshFails = $true
            Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' },
-        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false
+        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNone' },
-        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; View = $true
+        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'; View = $true
            Texts = 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreateReportedErrorMessage', 'ContainerRunOutcomeTraceNew', 'ContainerRunResultViewInContainers' },
-        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Unread = $true
+        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'; Unread = $true
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNotRead' }
     )
     Connect-ContainerRunOwnedSession

@@ -8018,6 +8018,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin hat die Verbindung zum Vorgang verloren. Prüfen Sie Container, bevor Sie eine weitere Aktion versuchen.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container-ID: {0}.</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Ansicht in Containern</value></data>
+  <data name="ContainerRunOutcomeFailedStep" xml:space="preserve"><value>Fehlgeschlagener Schritt: {0}.</value><comment>{0} is one of the LogStep texts, as in the log viewer.</comment></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Fehlercode: {0}.</value></data>
   <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>WSLc meldet: {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Exitcode 0 bedeutet, dass der Befehl ohne Fehler beendet wurde. Ein Image, das eine Shell startet, wird sofort beendet, weil die Ausführung kein Terminal bereitstellt.</value></data>

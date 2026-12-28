@@ -56,7 +56,11 @@ public static class ContainerRunOutcomePresenter
             message = string.Concat(message, " ", strings.GetString(reasonKey));
         else if (ReasonKey(result) is { } resultReasonKey)
             message = string.Concat(message, " ", strings.GetString(resultReasonKey));
-        else if (ShowsCode(result))
+        // The step and the number stay beside a cause that PodWin can name, so that a report has all that WSLc gave.
+        if (result.FailedStep is { } step)
+            message = string.Concat(message, " ", string.Format(
+                CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeFailedStep"), strings.GetString(StepKey(step))));
+        if (result.NativeHResult < 0)
             message = string.Concat(message, " ", string.Format(
                 CultureInfo.CurrentCulture, strings.GetString("ContainerRunOutcomeErrorCode"),
                 string.Create(CultureInfo.InvariantCulture, $"0x{result.NativeHResult:X8}")));
@@ -97,11 +101,16 @@ public static class ContainerRunOutcomePresenter
         _ => null
     };
 
-    // The number is for a cause that PodWin can't name.
-    private static bool ShowsCode(OrdinaryContainerRunResult result) =>
-        result.NativeHResult < 0 &&
-        result.Failure is (OrdinaryContainerRunFailure.Unclassified or OrdinaryContainerRunFailure.SettingsRefused
-            or OrdinaryContainerRunFailure.SessionLost);
+    // The names of the steps in the log viewer, so that the result and its log entry say the same.
+    private static string StepKey(OrdinaryContainerRunStep step) => step switch
+    {
+        OrdinaryContainerRunStep.ListImages => "LogStepListImages",
+        OrdinaryContainerRunStep.Create => "LogStepCreate",
+        OrdinaryContainerRunStep.ReadId => "LogStepReadId",
+        OrdinaryContainerRunStep.Start => "LogStepStart",
+        OrdinaryContainerRunStep.Observe => "LogStepObserve",
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "Unknown step of a Run.")
+    };
 
     private static string RefusedMessageKey(OrdinaryContainerRunFailure failure) => failure switch
     {

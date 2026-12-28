@@ -209,7 +209,11 @@ public sealed class ContainerRunFailureTests : IDisposable
         {
         }
 
-        Assert.Equal(unclassified with { WslcMessage = NativeSmokeRuntime.ShownRunWslcText(reference) }, result);
+        Assert.Equal(unclassified with
+        {
+            WslcMessage = NativeSmokeRuntime.ShownRunWslcText(reference),
+            FailedStep = OrdinaryContainerRunStep.Create
+        }, result);
         Assert.Equal(expected, ContainerRunTrace.Of(result, name, before, after).State);
     }
 
@@ -217,12 +221,16 @@ public sealed class ContainerRunFailureTests : IDisposable
     public async Task AProvenNameConflictSaysThatNothingWasCreatedAndLeadsToTheContainerThatHasTheName()
     {
         var conflict = new OrdinaryContainerRunResult(OrdinaryContainerRunOutcome.CreateFailed,
-            OrdinaryRunFailureCodes.OnCreate(unchecked((int)0x800700B7)), null, null, unchecked((int)0x800700B7));
+            OrdinaryRunFailureCodes.OnCreate(unchecked((int)0x800700B7)), null, null, unchecked((int)0x800700B7))
+        {
+            FailedStep = OrdinaryContainerRunStep.Create
+        };
         var (flow, _, _) = await RunFlowAsync(conflict, [Container("c-old")], [Container("c-old")]);
 
         var report = ContainerRunOutcomePresenter.Report(LocalizationTests.English, flow.Result!, flow.Trace);
 
-        Assert.Equal(T("ContainerRunOutcomeCreateNameConflictMessage"), report.Detail);
+        Assert.Equal(T("ContainerRunOutcomeCreateNameConflictMessage") +
+            " Step that failed: Create the container. Error code: 0x800700B7.", report.Detail);
         Assert.False(report.MayHaveChanged);
         Assert.Equal("c-old", flow.Trace.Container?.Id);
     }
@@ -251,9 +259,66 @@ public sealed class ContainerRunFailureTests : IDisposable
             OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "c1", 3, null));
 
         Assert.Contains(T("ContainerRunOutcomeStartPortConflictReason"), port.Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain("0x", port.Detail, StringComparison.Ordinal);
+        Assert.Contains("Error code: 0x80072740.", port.Detail, StringComparison.Ordinal);
         Assert.Contains(T("ContainerRunOutcomeExitedQuicklyZeroReason"), clean.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain(T("ContainerRunOutcomeExitedQuicklyZeroReason"), failed.Detail, StringComparison.Ordinal);
+    }
+
+    // The SDK gives no exit code for a container without a first process, such as alpine with no arguments. Its inspect does.
+    [Theory]
+    [InlineData(null, "exited", 0, 0)]
+    [InlineData(null, "exited", 3, 3)]
+    [InlineData(null, "running", 0, null)]
+    [InlineData(null, "created", 0, null)]
+    [InlineData(null, "none", 0, null)]
+    [InlineData(null, "fails", 0, null)]
+    [InlineData(5, "exited", 0, 5)]
+    public async Task AnExitCodeThatTheRunDoesNotHaveComesFromTheInspect(int? known, string status, int inspected, int? expected)
+    {
+        var inspects = 0;
+        var (flow, _, _) = await RunFlowAsync(
+            new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "c-new", known, null),
+            [], [Container("c-new")], id =>
+            {
+                inspects++;
+                Assert.Equal("c-new", id);
+                return status switch
+                {
+                    "none" => null,
+                    "fails" => throw new IOException("private read text"),
+                    _ => ContainerRunFlowTests.Inspect("127.0.0.1", status, inspected)
+                };
+            });
+
+        Assert.Equal(expected, flow.Result!.ExitCode);
+        Assert.Equal(OrdinaryContainerRunOutcome.ExitedQuickly, flow.Result.Outcome);
+        Assert.Equal(known is null ? 1 : 0, inspects);
+        var detail = ContainerRunOutcomePresenter.Report(LocalizationTests.English, flow.Result, flow.Trace).Detail;
+        Assert.Equal(expected is not null, detail.Contains($"with exit code {expected}.", StringComparison.Ordinal));
+        Assert.Equal(expected == 0, detail.Contains(T("ContainerRunOutcomeExitedQuicklyZeroReason"), StringComparison.Ordinal));
+    }
+
+    // The fixture of the journey has to leave the code out where the SDK does, or the journey can't see that PodWin lost it.
+    [Theory]
+    [InlineData(NativeSmokeRuntime.RunShellReference, "", null, 0)]
+    [InlineData(NativeSmokeRuntime.RunShellReference, "true", 0, 0)]
+    [InlineData(NativeSmokeRuntime.RunQuickExitReference, "", null, 3)]
+    public async Task TheFixtureGivesAnExitCodeOnlyWhereTheSdkDoes(string reference, string argument, int? given, int inspected)
+    {
+        var fake = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed, containerRun: true);
+        fake.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var target = new RuntimeSession(70, "PodWin");
+        ImmutableArray<string> command = argument.Length == 0 ? [] : [argument];
+        var plan = new OrdinaryContainerRunPlan(
+            target, reference, NativeSmokeRuntime.RunImageId(reference), name, command, port: null);
+
+        var result = await ((IContainerRunOwner)owner).RunContainerAsync(plan, default);
+        var inspect = await new WslcClient(fake).InspectContainerAsync(target, result.ContainerId!, default);
+
+        Assert.Equal(given, result.ExitCode);
+        Assert.Equal(inspected, inspect.State.ExitCode);
     }
 
     [Fact]
@@ -384,16 +449,19 @@ public sealed class ContainerRunFailureTests : IDisposable
             "ContainerRunOutcomeMayBeCreatedTitle", "ContainerRunOutcomeCreateReportedErrorMessage", "ContainerRunOutcomeTraceNew",
             "ContainerRunOutcomeTraceOlder", "ContainerRunOutcomeTraceNone", "ContainerRunOutcomeTraceNotRead",
             "ContainerRunOutcomeStartPortConflictReason", "ContainerRunOutcomeExitedQuicklyZeroReason",
-            "ContainerRunResultViewInContainers", "ContainerRunErrorNameInUse", "ContainerRunOutcomeWslcSaid"
+            "ContainerRunResultViewInContainers", "ContainerRunErrorNameInUse", "ContainerRunOutcomeWslcSaid",
+            "ContainerRunOutcomeFailedStep"
         ];
 
         Assert.All(keys, key => Assert.False(string.IsNullOrWhiteSpace(values[key]), key));
         Assert.Contains("{0}", values["ContainerRunOutcomeErrorCode"], StringComparison.Ordinal);
+        Assert.Contains("{0}", values["ContainerRunOutcomeFailedStep"], StringComparison.Ordinal);
         Assert.EndsWith("{0}", values["ContainerRunOutcomeWslcSaid"], StringComparison.Ordinal);
     }
 
     private static async Task<(ContainerRunFlowResult Flow, int Runs, int Refreshes)> RunFlowAsync(
-        OrdinaryContainerRunResult result, ContainerSummary[] before, ContainerSummary[]? after)
+        OrdinaryContainerRunResult result, ContainerSummary[] before, ContainerSummary[]? after,
+        Func<string, ContainerInspect?>? inspect = null)
     {
         var (runs, refreshes) = (0, 0);
         var model = ContainerRunFlowTests.CreateModel();
@@ -415,7 +483,7 @@ public sealed class ContainerRunFailureTests : IDisposable
                     ? Task.FromException<Inventory>(new IOException("private read text"))
                     : Task.FromResult(new Inventory(after, [ContainerRunFlowTests.image], DateTimeOffset.UtcNow));
             },
-            (_, _) => Task.FromResult<ContainerInspect?>(null));
+            (id, _) => Task.FromResult(inspect?.Invoke(id)));
         return (await new ContainerRunFlow().RunAsync(model, ports, default), runs, refreshes);
     }
 
