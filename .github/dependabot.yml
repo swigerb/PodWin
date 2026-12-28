@@ -1,0 +1,60 @@
+# GitHub reads this file from the default branch, main, and opens the update pull requests against dev, where
+# development lands. Security updates ignore target-branch: they always target main. docs/development.rst says what to do
+# with one.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    # Each pull request takes several of the 20 jobs that GitHub Free runs at once.
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # The vpk tool must have the version of the Velopack package.
+      velopack:
+        patterns: [Velopack, vpk]
+      # A minor or patch update that needs no change of the code. The packages left out are pinned in code or documentation
+      # as well, so each gets a pull request of its own.
+      routine:
+        patterns: ["*"]
+        exclude-patterns: [Velopack, vpk, "Microsoft.WSL.Containers", "Microsoft.WindowsAppSDK*", "Microsoft.Windows.SDK.*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
