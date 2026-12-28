@@ -156,6 +156,9 @@ public sealed partial class ContainerRunViewModel
                 variable.Value is null ? variable with { Required = true } : variable)]
         };
         var result = Apply(values);
+        // What a command left out no longer says anything about these values.
+        if (result.Applied)
+            CommandMessage = "";
         PresetMessage = result.Applied
             ? AppliedMessage(preset)
             : result.Problem;

@@ -3632,6 +3632,28 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>An absolute Linux path, such as /app. Leave it empty to use the image's own working directory.</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Restart policy</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Restart policy</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>Fill in from a docker run command</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>Paste a docker run command, and PodWin fills in this form with it. This replaces what is in the form and runs nothing. PodWin isn't Docker, so it names every option that it can't use.</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>Command</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>docker run command</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>Fill in the form</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>Filled in the form from the command. Nothing was run.</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>The command names the image {0}. This form runs {1}.</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>Left out, although they change what the container can access or do: {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>Left out, because the form has no field for them: {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>Used only in part or not at all, so check them in the form: {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>Enter the value yourself, because the command doesn't hold it: {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>An argument has a variable. PodWin doesn't replace it, and the container gets it as it is written.</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin publishes ports to this PC only (127.0.0.1), not to your network.</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>This isn't a docker run command. Paste one that starts with docker run. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>The command is too long. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>A quote or a bracket in the command isn't closed. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin reads one docker run command, without a second line that isn't continued, a pipe or a redirection. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>PodWin doesn't know the option {0}, so it can't read what comes after it. Remove the option and try again. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>The value of the option {0} is missing or can't be read. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin found no image name where the command should have one. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>The command has an empty argument or one with a line break, and the form can't show it. Nothing was changed.</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>The command has more ports, values or folders than the form can hold. Nothing was changed.</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>A preset saves what is in this form. Applying a preset fills in the form and runs nothing.</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Saved presets</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Choose a preset</value></data>

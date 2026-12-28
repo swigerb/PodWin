@@ -199,7 +199,8 @@ public sealed class ScrollRevealWiringTests
         var apply = Member(code, "    private void PresetApply_Click(");
         var click = Member(code, "    private void Dialog_PrimaryButtonClick(");
         var dispose = Member(code, "    public ValueTask DisposeAsync()");
-        var presetResult = Member(code, "    private ScrollReveal.Target? PresetResult()");
+        var fill = Member(code, "    private void CommandFill_Click(");
+        var actionResult = Member(code, "    private ScrollReveal.Target? ActionResult(TextBlock result)");
         var first = Member(code, "    private ScrollReveal.Target? FirstMessage()");
 
         // A request to StartBringIntoView at the moment that a message appears was made before its layout pass, and a person
@@ -209,13 +210,16 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("reveal = new(this, FormScroll);", code, StringComparison.Ordinal);
         Assert.Contains("if (e.PropertyName == nameof(ContainerRunViewModel.Messages))\n            reveal.Show(FocusedFieldMessage);", changed, StringComparison.Ordinal);
         Assert.Contains("RevealPresetResult();", preset, StringComparison.Ordinal);
-        Assert.Contains("private void RevealPresetResult() => reveal.Show(PresetResult);", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealPresetResult() => reveal.Show(() => ActionResult(PresetMessage));", code, StringComparison.Ordinal);
         Assert.Contains("private void RevealFirstMessage() => reveal.Show(FirstMessage);", code, StringComparison.Ordinal);
         Assert.Contains("RevealFirstMessage();", click, StringComparison.Ordinal);
         // The answer to Apply is its result, whatever the result says: the same text as the last one raises no change.
         Assert.Contains("ViewModel.ApplySelectedPreset();", apply, StringComparison.Ordinal);
         Assert.True(apply.IndexOf("ViewModel.ApplySelectedPreset();", StringComparison.Ordinal) <
             apply.IndexOf("RevealPresetResult();", StringComparison.Ordinal));
+        // Filling in from a command answers the same way, also when it says what it said before.
+        Assert.True(fill.IndexOf("ViewModel.FillFromCommand()", StringComparison.Ordinal) <
+            fill.IndexOf("reveal.Show(() => ActionResult(CommandMessage));", StringComparison.Ordinal));
         Assert.DoesNotContain("DispatcherQueuePriority.Low, RevealFirstMessage", code, StringComparison.Ordinal);
 
         // The looks end with the form.
@@ -225,18 +229,18 @@ public sealed class ScrollRevealWiringTests
         // made it, and the first message after a refused Review where the focus was, while the focus stays there. The first
         // message can be the general one. None of them takes the focus.
         Assert.Contains("ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages.Concat(rowMessages))", code, StringComparison.Ordinal);
-        Assert.Contains("VisualTree.IsWithin(element, FormPanel) ? element : null", presetResult, StringComparison.Ordinal);
+        Assert.Contains("VisualTree.IsWithin(element, FormPanel) ? element : null", actionResult, StringComparison.Ordinal);
         Assert.Contains(".Append(GeneralError)", first, StringComparison.Ordinal);
         Assert.Contains("var focus = FocusManager.GetFocusedElement(XamlRoot);", first, StringComparison.Ordinal);
         // What keeps each of them wanted is pinned whole, as above: the focus check is what protects a person who uses a screen
         // reader or voice control, and an || in place of an && would keep every part of it in the text.
         Assert.Contains(
-            Squash("return new ScrollReveal.Target(PresetMessage, button, () => XamlRoot is not null && ScrollReveal.HasText(PresetMessage) && string.Equals(PresetMessage.Text, text, StringComparison.Ordinal) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));"),
-            Squash(presetResult), StringComparison.Ordinal);
+            Squash("return new ScrollReveal.Target(result, button, () => XamlRoot is not null && ScrollReveal.HasText(result) && string.Equals(result.Text, text, StringComparison.Ordinal) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));"),
+            Squash(actionResult), StringComparison.Ordinal);
         Assert.Contains(
             Squash("return new ScrollReveal.Target(shown, null, () => XamlRoot is not null && ScrollReveal.HasText(shown) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));"),
             Squash(first), StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"\.Focus\(", presetResult + first);
+        Assert.DoesNotMatch(@"\.Focus\(", actionResult + first);
     }
 
     // The form of step 2 of Pull & run is the Run form itself, so that a message in it is brought into view by the same reveal.

@@ -83,6 +83,12 @@ public sealed class NativeSmokeRunJourneyContractTests
         string script = Script();
         var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n')
             .Where(line => !line.TrimStart().StartsWith('#')));
+        // The one place that names it is the text that the journey puts in the command box of the form (#407).
+        const string commandText = "    $start = 'docker run'\n    Set-ContainerRunField 'ContainerRunCommandBox' \"$start ";
+        Assert.Equal(1, Regex.Count(code, Regex.Escape(commandText)));
+        // That text and the command with a hidden value start with it, and nothing else uses it.
+        Assert.Equal(2, Regex.Count(code, @"\$start\b(?! = )"));
+        code = code.Replace(commandText, "", StringComparison.Ordinal);
 
         Assert.DoesNotMatch(@"(?i)(?<![\w.-])(wsl|wslc|docker|podman)(\.exe)?(?![\w.-])", code);
         Assert.DoesNotMatch(@"(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|iex)\b", code);
@@ -1033,7 +1039,10 @@ public sealed class NativeSmokeRunJourneyContractTests
             @"^function Send-ContainerRunHiddenValue\(\[string\] \$Id, \[string\] \$Secret\) \{$",
             @"^function Assert-NoSecretInWindow\(\[string\] \$Secret, \[string\] \$Where\) \{$",
             @"^\s*if \(\$text -and \$text\.Contains\(\$Secret\)\) \{ \$hit = \$true; \$hitId = \$current\.AutomationId \}$",
-            @"^\s*Send-Text \$Secret$"
+            @"^\s*Send-Text \$Secret$",
+            @"^\s*Set-ContainerRunSecretCommand \$before \$secret \$after$",
+            @"^function Set-ContainerRunSecretCommand\(\[string\] \$Before, \[string\] \$Secret, \[string\] \$After\) \{$",
+            @"^\s*Set-ContainerRunField 'ContainerRunCommandBox' \(\$Before \+ \$Secret \+ \$After\)$"
         ];
         var lines = code.Split('\n').Where(line => line.Contains("$secret", StringComparison.OrdinalIgnoreCase)).ToArray();
 
@@ -1053,8 +1062,12 @@ public sealed class NativeSmokeRunJourneyContractTests
         string code = CodeOnly(script);
         string send = FunctionBody(script, "Send-ContainerRunHiddenValue");
 
-        // Only the one function that types the value holds the capture, and it does so before any key is sent.
-        Assert.Equal(1, Regex.Count(code, @"Suspend-FailureCapture "));
+        string paste = FunctionBody(script, "Set-ContainerRunSecretCommand");
+
+        // Only the two functions that enter the value hold the capture, and they do so before the value is in the window.
+        Assert.Equal(2, Regex.Count(code, @"Suspend-FailureCapture "));
+        Assert.True(paste.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
+        Assert.True(paste.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < paste.IndexOf("+ $Secret +", StringComparison.Ordinal));
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < send.IndexOf("Send-Text $Secret", StringComparison.Ordinal));
 
@@ -1063,7 +1076,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         bool typed = false, scanned = false;
         foreach (string line in code.Split('\n').Select(text => text.Trim()))
         {
-            if (line.StartsWith("Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret", StringComparison.Ordinal))
+            if (line.StartsWith("Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret", StringComparison.Ordinal) ||
+                line == "Set-ContainerRunSecretCommand $before $secret $after")
             {
                 Assert.False(typed, "The value was typed again before the capture came back.");
                 typed = true;
@@ -1080,10 +1094,10 @@ public sealed class NativeSmokeRunJourneyContractTests
             }
         }
 
-        Assert.Equal(3, typings);
-        Assert.Equal(3, resumes);
+        Assert.Equal(4, typings);
+        Assert.Equal(4, resumes);
         Assert.False(typed, "The capture was never given back after the last typing.");
-        Assert.Equal(3, Regex.Count(code, @"Resume-FailureCapture"));
+        Assert.Equal(4, Regex.Count(code, @"Resume-FailureCapture"));
     }
 
     [Fact]
@@ -1530,7 +1544,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     private static readonly string[] formStepFunctions =
-        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormMinimum"];
+        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormCommand", "Assert-ContainerRunFormMinimum"];
 
     private static readonly string[] buttonsOutsideTheScrollingPart =
         ["'CloseButton'", "'ContainerRunReview'", "'PrimaryButton'", "'VolumesRefreshButton'"];
@@ -1538,7 +1552,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly string[] buttonsInTheScrollingPart =
     [
         "'ContainerRunAddPort'", "'ContainerRunAddEnvironment'", "'ContainerRunAddFolder'", "'ContainerRunAddVolume'",
-        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "(Get-ContainerRunRowId 'PortRemove' 1)",
+        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "'ContainerRunCommandFill'", "(Get-ContainerRunRowId 'PortRemove' 1)",
         "(Get-ContainerRunRowId 'MountBrowse' 1)"
     ];
 

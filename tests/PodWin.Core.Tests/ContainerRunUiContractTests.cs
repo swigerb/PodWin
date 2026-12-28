@@ -267,7 +267,8 @@ public sealed class ContainerRunUiContractTests
         var controls = Interactive(doc);
 
         Assert.Equal(
-            ["ContainerRunName", "ContainerRunArguments", "ContainerRunPublish",
+            ["ContainerRunGroupCommand", "ContainerRunCommandBox", "ContainerRunCommandFill",
+                "ContainerRunName", "ContainerRunArguments", "ContainerRunPublish",
                 "ContainerRunHostPort", "ContainerRunContainerPort",
                 "ContainerRunGroupMorePorts", "ContainerRunAddPort",
                 "ContainerRunGroupEnvironment", "ContainerRunAddEnvironment",
@@ -311,7 +312,7 @@ public sealed class ContainerRunUiContractTests
                 ((string?)e.Attribute("AcceptsReturn") == "True" || (string?)e.Attribute("TextWrapping") == "Wrap"))
             .ToArray();
 
-        Assert.Equal(["ContainerRunArguments"], boxes.Select(box => (string?)box.Attribute(automationId)));
+        Assert.Equal(["ContainerRunCommandBox", "ContainerRunArguments"], boxes.Select(box => (string?)box.Attribute(automationId)));
         Assert.All(boxes, box =>
         {
             // A box without a height is not bounded either: a missing value is NaN, and NaN is not at most 144.
@@ -338,7 +339,7 @@ public sealed class ContainerRunUiContractTests
         Assert.Equal("One argument per line. No shell.", Resources("en-US")["ContainerRunArgumentsHelp.Text"]);
         Assert.Equal(2, doc.Descendants().Count(e => e.Name.LocalName == "NumberBox" && !InTemplate(e)));
         Assert.Equal(
-            ["ContainerRunName", "ContainerRunArguments", "ContainerRunWorkingDirectory", "ContainerRunPresetName"],
+            ["ContainerRunCommandBox", "ContainerRunName", "ContainerRunArguments", "ContainerRunWorkingDirectory", "ContainerRunPresetName"],
             doc.Descendants().Where(e => e.Name.LocalName == "TextBox" && !InTemplate(e))
                 .Select(e => (string?)e.Attribute(automationId)));
         var host = ById(doc, "ContainerRunHostAddress");
@@ -680,18 +681,18 @@ public sealed class ContainerRunUiContractTests
     private static string Attribute(XElement element, XName name) => (string?)element.Attribute(name) ?? "";
 
     [Fact]
-    public void TheGroupsBelowTheFirstPortAreExpandersThatStartClosedAndFollowTheViewModel()
+    public void TheGroupsAreExpandersThatStartClosedAndFollowTheViewModel()
     {
         var doc = Dialog();
         var scroll = Assert.Single(doc.Descendants(), e => e.Name.LocalName == "ScrollViewer");
         var groups = doc.Descendants().Where(e => e.Name.LocalName == "Expander").ToArray();
 
         Assert.Equal(
-            ["ContainerRunGroupMorePorts", "ContainerRunGroupEnvironment", "ContainerRunGroupMounts",
+            ["ContainerRunGroupCommand", "ContainerRunGroupMorePorts", "ContainerRunGroupEnvironment", "ContainerRunGroupMounts",
                 "ContainerRunGroupAdvanced", "ContainerRunGroupPresets"],
             groups.Select(group => Attribute(group, automationId)));
         Assert.Equal(
-            ["MorePorts", "Environment", "Mounts", "Advanced", "Presets"],
+            ["Command", "MorePorts", "Environment", "Mounts", "Advanced", "Presets"],
             groups.Select(group => Attribute(group, "Header").Split("ViewModel.")[1].Split(',')[0].Replace("Header", "", StringComparison.Ordinal)));
         foreach (var group in groups)
         {
@@ -700,13 +701,16 @@ public sealed class ContainerRunUiContractTests
             Assert.Contains(group.Ancestors(), ancestor => ancestor == scroll);
         }
 
-        // They come after the first port, and the form's own fields stay above them.
+        // They come after the first port, and the form's own fields stay above them. Only the command comes first, because it
+        // fills in everything below it.
         var order = doc.Descendants().ToList();
-        var firstGroup = order.IndexOf(groups[0]);
+        Assert.True(order.IndexOf(groups[0]) < order.IndexOf(ById(doc, "ContainerRunName")));
+        Assert.Equal("{x:Bind local:ContainerRunDialog.VisibleWhen(ViewModel.CanUseCommand)}", Attribute(groups[0], "Visibility"));
+        var firstGroup = order.IndexOf(groups[1]);
         Assert.True(order.IndexOf(ById(doc, "ContainerRunContainerPortError")) < firstGroup);
         Assert.True(order.IndexOf(ById(doc, "ContainerRunPortsNote")) < firstGroup);
         Assert.Equal("{x:Bind local:ContainerRunDialog.VisibleWhen(ViewModel.ArePresetsAvailable)}",
-            Attribute(groups[4], "Visibility"));
+            Attribute(groups[5], "Visibility"));
     }
 
     [Fact]

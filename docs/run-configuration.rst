@@ -62,6 +62,17 @@ access or privileges. Nothing is dropped silently: a combination that the chosen
 can't carry is refused beside its field. When the operation is lost, the outcome is
 reported as unknown.
 
+Filling in the form from a docker run command
+---------------------------------------------
+
+``DockerRunCommand.Parse`` turns a pasted command into ``RunFormValues`` and a list of notes.
+It is pure: no shell, no variable, no file, no process and no log. ``DockerRunCommandText``
+splits the text the way Bash, PowerShell or the command prompt would, and
+``DockerRunCommandReader`` knows the options of ``docker run`` and which of them take a value.
+An option that the form lacks becomes a note with its name, never with its value. An unknown
+option without ``=`` refuses the whole command, because nothing says whether the next word is
+its value or the image. When Docker adds an option, add it to the list in the reader.
+
 How a Run reaches WSLc
 ----------------------
 

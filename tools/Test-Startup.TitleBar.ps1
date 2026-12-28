@@ -98,8 +98,16 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
     $script:phase = "$Label title bar alignment"
     $script:settledKey = $null
     $script:settledParts = $null
+    # A button that changes its form for a new window width can be missing for a moment. One that stays away is named.
+    $partsDeadline = [DateTime]::UtcNow.AddSeconds(5)
     $null = Wait-ForUi {
-        $parts = Get-TitleBarParts -AllowHiddenBack
+        try { $parts = Get-TitleBarParts -AllowHiddenBack }
+        catch {
+            if ($_.Exception.Message -notlike 'Title bar part * is not exposed through UI Automation.' -or
+                [DateTime]::UtcNow -ge $partsDeadline) { throw }
+            $script:settledKey = $null
+            return $false
+        }
         $key = ($parts.Values | ForEach-Object { $_.ToString() }) -join ';'
         $settled = $key -eq $script:settledKey
         $script:settledKey = $key
