@@ -137,8 +137,9 @@ try {
     }
     $aliases = @($aliasExtension.SelectNodes(
         "*[local-name()='AppExecutionAlias']/*[local-name()='ExecutionAlias']"))
-    if ($aliases.Count -ne 1 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe') {
-        throw "Store MCP execution alias must be 'podwin-mcp.exe'."
+    if ($aliases.Count -ne 2 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe' -or
+        $aliases[1].GetAttribute('Alias') -cne 'podwin.exe') {
+        throw "Store execution aliases must be 'podwin-mcp.exe' and 'podwin.exe'."
     }
     $null = Read-EntryBytes 'resources.pri'
     $appBytes = Read-EntryBytes 'PodWin.dll'

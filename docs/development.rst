@@ -911,6 +911,12 @@ the process boundary and explicit-session command adapter.
 src\PodWin.Presentation owns UI-independent view models and settings services.
 It references Core, never App or WinUI; Core has no presentation dependency.
 App's existing DI registrations resolve these production types unchanged.
+
+src\PodWin.CommandLine is the ``podwin`` command line. It references Presentation for ``LogReader`` and hides
+that reference, so the MCP code of src\PodWin.McpServer, whose Program.cs starts it, can't compile against
+Presentation. It has no way to start a process, and CommandLineTests hold that. Both aliases start
+PodWin.McpServer.exe, because MakeAppx accepts one alias extension per application.
+
 Roadmap: extract consent/dialog and navigation orchestration from MainWindow,
 then supply fake dialog/navigation services for those view-model paths. Until
 then, those paths are not claimed as unit-tested.

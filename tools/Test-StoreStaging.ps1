@@ -32,6 +32,7 @@ try {
         <uap3:Extension Category="windows.appExecutionAlias" Executable="PodWin.McpServer.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="podwin-mcp.exe" />
+            <desktop:ExecutionAlias Alias="podwin.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
 '@

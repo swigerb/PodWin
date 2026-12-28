@@ -2000,6 +2000,32 @@ connection, it says **Not connected. Showing pages only. Connect to a WSLc sessi
 containers and images.** A failed or canceled read is reported as
 unavailable, not empty. Stale results stay searchable only as labeled last-known data.
 
+Command line
+------------
+
+PodWin comes with a small command line for a terminal, such as Windows Terminal or Command Prompt. It only
+reads. It starts no session, changes nothing, sends nothing, and works while PodWin is closed. Its text is in
+English.
+
+* ``podwin help`` shows all commands.
+* ``podwin version`` shows the version of PodWin.
+* ``podwin diagnostics list`` lists the log of PodWin, newest entry first. It shows 50 entries, and
+  ``--limit 200`` shows up to 200. Add ``--errors`` to see only errors.
+* ``podwin diagnostics latest`` shows the newest entry with all its details, such as what WSLc said. With
+  ``--errors``, it shows the newest error.
+
+This is the same log that the **Logs and diagnostics** button shows, with the same private parts taken out. It
+can name your folders, images and containers, so read it before you share it. Times are in UTC.
+
+For scripts, ``--json`` writes one JSON document. ``schemaVersion`` stays 1 as long as the fields keep their
+meaning. Results go to the standard output, and messages go to the standard error. The exit code is 0 when the
+command worked, also when the log is empty, 1 after an unexpected error, 2 when the command isn't valid, and 3
+when the log can't be read.
+
+If Windows says that it can't find ``podwin``, open **Windows Settings > Apps > Advanced app settings > App
+execution aliases**, turn on ``podwin.exe`` for PodWin, and open a new terminal. If another app has an alias with
+the same name, only one of the two can be on.
+
 Start at sign-in
 ----------------
 

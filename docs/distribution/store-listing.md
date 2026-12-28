@@ -244,10 +244,10 @@ https://podwin.app/privacy
 ### Restricted capability justification (runFullTrust)
 
 ```text
-PodWin is a Windows desktop (Win32) app. It needs full trust to start Microsoft's wslc command-line tool and to use the WSLc SDK, which run Linux containers on the user's PC. The package has a second full-trust program, PodWin.McpServer.exe (alias podwin-mcp.exe). The user's AI coding tool starts it, and it connects to PodWin through a local named pipe. PodWin refuses it if its Windows account or elevation differs. PodWin needs no administrator rights for normal use.
+PodWin is a Windows desktop (Win32) app. It needs full trust to start Microsoft's wslc command-line tool and to use the WSLc SDK, which run Linux containers on the user's PC. Its second full-trust program, PodWin.McpServer.exe, has two aliases. The user's AI coding tool starts podwin-mcp.exe, which connects to PodWin by a local named pipe. PodWin refuses it if its Windows account or elevation differs. podwin.exe is a read-only command line. PodWin needs no administrator rights for normal use.
 ```
 
-**Character count:** 471. **Limit:** 500 characters. Partner Center cuts off the
+**Character count:** 497. **Limit:** 500 characters. Partner Center cuts off the
 rest and doesn't say so.
 
 ### Notes for certification
@@ -456,7 +456,7 @@ This document assigns no regional age rating.
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
-| Restricted capability justification (runFullTrust) | 471 | 500; one per declared restricted capability |
+| Restricted capability justification (runFullTrust) | 497 | 500; one per declared restricted capability |
 | Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review

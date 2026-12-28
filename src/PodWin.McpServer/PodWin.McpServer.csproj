@@ -19,6 +19,8 @@
     <InternalsVisibleTo Include="PodWin.Core.Tests" />
     <PackageReference Include="ModelContextProtocol" />
     <ProjectReference Include="..\PodWin.Core\PodWin.Core.csproj" />
+    <!-- The command line for people is a mode of this program. Only Program.cs uses it. -->
+    <ProjectReference Include="..\PodWin.CommandLine\PodWin.CommandLine.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(PublishMcpSidecar)' == 'true'">
     <Content Include="..\..\LICENSE;..\..\NOTICE" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
