@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace PodWin.Core.RegistryLookup;
 
 /// <summary>
@@ -29,6 +31,12 @@ public interface IRegistryLookup
     Task<RegistryPage<RegistryTagResult>> ListTagsAsync(string repository, string? filter, int page, CancellationToken cancellationToken);
 
     Task<RegistryTagResult> GetTagAsync(string repository, string tag, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The images behind a digest that a tag of the repository had, which may be an earlier one. It is empty when the digest is that of a
+    /// single image. Throws <see cref="NotSupportedException"/> when <see cref="RegistryCapabilities.CanReadDigest"/> says no.
+    /// </summary>
+    Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken);
 }
 
 /// <summary>Microsoft Artifact Registry (mcr.microsoft.com).</summary>

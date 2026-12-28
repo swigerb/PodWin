@@ -8703,4 +8703,40 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="LogNextContainers" xml:space="preserve"><value>Revise Contenedores antes de intentar otra acción.</value></data>
   <data name="LogNextDisk" xml:space="preserve"><value>Compruebe que la unidad de Windows tiene espacio libre y vuelva a abrir Ejecutar.</value></data>
   <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>Detalles de la entrada</value></data>
+  <data name="ImagesUpdatesOpenButton.Content" xml:space="preserve"><value>Buscar actualizaciones…</value></data>
+  <data name="ImagesUpdatesOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Buscar actualizaciones de las imágenes</value></data>
+  <data name="ImagesUpdatesOpenButton.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="ImageUpdatesDialog.Title" xml:space="preserve"><value>Buscar actualizaciones</value></data>
+  <data name="ImageUpdatesDialog.PrimaryButtonText" xml:space="preserve"><value>Buscar</value></data>
+  <data name="ImageUpdatesCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="ImageUpdatesClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="ImageUpdatesScroll.AutomationProperties.Name" xml:space="preserve"><value>Búsqueda de actualizaciones</value></data>
+  <data name="ImageUpdatesIntro.Text" xml:space="preserve"><value>PodWin pregunta a estos registros si ofrecen una imagen más reciente con la misma etiqueta:</value></data>
+  <data name="ImageUpdatesRegistry" xml:space="preserve"><value>{0} ({1}): {2} imágenes</value><comment>{0} is the registry, {1} its address, {2} the number of images, two or more.</comment></data>
+  <data name="ImageUpdatesRegistryOne" xml:space="preserve"><value>{0} ({1}): 1 imagen</value><comment>{0} is the registry, {1} its address.</comment></data>
+  <data name="ImageUpdatesSends.Text" xml:space="preserve"><value>Cada registro recibe los nombres, las etiquetas y los resúmenes (digest) de sus imágenes. Como cualquier sitio web, también recibe la dirección IP de este PC. PodWin no envía ninguna cuenta ni ningún identificador. No descarga ninguna imagen ni cambia nada.</value></data>
+  <data name="ImageUpdatesSkipped" xml:space="preserve"><value>{0} imágenes no se pueden comprobar. Los resultados indican el motivo.</value></data>
+  <data name="ImageUpdatesSkippedOne" xml:space="preserve"><value>1 imagen no se puede comprobar. Los resultados indican el motivo.</value></data>
+  <data name="ImageUpdatesNobody.Text" xml:space="preserve"><value>Ninguna de estas imágenes procede de un registro al que PodWin pueda preguntar. PodWin puede preguntar a Docker Hub, Microsoft Artifact Registry y Quay.io, salvo que su organización los bloquee.</value></data>
+  <data name="ImageUpdatesProgress.AutomationProperties.Name" xml:space="preserve"><value>Progreso de la búsqueda</value></data>
+  <data name="ImageUpdatesChecking" xml:space="preserve"><value>Comprobando las imágenes…</value></data>
+  <data name="ImageUpdatesSummary" xml:space="preserve"><value>Con actualización disponible: {0}. Al día: {1}. Sin poder determinarlo: {2}.</value><comment>{0}, {1} and {2} are numbers of images.</comment></data>
+  <data name="ImageUpdatesUpToDate" xml:space="preserve"><value>Al día</value></data>
+  <data name="ImageUpdatesAvailable" xml:space="preserve"><value>Actualización disponible</value></data>
+  <data name="ImageUpdatesUnknown" xml:space="preserve"><value>No se puede determinar</value></data>
+  <data name="ImageUpdatesPull.Content" xml:space="preserve"><value>Extraer…</value></data>
+  <data name="ImageUpdatesPullName" xml:space="preserve"><value>Extraer… {0}</value><comment>Accessible name of the Pull button of a row. {0} is the image reference. Keep the visible label at the start.</comment></data>
+  <data name="ImageUpdatesPullNote.Text" xml:space="preserve"><value>PodWin pregunta antes de extraer. Una extracción no cambia los contenedores en ejecución. Conservan la imagen con la que se iniciaron.</value></data>
+  <data name="ImageUpdatesReasonPlatformNotCompared" xml:space="preserve"><value>{0} cambió esta etiqueta. PodWin no puede saber si cambió la imagen para este tipo de procesador.</value></data>
+  <data name="ImageUpdatesReasonNoTag" xml:space="preserve"><value>Esta imagen no tiene ninguna etiqueta por la que preguntar.</value></data>
+  <data name="ImageUpdatesReasonLocalImage" xml:space="preserve"><value>Esta imagen se creó, se cargó o se etiquetó en este PC, así que no hay nada con lo que compararla.</value></data>
+  <data name="ImageUpdatesReasonUnknownRegistry" xml:space="preserve"><value>PodWin no puede preguntar a {0} por actualizaciones.</value></data>
+  <data name="ImageUpdatesReasonBlocked" xml:space="preserve"><value>Su organización bloquea las imágenes de {0}.</value></data>
+  <data name="ImageUpdatesReasonNotRead" xml:space="preserve"><value>PodWin no pudo leer esta imagen. Actualice la lista y vuelva a buscar.</value></data>
+  <data name="ImageUpdatesReasonNoDigest" xml:space="preserve"><value>{0} no dio ningún resumen (digest) para esta etiqueta.</value></data>
+  <data name="ImageUpdatesReasonNoPlatform" xml:space="preserve"><value>{0} ya no ofrece esta etiqueta para el tipo de procesador de esta imagen.</value></data>
+  <data name="ImageUpdatesReasonNotFound" xml:space="preserve"><value>{0} no tiene esa imagen o etiqueta pública.</value></data>
+  <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} rechazó la solicitud o tiene un problema. También es posible que la imagen sea privada o que se haya eliminado. Inténtelo de nuevo más tarde.</value></data>
+  <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} envió una respuesta que PodWin no puede usar. Inténtelo de nuevo más tarde.</value></data>
+  <data name="SessionNeedPullTitle" xml:space="preserve"><value>Extraer no está disponible</value></data>
 </root>

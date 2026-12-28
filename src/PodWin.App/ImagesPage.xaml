@@ -50,6 +50,11 @@
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
+                    <Button x:Name="ImagesUpdatesOpenButton" x:Uid="ImagesUpdatesOpenButton"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.CanCheckForUpdates, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesUpdatesOpenButton"
+                            Click="CheckForUpdates_Click" />
                     <Button x:Name="ImagesPruneButton" x:Uid="ImagesPrune"
                             Style="{ThemeResource SubtleButtonStyle}"
                             IsEnabled="{x:Bind ViewModel.CanPruneImages, Mode=OneWay}"
