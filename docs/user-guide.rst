@@ -1801,9 +1801,10 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   refuses the operation.
 * With WSLc 3.1.0 or later, PodWin removes every Linux capability from an agent sandbox and a
   sandbox trial. An older WSLc can't do that, so there the sandbox keeps the default ones. The
-  review says which applies before you agree. Without them, root in the sandbox can't, for example, change the owner of a file, open
-  a file that its permissions deny, or switch to another user, so some commands, such as a
-  package installation, can fail. This makes a sandbox tighter. It doesn't prove isolation.
+  review says which applies before you agree. Without them, root in the sandbox can't, for
+  example, change the owner of a file, open a file that its permissions deny, or switch to
+  another user, so some commands, such as a package installation, can fail. This makes a
+  sandbox tighter. It doesn't prove isolation.
 * Creation discloses automatic TTL and budget stopping. The create-sandbox consent dialog
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until

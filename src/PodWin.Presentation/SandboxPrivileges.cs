@@ -20,7 +20,7 @@ public enum SandboxPrivilegeState
 public sealed class SandboxPrivileges(Func<string?> observedRuntimeVersion)
 {
     internal const string ChangedAfterReviewReason =
-        "The installed WSLc can't remove the Linux privileges of the sandbox, although the review said that they are removed. Refresh the environment, and then try again.";
+        "The installed WSLc can't remove the Linux privileges of the sandbox, although a review said that they are removed. Refresh the environment, and then try again.";
     private volatile bool promised;
 
     /// <summary>The state for a review that is built now. The newest review whose version is known decides what is promised.</summary>

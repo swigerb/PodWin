@@ -54,7 +54,9 @@ public sealed class SandboxDestinationsDarkGateTests
         var dialog = consent.IndexOf("return await ConfirmAsync(", refuse, StringComparison.Ordinal);
         Assert.True(layout >= 0 && refuse > layout && dialog > refuse,
             "The layout is chosen, then a dialog that cannot list every enforced host is refused, then the dialog is shown.");
-        Assert.Contains("channelCapabilities.Channel, destinations)", consent, StringComparison.Ordinal);
+        // The dialog gets the destinations layout and, for a Create, what it says about the Linux privileges.
+        Assert.Matches(@"channelCapabilities\.Channel, destinations,\s*operation == SandboxOperation\.Create \? " +
+            @"Privileges\?\.ForReview\(\) \?\? SandboxPrivilegeState\.Unknown : default\),", consent);
     }
 
     [Fact]

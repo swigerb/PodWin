@@ -48,6 +48,18 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
+    public async Task TheProposalSaysWhatHappensToTheLinuxPrivileges()
+    {
+        var h = Harness.Create(privileges: new SandboxPrivileges(() => "3.1.0"));
+        h.Vm.SelectedImage = Image(digest: digest);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Contains(new ConsentField("Linux privileges (capabilities)", "All removed"),
+            Assert.Single(h.Confirmation.Proposals).Confirmation.Fields);
+    }
+
+    [Fact]
     public async Task DifferentEqualConfirmedProposalIsRejectedBeforeDispatch()
     {
         var h = Harness.Create();
@@ -1941,7 +1953,8 @@ public sealed class HumanSandboxTrialViewModelTests
         public required HumanSandboxTrialViewModel Vm { get; init; }
         public GatedListManager? Gate { get; init; }
 
-        public static Harness Create(HumanSandboxTrialMemory? memory = null, FakeManager? manager = null)
+        public static Harness Create(HumanSandboxTrialMemory? memory = null, FakeManager? manager = null,
+            SandboxPrivileges? privileges = null)
         {
             manager ??= new FakeManager();
             var session = new AgentSandboxSession();
@@ -1951,7 +1964,8 @@ public sealed class HumanSandboxTrialViewModelTests
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
                 manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
-                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, memory: memory);
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, memory: memory,
+                privileges: privileges);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
         }
