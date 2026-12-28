@@ -37,11 +37,18 @@ internal static class FocusedRowReveal
 
     /// <summary>The item of the row that has the focus, itself or in one of its controls, or null.</summary>
     public static object? ItemWithFocus(ListView list) =>
-        list.XamlRoot is { } root ? ItemOf(list, FocusManager.GetFocusedElement(root) as DependencyObject) : null;
+        list.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
+        RowOf(list, focused) is { } row ? list.ItemFromContainer(row) : null;
 
-    /// <summary>The item of the row that is or holds an element, or null.</summary>
-    public static object? ItemOf(ListView list, DependencyObject? element) =>
-        element is not null && RowOf(list, element) is { } row ? list.ItemFromContainer(row) : null;
+    /// <summary>
+    /// The item of the row that is or holds an element, or null when no part of that row is in view. A person who scrolled
+    /// away from the row that has the focus is somewhere else in the list.
+    /// </summary>
+    public static object? ItemInView(ListView list, DependencyObject? element) =>
+        element is not null && RowOf(list, element) is { } row && ViewerOf(row, list) is { } viewer &&
+        FocusedRowPlace.Shows(
+            viewer.ViewportHeight, row.TransformToVisual(viewer).TransformPoint(default).Y, row.ActualHeight)
+            ? list.ItemFromContainer(row) : null;
 
     private static void Show(ListView list, UIElement focused)
     {

@@ -38,6 +38,16 @@ public sealed class FocusedRowPlaceTests
     public void AListWithoutALayoutMovesNothing(double offset, double height, double top) =>
         Assert.Null(FocusedRowPlace.OffsetFor(offset, height, scrollable, top, row));
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-104, true)]
+    [InlineData(-105, false)]
+    [InlineData(174, true)]
+    [InlineData(175, false)]
+    [InlineData(double.NaN, false)]
+    public void ARowThatAPersonScrolledAwayFromIsNotInView(double top, bool shows) =>
+        Assert.Equal(shows, FocusedRowPlace.Shows(175, top, row));
+
     [Fact]
     public void NetworksShowsTheWholeRowThatTakesTheFocusAndAClickMovesNothing()
     {
@@ -45,7 +55,7 @@ public sealed class FocusedRowPlaceTests
             StringComparison.Ordinal);
         Assert.Contains("ReturnFocusToRow(InventoryRowIdentity.KeyOf(focusedRow), before)",
             SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
-        Assert.Contains("rowBeforeRead = FocusedRowReveal.ItemOf(NetworksList, args.OldFocusedElement)",
+        Assert.Contains("rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement)",
             SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
         // A build without the trace drops the arguments of its calls too.
         Assert.DoesNotMatch(@"TraceRowFocus\([^;]*FocusRow\(", SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"));

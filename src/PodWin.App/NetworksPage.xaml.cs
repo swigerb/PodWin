@@ -49,7 +49,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         FocusedRowReveal.Attach(NetworksList);
         // A click, an access key and a screen reader all move the focus to the button before it starts the read.
         NetworksRead.GettingFocus += (_, args) =>
-            rowBeforeRead = FocusedRowReveal.ItemOf(NetworksList, args.OldFocusedElement) as NetworkListItem;
+            rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement) as NetworkListItem;
         // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
         NetworksList.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => StopRowFocusReturn()), true);
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
@@ -370,7 +370,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         activeRead = cancellation;
         var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as FrameworkElement : null;
         var focusedRow = ReferenceEquals(focused, NetworksRead) ? rowBeforeRead
-            : FocusedRowReveal.ItemWithFocus(NetworksList) as NetworkListItem;
+            : FocusedRowReveal.ItemInView(NetworksList, focused) as NetworkListItem;
         StopRowFocusReturn();
         TraceRowFocus(NetworksRead, $"row={focusedRow is not null},focus={focused?.Name}", first: true);
         // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.

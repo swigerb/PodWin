@@ -6,6 +6,11 @@ namespace PodWin.Presentation;
 /// </summary>
 public static class FocusedRowPlace
 {
+    /// <summary>Whether any part of a row is in the view of its list.</summary>
+    public static bool Shows(double viewport, double top, double height) =>
+        double.IsFinite(viewport) && double.IsFinite(top) && double.IsFinite(height) &&
+        height > 0 && top < viewport && top + height > 0;
+
     private const double tolerance = 0.5;
 
     /// <summary>
