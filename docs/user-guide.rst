@@ -1126,7 +1126,8 @@ When PodWin knows the container, **View in Containers** opens it in the list. Wh
 a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
 IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
 addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
-there is one. **View logs** closes the result and opens the log at the entry of this failure.
+there is one. **View logs** closes the result and opens the log at the entry of this failure. A Run
+that PodWin stopped before it reached WSLc has no such entry, so the log then opens at its list.
 
 Container logs
 --------------

@@ -79,7 +79,7 @@ public sealed class LogReader(ILogFiles files, RecentLogEvents? recent)
                 break;
             }
 
-            if (!TryReadFile(name, entries, ref lines, cancellationToken))
+            if (!TryReadFile(name, name == names[0], entries, ref lines, cancellationToken))
                 unreadableFiles++;
         }
 
@@ -124,14 +124,15 @@ public sealed class LogReader(ILogFiles files, RecentLogEvents? recent)
     }
 
     private bool TryReadFile(
-        string name, Dictionary<LogEntryKey, LogEntry> entries, ref int unreadableLines, CancellationToken cancellationToken)
+        string name, bool isNewest, Dictionary<LogEntryKey, LogEntry> entries, ref int unreadableLines,
+        CancellationToken cancellationToken)
     {
         try
         {
             using var stream = files.OpenRead(name);
             if (stream.Length > maxReadBytes)
                 return false;
-            var isWhole = EndsWithLineBreak(stream);
+            var isWhole = !isNewest || EndsWithLineBreak(stream);
             using var reader = new StreamReader(stream, Encoding.UTF8);
             while (reader.ReadLine() is { } line)
             {
@@ -140,7 +141,7 @@ public sealed class LogReader(ILogFiles files, RecentLogEvents? recent)
                     continue;
                 if (TryParse(line, out var entry))
                     entries.TryAdd(entry.Key, entry);
-                // PodWin may be in the middle of its last line. Anything else that can't be read is said.
+                // PodWin may be in the middle of the last line of its newest file. Anything else that can't be read is said.
                 else if (isWhole || !reader.EndOfStream || !line.StartsWith(lineStart, StringComparison.Ordinal))
                     unreadableLines++;
             }

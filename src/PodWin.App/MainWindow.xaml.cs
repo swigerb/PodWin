@@ -2989,13 +2989,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
         ILogFiles files = new LogFolder(diagnostics.DirectoryPath);
 #endif
-        newLogErrors.Seen();
         try
         {
             await ContentDialogPresenter.ShowOwnedAsync(xamlRoot,
                 () => new LogViewerDialog(new(new(files, diagnostics.Log?.Recent), strings, entry), strings,
                     TryOpenLogsFolderAsync, () => AppWindow.Id) { XamlRoot = xamlRoot },
-                prepare: null, token);
+                // Not before: when another dialog is open, this one doesn't come, and the errors stay new.
+                prepare: _ => newLogErrors.Seen(), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

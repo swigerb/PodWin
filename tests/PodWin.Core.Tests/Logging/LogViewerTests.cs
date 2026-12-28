@@ -142,6 +142,37 @@ public sealed class LogViewerTests : IDisposable
         Assert.Equal([3L, 2L, 1L], viewer.Entries.Select(row => row.Entry.Key.Sequence));
         Assert.Equal(Filled(Text("LogWarningLines"), 1), viewer.Warning);
         Assert.Equal("3 of 3 entries", viewer.Summary);
+        Assert.StartsWith($"{viewer.Summary}\r\n{viewer.Warning}\r\n", await viewer.ExportTextAsync(Token), StringComparison.Ordinal);
+    }
+
+    // A crash or a full disk cuts off a line for good. Only the newest file can have one that is still being written.
+    [Fact]
+    public async Task ACutOffLineInAnOlderFileIsDamageAndNeverAnEmptyLog()
+    {
+        var viewer = Viewer(new Files
+        {
+            ["podwin-20261226.log"] = Line(1)[..40],
+            ["podwin-20261227.log"] = ""
+        });
+        await viewer.LoadAsync(Token);
+
+        Assert.Equal(Filled(Text("LogWarningLines"), 1), viewer.Warning);
+        Assert.Equal(Text("LogEmptyUnreadable"), viewer.EmptyMessage);
+    }
+
+    [Fact]
+    public async Task ARefreshDuringAReadingDoesNotSayThatTheLogWasReadAgain()
+    {
+        using var release = new ManualResetEventSlim();
+        var viewer = Viewer(new Files { ["podwin-20261227.log"] = Line(1) + "\n", Listing = release.Wait });
+        var loading = viewer.LoadAsync(Token);
+        await viewer.RefreshAsync(Token);
+        Assert.True(viewer.IsReading);
+        Assert.Equal("", viewer.Status);
+
+        release.Set();
+        await loading;
+        Assert.Single(viewer.Entries);
     }
 
     [Fact]
@@ -437,7 +468,13 @@ public sealed class LogViewerTests : IDisposable
     {
         public bool ListFails { get; init; }
 
-        public IReadOnlyList<string> List() => ListFails ? throw new UnauthorizedAccessException() : [.. Keys];
+        public Action? Listing { get; init; }
+
+        public IReadOnlyList<string> List()
+        {
+            Listing?.Invoke();
+            return ListFails ? throw new UnauthorizedAccessException() : [.. Keys];
+        }
 
         public Stream OpenRead(string name) => this[name] is { } text
             ? new MemoryStream(Encoding.UTF8.GetBytes(text))

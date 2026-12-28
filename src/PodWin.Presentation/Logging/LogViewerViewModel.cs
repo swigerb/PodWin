@@ -111,14 +111,15 @@ public sealed partial class LogViewerViewModel : ObservableObject
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         Status = "";
-        await ReadAsync(cancellationToken);
-        Status = strings.GetString("LogRefreshed");
+        if (await ReadAsync(cancellationToken))
+            Status = strings.GetString("LogRefreshed");
     }
 
-    private async Task ReadAsync(CancellationToken cancellationToken)
+    // False when an earlier reading still runs. Its result is the one that the person gets to see.
+    private async Task<bool> ReadAsync(CancellationToken cancellationToken)
     {
         if (IsReading)
-            return;
+            return false;
         IsReading = true;
         try
         {
@@ -132,6 +133,7 @@ public sealed partial class LogViewerViewModel : ObservableObject
 
         Warning = WarningText();
         ApplyFilter();
+        return true;
     }
 
     public void Open(LogEntryRow row)
@@ -252,14 +254,18 @@ public sealed partial class LogViewerViewModel : ObservableObject
     public void CopyDetails(IClipboardTextWriter clipboard) => Status = strings.GetString(
         ClipboardCopy.TryCopy(clipboard, DetailsText, ClipboardCopy.ForLogs()) ? "LogCopied" : "LogCopyFailed");
 
-    /// <summary>The entries that the list shows, newest first, with all their fields.</summary>
+    /// <summary>
+    /// The entries that the list shows, newest first, with all their fields. The top says how many of the log they are and what could
+    /// not be read, so that nobody takes a part for the whole.
+    /// </summary>
     public Task<string> ExportTextAsync(CancellationToken cancellationToken)
     {
         // The texts of the window are read here, and the long part, the cleaning, runs outside of its thread.
         var entries = Entries.Select(Fields).ToArray();
+        var top = Warning.Length > 0 ? $"{Summary}\r\n{Warning}\r\n\r\n" : $"{Summary}\r\n\r\n";
         return Task.Run(() =>
         {
-            var text = new StringBuilder();
+            var text = new StringBuilder(top);
             foreach (var fields in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
