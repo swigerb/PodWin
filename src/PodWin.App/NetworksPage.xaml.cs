@@ -224,12 +224,14 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
 
     // WinUI gives the focus back to what had it when a dialog opened. A dialog that a menu opens can come before the menu has
     // let go of the focus, and then its item is remembered, which is gone by the end, and the focus drops on the title bar.
-    // The button that opened the menu gets it then. A list that changed meanwhile has other rows, and the button may show one
-    // of those, so only the row that was asked about gets the focus back.
+    // The button that opened the menu gets it then. A list that changed or scrolled meanwhile can show another network at
+    // that button, so it gets the focus only while it is still in the row that was asked about.
     private void ReturnFocusToOpener(Control? opener, NetworkListItem row) =>
         FocusRestorer.RestoreAfterDialog(opener, () => XamlRoot, () =>
             pages.AppLifetimeToken.IsCancellationRequested ||
-            !ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance));
+            !ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance) ||
+            NetworksList.ContainerFromItem(row) is not { } container ||
+            !VisualTree.IsWithin(opener, container));
 
     private Control? rowActionsOpener;
     private int createInFlight;

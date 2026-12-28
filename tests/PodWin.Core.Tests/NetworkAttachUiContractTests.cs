@@ -462,7 +462,8 @@ public sealed class NetworkAttachUiContractTests
             Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row);", StringComparison.Ordinal) > wait, method);
         }
 
-        // A changed list can show another network at the same button.
+        // A list that changed or scrolled can show another network at the same button.
+        Assert.Contains("!VisualTree.IsWithin(opener, container)", code, StringComparison.Ordinal);
         Assert.Contains("!ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance)", code, StringComparison.Ordinal);
     }
 
