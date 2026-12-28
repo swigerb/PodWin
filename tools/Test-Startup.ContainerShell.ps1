@@ -393,6 +393,7 @@ function Assert-ContainerShell {
     $inspects = Get-ContainerShellInspectCount
     Open-ContainerShellReview $runningId
     Assert-ContainerShellReview $runningId $name $user
+    Save-DetailsScreenshot 'container-shell-review'
     Close-ContainerShellReview $runningId -Escape
     Assert-ContainerShellCalls @() 'Esc on the review'
     Open-ContainerShellReview $runningId
@@ -457,6 +458,7 @@ function Assert-ContainerShell {
     $null = Wait-ContainerShellOutcome @($opened) 'opened shell'
     $null = Wait-ForUi { -not (By-Id 'ContainerShellStatus') } 'the status line to go when the shell opened'
     Wait-ContainerShellCalls @('shell:launch', 'shell:sent', 'shell:shellnotfound', 'shell:launch', 'shell:sent', 'shell:opened') 'the shell that opened'
+    Save-DetailsScreenshot 'container-shell-opened'
     Write-Host 'PASS: a shell that opened showed the status line while it opened, then the result.'
 
     $script:phase = 'Open shell: Windows Terminal that goes missing'

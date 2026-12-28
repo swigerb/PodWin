@@ -120,6 +120,10 @@ function Assert-CloseWithDialogJourney {
                 if ($CloseDialogFast) {
                     Start-Sleep -Milliseconds 10
                 }
+                elseif ($run -eq 1 -and $closePath -ceq $closePaths[0]) {
+                    # The dialog that the close meets. Every way to close meets the same one, so one picture is enough.
+                    Save-DetailsScreenshot "close-with-dialog-$($dialogKind.ToLowerInvariant())"
+                }
                 if ($dialogKind -eq 'ConsentDialog') {
                     Assert-CloseConsentWhileVisible $closePath
                 }

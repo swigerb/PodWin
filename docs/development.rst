@@ -810,7 +810,9 @@ runner is a Windows Server. The test VM proves those. Once the workflow file is 
 
     gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
 
-Each job uploads the captures and failure records of its journeys.
+Each job uploads the captures and failure records of its journeys. A journey has to save at
+least one picture after ``001-environment.png``, the picture of the start. One that saves none
+fails, although its checks passed.
 A journey that fails saves the window as it was, as ``failure.png`` beside its ``failure.json``
 (in the evidence directory when the run has no record path), so that a failure such as
 "not in view" can be seen. The capture is made in the one catch of ``Test-Startup.ps1`` where a
