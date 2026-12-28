@@ -57,6 +57,9 @@ public sealed class FocusedRowPlaceTests
             SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
         Assert.Contains("rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement)",
             SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
+        // The row is judged again when the read starts: a person can scroll it away while the button has the focus.
+        Assert.Contains("? NetworksList.ContainerFromItem(row) : focused;",
+            SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"), StringComparison.Ordinal);
         // A build without the trace drops the arguments of its calls too.
         Assert.DoesNotMatch(@"TraceRowFocus\([^;]*FocusRow\(", SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs"));
         var reveal = SourceTree.Read(@"src\PodWin.App\Controls\FocusedRowReveal.cs");

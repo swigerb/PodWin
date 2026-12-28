@@ -628,7 +628,12 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
                 # A flyout that has just opened gives the focus to its first control, and that can come after the request
                 # above and scroll the button away again.
                 elseif ($element.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) {
-                    Show-Element $element
+                    try { Show-Element $element }
+                    catch {
+                        # A flyout that redraws replaces the element or refuses the focus for a moment: look it up again.
+                        if (-not (Test-UiElementUnavailable $_.Exception) -and
+                            -not (Test-UiFocusRefused $_.Exception)) { throw }
+                    }
                 }
             }
         } "$Id visible after focus request"

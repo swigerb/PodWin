@@ -337,8 +337,9 @@ announced by ``controls:LiveText``),
 outside the scroll area. For an alias it names the field, and the link after it (``NetworkAttachReviewLink``) goes there. A
 message is announced once, after typing pauses. In the list of networks, a row that takes the focus is shown whole
 (``FocusedRowReveal``), also after a dialog closes, and a click moves nothing. After **Refresh**, the row that had the
-focus before it gets it back (``RowFocusReturn``), unless the person moved on or had scrolled that row out of view. Verify in the native app, at 200 percent
-text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+focus before it gets it back (``RowFocusReturn``), unless the person moved on or had scrolled that row out of view.
+Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each container with its state and
+reason, that it reads each message once, that
 the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
 endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 

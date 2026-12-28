@@ -370,8 +370,10 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
         var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as FrameworkElement : null;
-        var focusedRow = ReferenceEquals(focused, NetworksRead) ? rowBeforeRead
-            : FocusedRowReveal.ItemInView(NetworksList, focused) as NetworkListItem;
+        // The person can have scrolled the row away since the button took the focus.
+        var place = ReferenceEquals(focused, NetworksRead) && rowBeforeRead is { } row
+            ? NetworksList.ContainerFromItem(row) : focused;
+        var focusedRow = FocusedRowReveal.ItemInView(NetworksList, place) as NetworkListItem;
         StopRowFocusReturn();
         TraceRowFocus(NetworksRead, $"row={focusedRow is not null},focus={focused?.Name}", first: true);
         // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.
