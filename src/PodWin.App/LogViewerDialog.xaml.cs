@@ -80,7 +80,7 @@ public sealed partial class LogViewerDialog : ContentDialog, IAsyncDisposable, I
             ViewModel.Level = (LogLevelFilter)LevelBox.SelectedIndex;
     }
 
-    private void EntryList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
+    private static void EntryList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
         AutomationProperties.SetName(args.ItemContainer,
             !args.InRecycleQueue && args.Item is LogEntryRow row
                 ? LogViewerViewModel.RowAccessibleName(row)
