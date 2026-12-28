@@ -1073,8 +1073,10 @@ public sealed class ImagePickerLookupTests
         Assert.All(watched.Texts.TakeWhile(text => text != takeBackNotSaved), text => Assert.Equal("", text));
     }
 
+    // As in the app, everything comes back to one thread. On two threads, both calls could find that nothing was announced yet, and
+    // then the second announcement of the same text was no change.
     [Fact]
-    public async Task ASecondTakeBackWhileTheSaveRunsSaysHowTheSaveEndedAndNotBefore()
+    public Task ASecondTakeBackWhileTheSaveRunsSaysHowTheSaveEndedAndNotBefore() => SingleThread.RunAsync(async _ =>
     {
         var live = await LiveFixture.OpenAsync();
         await live.AllowAsync(mcrHost);
@@ -1093,7 +1095,7 @@ public sealed class ImagePickerLookupTests
 
         Assert.Equal([takeBackNotSaved, takeBackNotSaved], watched.Announcements);
         Assert.Equal(takeBackNotSaved, live.Picker.Live.PermissionText);
-    }
+    });
 
     [Fact]
     public async Task AnAllowThatCannotBeSavedIsCalledNotSavedAfterTheSaveFailedAndNotWhileItRuns()

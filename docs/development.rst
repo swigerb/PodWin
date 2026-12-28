@@ -1115,9 +1115,9 @@ The window can run out before the page has its final layout: the cap of the
 controls, a toolbar that wraps, a window that resizes, or a page that is back with
 its viewer at the start can change the room of the result afterwards, and then the
 result is cut off at a cap that was right for an earlier layout. A page that gives
-its result room that it changes later (OutcomeBar.ReframesResult, which only the
-Images page sets) therefore shows the result again when the size of its controls or
-of the stack above its list changes, and when the page is back, for as long as the
+its result room that it changes later (OutcomeBar.ReframesResult, which the
+Images and Volumes pages set) therefore shows the result again when the size of its
+controls or of the stack above its list changes, and when the page is back, for as long as the
 person has not taken over: a key, a click or the wheel in the page, or a view that
 moved by itself (PendingReveal.CanReframe). A key or a click from outside the page
 holds that back only until the page is back (PendingReveal.Pause and Return). A

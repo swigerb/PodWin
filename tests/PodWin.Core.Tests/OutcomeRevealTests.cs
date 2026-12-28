@@ -135,8 +135,8 @@ public sealed class OutcomeRevealTests
     }
 
     // A page that changes the room of its result after the window ran out asks the bar to show the result again. The Images
-    // page does, with the cap of its controls, and the bar answers only while the page is on screen, no reveal runs, and the
-    // person has not taken over or paused it.
+    // page does, with the cap of its controls, and the Volumes page, when the window shrinks. The bar answers only while the
+    // page is on screen, no reveal runs, and the person has not taken over or paused it.
     [Fact]
     public void ThePageThatChangesTheRoomOfItsResultGetsItShownAgainUnlessThePersonTookOver()
     {
@@ -170,9 +170,23 @@ public sealed class OutcomeRevealTests
         Assert.Equal("ImagesControlsStack", (string?)stack.Attribute(xaml + "Name"));
         foreach (var child in new[] { "ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar" })
             Assert.Contains(stack.Elements(), element => (string?)element.Attribute(xaml + "Name") == child);
-        // Only that page asks. The other pages keep the reveal that they had.
+        // The Volumes page asks too (#391): its result is cut off when the window shrinks after the reveal ran out.
+        var volumes = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "VolumesPage.xaml.cs"));
+        Assert.Contains("VolumesOutcomeBar.ReframesResult = true;", volumes, StringComparison.Ordinal);
+        Assert.Contains("VolumesControlsViewport.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();", volumes, StringComparison.Ordinal);
+        Assert.Contains("VolumesControlsStack.SizeChanged += (_, _) => VolumesOutcomeBar.Reframe();", volumes, StringComparison.Ordinal);
+        // The result and everything above it are in the one stack that the page listens to.
+        var volumesMarkup = XDocument.Parse(SourceTree.Read(Path.Combine("src", "PodWin.App", "VolumesPage.xaml")));
+        var volumesViewer = volumesMarkup.Descendants(ui + "ScrollViewer")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "VolumesControlsViewport");
+        var volumesStack = Assert.Single(volumesViewer.Elements());
+        Assert.Equal("VolumesControlsStack", (string?)volumesStack.Attribute(xaml + "Name"));
+        foreach (var child in new[] { "VolumesToolbar", "VolumesOutcomeBar" })
+            Assert.Contains(volumesStack.Elements(), element => (string?)element.Attribute(xaml + "Name") == child);
+        // Only those pages ask. The other pages keep the reveal that they had.
         foreach (var other in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml.cs", SearchOption.AllDirectories)
                      .Where(path => !path.EndsWith("ImagesPage.xaml.cs", StringComparison.Ordinal) &&
+                                    !path.EndsWith("VolumesPage.xaml.cs", StringComparison.Ordinal) &&
                                     !path.EndsWith("OutcomeBar.xaml.cs", StringComparison.Ordinal)))
             Assert.DoesNotContain("ReframesResult", SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), other)), StringComparison.Ordinal);
     }
