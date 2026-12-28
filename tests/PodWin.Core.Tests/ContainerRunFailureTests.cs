@@ -209,7 +209,11 @@ public sealed class ContainerRunFailureTests : IDisposable
         {
         }
 
+<<<<<<< HEAD
         Assert.Equal(unclassified with { WslcMessage = NativeSmokeRuntime.ShownRunWslcText(reference) }, result);
+=======
+        Assert.Equal(unclassified with { WslcMessage = NativeSmokeRuntime.RunWslcText }, result);
+>>>>>>> origin/dev
         Assert.Equal(expected, ContainerRunTrace.Of(result, name, before, after).State);
     }
 
