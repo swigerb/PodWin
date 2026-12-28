@@ -806,9 +806,7 @@ public sealed class CommandPaletteTests
         var callback = Regex.Match(method.Value,
             @"(?ms)target\.DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low, \(\) =>\s*\{.*?^        \}\);");
         Assert.True(callback.Success);
-        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParked, closing);",
-            callback.Value);
-        Assert.Contains("bool IsParked(object? focused) => IsParkedByWinUI(focused) || ReferenceEquals(focused, leftByWinUI);",
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);",
             callback.Value);
 
         var synchronous = Regex.Match(source,

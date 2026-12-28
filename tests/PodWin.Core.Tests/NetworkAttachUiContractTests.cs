@@ -459,16 +459,12 @@ public sealed class NetworkAttachUiContractTests
             var wait = click.IndexOf("await ", StringComparison.Ordinal);
             // The menu can close and another can open while the dialog is up, so its button is taken first.
             Assert.True(taken > 0 && wait > taken, method);
-            Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row", StringComparison.Ordinal) > wait, method);
+            Assert.True(click.IndexOf("ReturnFocusToOpener(opener, row, before);", StringComparison.Ordinal) > wait, method);
         }
 
-        // WinUI can leave the focus on a control after the page, such as the log button of the window. Only a dialog that has
-        // just closed says so: after a change ran, the same place can be the choice of a person.
-        Assert.Contains("leftByWinUI = FocusManager.GetFocusedElement(xamlRoot);",
-            Method(code, "private async Task ChooseAndChangeAsync("), StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(code, @"leftByWinUI = FocusManager"));
-        Assert.Contains("IsParkedByWinUI(focused) || ReferenceEquals(focused, leftByWinUI)",
-            SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs"), StringComparison.Ordinal);
+        // The change can run for long, and a person who went elsewhere meanwhile stays there.
+        Assert.Contains("pages.AppLifetimeToken.IsCancellationRequested || interactions != before ||", code,
+            StringComparison.Ordinal);
         // A list that changed or scrolled can show another network at the same button.
         Assert.Contains("!VisualTree.IsWithin(opener, container)", code, StringComparison.Ordinal);
         Assert.Contains("!ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance)", code, StringComparison.Ordinal);

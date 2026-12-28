@@ -494,9 +494,10 @@ public sealed class ImagePullOutcomeLifetimeTests
     public void OneRuleTellsFocusThatWinUIParkedFromFocusThatSomeoneChose()
     {
         var restorer = SourceTree.Read(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
-        Assert.Contains("public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;", restorer, StringComparison.Ordinal);
-        Assert.Contains("bool IsParked(object? focused) => IsParkedByWinUI(focused) || ReferenceEquals(focused, leftByWinUI);", restorer, StringComparison.Ordinal);
-        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParked, closing);", restorer, StringComparison.Ordinal);
+        Assert.Contains("public static bool IsParkedByWinUI(object? focused) =>\n        focused is null or TitleBar or Button { Name: \"LogsButton\" };", restorer, StringComparison.Ordinal);
+        // The rule names the button that the window has after its page.
+        Assert.Contains("<Button x:Name=\"LogsButton\"", SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml")), StringComparison.Ordinal);
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);", restorer, StringComparison.Ordinal);
 
         // No second copy of the rule: no other code asks whether the focused element is the title bar control.
         var copies = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
