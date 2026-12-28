@@ -311,6 +311,11 @@
                                Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.Messages.Arguments), Mode=OneWay}" />
                     <TextBlock x:Uid="ContainerRunArgumentsHelp" TextWrapping="Wrap"
                                Style="{ThemeResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Name="ArgumentsNoteText" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="ContainerRunArgumentsNote"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               Text="{x:Bind ViewModel.ArgumentsNote, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.ArgumentsNote), Mode=OneWay}" />
                 </StackPanel>
                 <ToggleSwitch x:Uid="ContainerRunPublish"
                               AutomationProperties.AutomationId="ContainerRunPublish"

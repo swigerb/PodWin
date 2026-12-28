@@ -10,9 +10,13 @@ namespace PodWin.App;
 internal sealed partial class NativeSmokeRuntime
 {
     internal const string LogOldMessage = "Synthetic old failure of the log scenario.";
-    internal const string RunWslcMessage = "Synthetic WSLc refusal: no route to podwin-qual for the fixture.";
     internal const string LogSecretCanary = "smoke-log-canary-7f3a";
-    private const string runWslcRawMessage = RunWslcMessage + " password=" + LogSecretCanary;
+    private const string runWslcRawMessage = RunWslcText + " password=" + LogSecretCanary;
+
+    /// <summary>What the result of this Run may say of it: the same words, with the value taken out.</summary>
+    internal static string ShownRunWslcText(string reference) =>
+        reference == RunCreateFailureReference ? RunWslcText + " password=[hidden]" : RunWslcText;
+
     private const string oldLine =
         """{"Timestamp":"2026-01-02T03:04:05.0000000Z","Level":"Error","MessageTemplate":"WSLc operation {Work} failed. HResult={HResult:l}. WSLc said: {WslcMessage}","RenderedMessage":"","Properties":{"Work":"PullImage","HResult":"0x80004005","WslcMessage":"Synthetic old failure of the log scenario.","ProcessId":1,"Sequence":1}}""";
     private readonly SmokeLogFiles logFiles = new();

@@ -547,7 +547,8 @@ A Run that fails
 ----------------
 
 The result says at which step a Run failed and whether there is a container. PodWin never
-tries again and never removes a container by itself. ``diagnostics.log`` gets one event for a
+tries again and never removes a container by itself. When WSLc says why, its own words are in the
+result after **WSLc said**, and in ``podwin-<date>.log``. ``diagnostics.log`` gets one event for a
 Run that did not end with a running container:
 
 * ``ContainerRunRefused``: PodWin refused the Run before it asked WSLc for a container.

@@ -35,6 +35,25 @@ function Initialize-ContainerRunForm($Scenario, [string] $Name) {
     $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
     $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
     if ($Scenario.ContainsKey('Port')) { Set-ContainerRunPort $Scenario.Port }
+    Assert-ContainerRunShellNote $Scenario
+}
+
+# Only an image that is known to start a shell has the note, and only while Arguments is empty. PodWin never fills them in.
+function Assert-ContainerRunShellNote($Scenario) {
+    $isShell = $Scenario.Image.EndsWith('/run-shell:fixture', [StringComparison]::Ordinal)
+    if (-not $isShell) {
+        if (By-Id 'ContainerRunArgumentsNote') { throw "The $($Scenario.Name) form said that its image starts a shell." }
+        return
+    }
+    $note = Get-ResourceValue 'ContainerRunArgumentsShellNote'
+    $null = Wait-ForUi { $text = By-Id 'ContainerRunArgumentsNote'; $text -and $text.Current.Name -ceq $note } 'the note of an image that starts a shell'
+    $box = Wait-ForUi { By-Id 'ContainerRunArguments' } 'the empty Arguments box'
+    $typed = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if ($typed) { throw "The form filled in the arguments of a shell image: $typed" }
+    if ($Scenario.ContainsKey('Arguments')) {
+        Set-ContainerRunArguments ($Scenario.Arguments -join "`r`n")
+        $null = Wait-ForUi { -not (By-Id 'ContainerRunArgumentsNote') } 'the note to go once Arguments has a command'
+    }
 }
 
 function Set-ContainerRunPort([int] $Port) {
@@ -93,12 +112,14 @@ function Assert-ContainerRunReview($Scenario, [string] $Name) {
     }
     else { Get-ResourceValue 'ContainerRunPortNone' }
     foreach ($text in @($Scenario.Image, $Name,
-            (Get-ResourceValue 'ContainerRunCommandImageDefault'),
             (Get-ResourceValue 'ContainerRunNetworkBridged'),
             $port,
             (Get-ResourceValue 'ContainerRunConsentExplanation'))) {
         $null = Wait-ForUi { Visible-Name $text } "review text '$text'"
     }
+    $command = if ($Scenario.ContainsKey('Arguments')) { $Scenario.Arguments -join "`r`n" }
+    else { Get-ResourceValue 'ContainerRunCommandImageDefault' }
+    Assert-ContainerRunReviewTexts @($command) 'the arguments of the review'
 }
 
 function Get-ContainerRunDialogText {
@@ -146,6 +167,9 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
     return $calls.Count
 }
 
+# What the fake WSLc says about a Run that it can't create or start (NativeSmokeRuntime.RunWslcText).
+function Get-ContainerRunWslcText { "Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90" }
+
 # The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
 # the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
@@ -165,6 +189,12 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
+    # The title of a failed create or start, or of a lost session, comes with the words of WSLc, whole. No other result has them.
+    $failed = @('ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreatedStartFailedTitle',
+        'ContainerRunOutcomeUnknownTitle' | Where-Object { $Scenario.Texts -ccontains $_ }).Count -gt 0
+    $said = Get-ResourceValue 'ContainerRunOutcomeWslcSaid'
+    if ($failed -and -not $text.Contains($said -f (Get-ContainerRunWslcText))) { throw "The $($Scenario.Name) outcome lacked the words of the runtime." }
+    if (-not $failed -and $text.Contains(($said -split '\{0\}')[0])) { throw "The $($Scenario.Name) outcome had words of the runtime." }
     if ([bool] ($text -match $idPattern) -ne [bool] $Scenario.Id) {
         throw "The $($Scenario.Name) outcome container ID presence was wrong."
     }
@@ -854,6 +884,11 @@ function Assert-ContainerRun {
            Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
+        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false
+           Texts = 'ContainerRunOutcomeExitedQuicklyTitle', 'ContainerRunOutcomeExitedQuicklyZeroReason' },
+        # The fixture keeps running only when it gets exactly these arguments.
+        @{ Name = 'shell image with arguments'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; Arguments = 'sleep', '300'
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
         @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
         @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false

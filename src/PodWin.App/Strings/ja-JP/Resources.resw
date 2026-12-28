@@ -8101,6 +8101,7 @@ ID: {1}
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>[コンテナー] で表示</value></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>エラー コード: {0}。</value></data>
+  <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>WSLc のメッセージ: {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>終了コード 0 は、コマンドがエラーなしで完了したことを示します。実行ではターミナルが提供されないため、シェルを起動するイメージはすぐに停止します。</value></data>
   <data name="ContainerRunOutcomeStartPortConflictReason" xml:space="preserve"><value>ホスト ポートが既に使用されています。</value></data>
   <data name="ContainerRunOutcomeTraceNotRead" xml:space="preserve"><value>PodWin は、コンテナーが残っているかどうかを確認できませんでした。コンテナーでこの名前を探してください。</value></data>
@@ -8289,6 +8290,7 @@ ID: {1}
   <data name="ContainerRunArguments.Header" xml:space="preserve"><value>引数</value></data>
   <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>引数 (1 行に 1 つ)</value></data>
   <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>1 行に 1 つの引数。シェルは使用しません。</value></data>
+  <data name="ContainerRunArgumentsShellNote" xml:space="preserve"><value>このイメージはシェルを起動します。実行ではターミナルが提供されないため、コンテナーはすぐに停止します。実行し続けるには、コマンドを入力してください。たとえば、sleep と 300 を別々の行に入力します。</value></data>
   <data name="ContainerRunPublish.Header" xml:space="preserve"><value>この PC のみに 1 つのポートを公開する</value></data>
   <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>オン</value></data>
   <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>オフ</value></data>

@@ -508,7 +508,8 @@ function Assert-PullAndRunJourney {
     Assert-ContainerRunOutcome @{ Name = 'pull and run port conflict'; Id = $true; Link = $false
         Texts = @('ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage') }
     Assert-PullAndRunBanner 'Error' (Get-ResourceValue 'StarterLaunchOutcomeNotStartedTitle') @(
-        (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedTitle'), (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedMessage')) 'run failure'
+        (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedTitle'), (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedMessage'),
+        ((Get-ResourceValue 'ContainerRunOutcomeWslcSaid') -f (Get-ContainerRunWslcText))) 'run failure'
     Assert-PullAndRunCounts 5 0 3 'The run failure'
 
     $script:phase = 'an image whose ID changes before the run'

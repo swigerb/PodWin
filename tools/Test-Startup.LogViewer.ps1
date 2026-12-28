@@ -94,7 +94,7 @@ function Assert-LogViewerFromRun {
     $prefix = 'example.invalid/podwin/'
     Select-Navigation 'NavigateImages' 'Images for View logs'
     Open-LogsFromFailedRun "${prefix}run-create-failure:fixture" 'smoke-view-logs'
-    $message = 'Synthetic WSLc refusal: no route to podwin-qual for the fixture.'
+    $message = Get-ContainerRunWslcText
     $null = Wait-ForUi {
         $said = Get-LogViewerText 'LogEntryWslc'
         $said -and $said.StartsWith($message, [StringComparison]::Ordinal)

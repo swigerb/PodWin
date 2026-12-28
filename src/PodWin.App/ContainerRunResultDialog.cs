@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
+using PodWin.Presentation.Logging;
 
 namespace PodWin.App;
 
@@ -60,12 +61,13 @@ internal static class ContainerRunResultDialog
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        var content = new StackPanel { Spacing = 8, Children = { bar, status } };
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
             RequestedTheme = DialogTheme.Of(xamlRoot),
             Title = outcome.Title,
-            Content = new StackPanel { Spacing = 8, Children = { bar, status } },
+            Content = content,
             CloseButtonText = strings.GetString("ContainerRunResultClose"),
             DefaultButton = ContentDialogButton.Close
         };
@@ -116,7 +118,28 @@ internal static class ContainerRunResultDialog
                 : strings.GetString("ContainerRunResultViewInContainers");
             offerContainer();
         }
+        // The log says more about a Run that did not go well. A Run that never reached WSLc has no entry of its own there, and
+        // the entry of an older Run must not stand in for it, so the log then opens at its list.
+        var viewsLogs = false;
+        LogEntryKey? logEntry = null;
+        if (result.Outcome != OrdinaryContainerRunOutcome.Running)
+        {
+            logEntry = flow.Dispatched ? pages.LastRunFailure() : null;
+#if PODWIN_UI_SMOKE
+            logEntry = NativeSmokeRuntime.LogTarget(logEntry, result.Failure);
+#endif
+            var viewLogs = new Button { Content = strings.GetString("ContainerRunResultViewLogs") };
+            AutomationProperties.SetAutomationId(viewLogs, "ContainerRunResultViewLogs");
+            viewLogs.Click += (_, _) =>
+            {
+                viewsLogs = true;
+                dialog.Hide();
+            };
+            content.Children.Add(viewLogs);
+        }
         await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
+        if (viewsLogs)
+            await pages.ShowLogsAsync(logEntry);
         if (viewsContainer && flow.Trace.Container is { } container && pages.IsConnectedTo(target))
             pages.ShowContainer(container);
         return readHere;

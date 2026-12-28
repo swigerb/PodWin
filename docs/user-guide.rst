@@ -1057,10 +1057,13 @@ you chose. PodWin never downloads images for Run, and never deletes or retries w
 something fails.
 
 The form starts with the container name, the arguments and one published port. Arguments are
-one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
-PC can reach it. Everything else is in groups that stay closed until you open them. A group
-that has a problem opens by itself. Each problem is written beside its field, and the first
-one is also written next to **Review**, which stays off until the form is valid.
+one per line, with no shell. For an image that PodWin knows to start a shell, such as
+Alpine, a note says that the container stops at once without arguments and gives ``sleep``
+and ``300``, on separate lines, as an example. PodWin never fills in the arguments itself. A
+published port is TCP and bound to ``127.0.0.1``, so only this PC can reach it. Everything
+else is in groups that stay closed until you open them. A group that has a problem opens by
+itself. Each problem is written beside its field, and the first one is also written next to
+**Review**, which stays off until the form is valid.
 
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
   use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
@@ -1119,8 +1122,11 @@ A failed Run also says what is known about a container:
   as Alpine, stops at once, because Run gives it no terminal. To keep it running, enter a
   command in **Arguments**, for example ``sleep`` and ``300`` on separate lines.
 
-When PodWin knows the container, **View in Containers** opens it in the list. When PodWin
-can't name the cause, the result shows WSLc's error code, if there is one.
+When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
+a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
+IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
+addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
+there is one. **View logs** closes the result and opens the log at the entry of this failure.
 
 Container logs
 --------------

@@ -42,6 +42,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
         AutomationProperties.GetDescribedBy(HostPortBox).Add(HostPortNoteText);
+        AutomationProperties.GetDescribedBy(ArgumentsBox).Add(ArgumentsNoteText);
         announcement = new(ViewModel.CurrentMessages);
         announceTimer = DispatcherQueue.CreateTimer();
         announceTimer.Interval = typingPause;
