@@ -399,6 +399,7 @@ function Assert-UnknownArchitectureJourney {
             if (By-Id $page[2]) { throw "An unrecognized architecture still exposed $($page[2]) in $theme." }
             Assert-RuntimeUnavailableGuide $page[3]
         }
+        Save-DetailsScreenshot "unknown-architecture-agent-sandboxes-$($theme.ToLowerInvariant())"
     }
     Select-Navigation 'NavigateEnvironment' 'Environment destination'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Environment page ready'
@@ -427,5 +428,6 @@ function Assert-UnknownArchitectureJourney {
         throw 'Environment still displayed a discovery-failed warning for an unrecognized architecture.'
     }
     Assert-Calls 0 $startupTrace
+    Save-DetailsScreenshot 'unknown-architecture-environment'
     Write-Host "PASS: An unrecognized architecture exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
 }

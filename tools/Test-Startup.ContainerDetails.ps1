@@ -241,6 +241,7 @@ function Assert-ContainerStart {
     Assert-OperationOutcome 'ContainersOutcome' 'Success' $expectedStartStatus (Get-OutcomeText 'OutcomeRefreshed') 'container Start'
     $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
     Assert-Calls 4 $trace
+    Save-DetailsScreenshot 'container-start-result-dark'
     Write-Host "PASS: row and details offered Start; one exact Start produced an observed Running refresh with no Restart; $trace"
 }
 

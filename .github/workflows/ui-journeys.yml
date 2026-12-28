@@ -159,9 +159,13 @@ jobs:
                 Write-Host "$scenario was stopped after $minutes minutes."
               }
               $journey.WaitForExit()
+              # A journey that passes with only the picture of the start leaves nothing to look at (#376).
+              $pictures = @(Get-ChildItem -LiteralPath $evidence -Filter *.png -File |
+                Where-Object Name -NotIn '001-environment.png', 'failure.png').Count
+              if ($pictures -eq 0) { Write-Host "$scenario saved no picture after startup. Add Save-DetailsScreenshot at the state that matters." }
               $result = [pscustomobject]@{
                 Scenario = $scenario
-                Result = if ($journey.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+                Result = if ($journey.ExitCode -eq 0 -and $pictures -gt 0) { 'PASS' } else { 'FAIL' }
                 Seconds = [int] $clock.Elapsed.TotalSeconds
               }
               "| ``$($result.Scenario)`` | $($result.Result) | $($result.Seconds) |" >> $env:GITHUB_STEP_SUMMARY
