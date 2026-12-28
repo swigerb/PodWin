@@ -89,6 +89,24 @@ Guide de l’utilisateur intégré, utilisable hors connexion (en anglais)
 ## What's new
 
 ```text
+PodWin 2.0.2 vous dit pourquoi une opération a échoué et ce que vous pouvez faire ensuite.
+
+• Lorsque l’exécution d’un conteneur échoue, PodWin affiche l’étape, la raison si elle est connue et le message d’origine de WSLc. Il vérifie aussi si un conteneur est resté.
+• Ouvrez le nouveau journal avec un bouton en bas de la fenêtre. Vous pouvez y rechercher, le filtrer, et copier ou exporter des entrées. Le journal reste sur votre PC, et PodWin en retire les secrets connus et les données personnelles.
+• Le formulaire d’exécution vous prévient lorsqu’une image de départ ouvre seulement un shell et s’arrêterait aussitôt.
+• La recherche et l’extraction d’images indiquent plus clairement ce qui s’est passé, par exemple lorsque vous êtes hors connexion.
+• Les formulaires des réseaux et des volumes affichent chaque erreur une seule fois, à côté de son champ, et vous mènent à ce champ.
+• Lorsque vous déconnectez un conteneur de son dernier réseau, l’avertissement apparaît désormais en premier.
+• Les détails d’un conteneur affichent un code de sortie seulement lorsque le conteneur est terminé.
+• Les images de départ, les commutateurs et les valeurs du processeur suivent votre langue et votre format de nombres.
+• Avec une taille de texte de 200 %, davantage de messages et de listes s’affichent en entier, et l’utilisation en temps réel et les événements gardent de la place pour leurs données.
+```
+
+## Previous release notes (2.0.1)
+
+```text
+PodWin 2.0.1 a été publié dans le Microsoft Store avec ces notes :
+
 PodWin 2.0 facilite la recherche, l’exécution et la gestion des conteneurs.
 
 • Partez d’une liste d’images de départ sûres, ou recherchez dans un registre. PodWin ne contacte un registre qu’après votre autorisation.
@@ -101,10 +119,4 @@ PodWin 2.0 facilite la recherche, l’exécution et la gestion des conteneurs.
 • Consultez l’espace disque utilisé par les sessions et les bacs à sable, et supprimez en une seule fois les données conservées de plusieurs bacs à sable.
 • Connectez GitHub Copilot, Visual Studio Code ou Claude Desktop avec une configuration prête à l’emploi.
 • Les listes et les boîtes de dialogue restent lisibles avec une taille de texte de 200 %.
-```
-
-## Previous release notes (1.6.0)
-
-```text
-PodWin 1.6.0 est distribué via le Microsoft Store, le canal public pris en charge. L’interface est désormais disponible en anglais, allemand, espagnol, français et japonais, suit la langue d’affichage de Windows et utilise l’anglais pour les autres langues. L’échec de création d’une Agent Sandbox est désormais annoncé de façon fiable sur la page Agent Sandboxes. À l’arrêt de Logs Follow, PodWin attend brièvement les nouvelles sorties, ce qui réduit fortement les risques de couper les dernières lignes. Les dialogues de consentement cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu le focus pour la première fois, afin de ne plus déplacer le focus depuis l’emplacement choisi par vous ou le lecteur d’écran. Les confirmations pour arrêter, redémarrer et supprimer des conteneurs, ainsi que pour supprimer et nettoyer des images, s’ouvrent désormais avec le focus clavier sur Annuler, le choix par défaut le plus sûr. Lorsqu'il ne reconnaît pas l’architecture du processeur, PodWin affiche désormais un état clair et honnête au lieu d’un élément invisible dans une liste de contrôle.
 ```

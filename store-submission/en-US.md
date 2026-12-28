@@ -89,6 +89,24 @@ Built-in User Guide that works offline
 ## What's new
 
 ```text
+PodWin 2.0.2 tells you why something failed and what you can do next.
+
+• When a Run fails, PodWin shows the step, the reason if it is known, and WSLc's own message. It also checks whether a container was left behind.
+• Open the new log with a button at the bottom of the window. Search it, filter it, and copy or export entries. The log stays on your PC, and PodWin takes out known secrets and personal details.
+• The Run form tells you when a starter image only opens a shell and would stop at once.
+• Searching and pulling images say more clearly what happened, for example when you are offline.
+• The forms for networks and volumes show each error once, beside its field, and take you to that field.
+• When you disconnect a container from its last network, the warning now comes first.
+• Container details show an exit code only when the container has ended.
+• Starter images, switches and CPU values follow the language and the number format you use.
+• At 200% text size, more messages and lists are shown whole, and live usage and events keep room for their data.
+```
+
+## Previous release notes (2.0.1)
+
+```text
+PodWin 2.0.1 went to the Microsoft Store with these notes:
+
 PodWin 2.0 makes it easier to find, run and manage containers.
 
 • Start from a list of safe starter images, or search a registry. PodWin contacts a registry only after you allow it.
@@ -101,10 +119,4 @@ PodWin 2.0 makes it easier to find, run and manage containers.
 • See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
 • Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.
 • Lists and dialogs stay readable at 200% text size.
-```
-
-## Previous release notes (1.6.0)
-
-```text
-PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```

@@ -89,6 +89,24 @@ Integriertes Benutzerhandbuch, auch offline (auf Englisch)
 ## What's new
 
 ```text
+PodWin 2.0.2 sagt Ihnen, warum etwas fehlgeschlagen ist und was Sie als Nächstes tun können.
+
+• Wenn das Ausführen eines Containers fehlschlägt, zeigt PodWin den Schritt, den Grund, sofern bekannt, und die Originalmeldung von WSLc. PodWin prüft auch, ob ein Container zurückgeblieben ist.
+• Öffnen Sie das neue Protokoll über eine Schaltfläche am unteren Fensterrand. Sie können es durchsuchen und filtern sowie Einträge kopieren oder exportieren. Das Protokoll bleibt auf Ihrem PC, und PodWin entfernt bekannte Geheimnisse und persönliche Angaben.
+• Das Formular zum Ausführen weist darauf hin, wenn ein Starter-Image nur eine Shell öffnet und sofort beendet würde.
+• Beim Suchen und Abrufen von Images steht klarer da, was passiert ist, zum Beispiel wenn Sie offline sind.
+• Die Formulare für Netzwerke und Volumes zeigen jeden Fehler einmal, neben dem Feld, und führen Sie zu diesem Feld.
+• Wenn Sie einen Container von seinem letzten Netzwerk trennen, steht die Warnung jetzt an erster Stelle.
+• Die Containerdetails zeigen einen Exitcode nur, wenn der Container beendet ist.
+• Starter-Images, Schalter und CPU-Werte folgen Ihrer Sprache und Ihrem Zahlenformat.
+• Bei 200 % Textgröße sind mehr Meldungen und Listen vollständig zu sehen, und Live-Nutzung und Ereignisse behalten Platz für ihre Daten.
+```
+
+## Previous release notes (2.0.1)
+
+```text
+PodWin 2.0.1 wurde mit diesen Hinweisen im Microsoft Store veröffentlicht:
+
 PodWin 2.0 erleichtert es, Container zu finden, auszuführen und zu verwalten.
 
 • Beginnen Sie mit einer Liste sicherer Starter-Images oder suchen Sie in einer Registry. PodWin kontaktiert eine Registry erst, nachdem Sie dies erlaubt haben.
@@ -101,10 +119,4 @@ PodWin 2.0 erleichtert es, Container zu finden, auszuführen und zu verwalten.
 • Sehen Sie, wie viel Speicherplatz Sitzungen und Sandboxes belegen, und entfernen Sie die beibehaltenen Daten mehrerer Sandboxes auf einmal.
 • Verbinden Sie GitHub Copilot, Visual Studio Code oder Claude Desktop mit einer vorgefertigten Konfiguration.
 • Listen und Dialoge bleiben bei 200 % Textgröße lesbar.
-```
-
-## Previous release notes (1.6.0)
-
-```text
-PodWin 1.6.0 wird über den Microsoft Store als unterstützten öffentlichen Vertriebskanal bereitgestellt. Die Benutzeroberfläche ist jetzt auf Englisch, Deutsch, Spanisch, Französisch und Japanisch verfügbar, folgt der Windows-Anzeigesprache und verwendet für andere Sprachen Englisch. Ein Fehler beim Erstellen einer Agent-Sandbox wird jetzt zuverlässig auf der Seite Agent Sandboxes angezeigt. Beim Beenden von Logs Follow wartet PodWin kurz auf die neuesten Ausgaben, damit die letzten Zeilen weniger wahrscheinlich abgeschnitten werden. Zustimmungsdialoge ziehen den Fokus nach drei Sekunden nicht erneut auf Abbrechen, nachdem dieses Element erstmals den Fokus erhalten hat, und lenken ihn danach nicht von der Stelle ab, an der Sie oder eine Sprachausgabe ihn platziert haben. Die Bestätigungen für Beenden, Neustarten und Löschen von Containern sowie für Entfernen und Bereinigen von Images öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen, der sicheren Standardauswahl. Bei einer unbekannten Prozessorarchitektur zeigt PodWin jetzt einen klaren, ehrlichen Status statt eines unsichtbaren Checklistenpunktes.
 ```

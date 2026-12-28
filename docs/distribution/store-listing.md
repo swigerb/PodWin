@@ -35,14 +35,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 2.0.1.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 2.0.2.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 2.0.1 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 2.0.2 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -202,21 +202,20 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 2.0 makes it easier to find, run and manage containers.
+PodWin 2.0.2 tells you why something failed and what you can do next.
 
-• Start from a list of safe starter images, or search a registry. PodWin contacts a registry only after you allow it.
-• Pull and run a service such as NGINX or PostgreSQL in one flow. You review each step.
-• Run with more ports, environment values, folders, volumes and a restart policy, and save the settings as a preset.
-• Set up your first session with one confirmation. Switch between sessions without disconnecting first.
-• Create networks and volumes, and connect containers to a network.
-• Load a saved image from an archive file, and try an image in a sandbox with networking off, on x64 and Arm64 PCs.
-• See a container's health, copy files in and out, watch live CPU and memory use, and filter logs.
-• See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
-• Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.
-• Lists and dialogs stay readable at 200% text size.
+• When a Run fails, PodWin shows the step, the reason if it is known, and WSLc's own message. It also checks whether a container was left behind.
+• Open the new log with a button at the bottom of the window. Search it, filter it, and copy or export entries. The log stays on your PC, and PodWin takes out known secrets and personal details.
+• The Run form tells you when a starter image only opens a shell and would stop at once.
+• Searching and pulling images say more clearly what happened, for example when you are offline.
+• The forms for networks and volumes show each error once, beside its field, and take you to that field.
+• When you disconnect a container from its last network, the warning now comes first.
+• Container details show an exit code only when the container has ended.
+• Starter images, switches and CPU values follow the language and the number format you use.
+• At 200% text size, more messages and lists are shown whole, and live usage and events keep room for their data.
 ```
 
-**Character count:** 1023. **Limit:** 1,500 characters.
+**Character count:** 1068. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -453,7 +452,7 @@ This document assigns no regional age rating.
 | Description | 2869 | 10,000 |
 | Product features | 20 entries; 908 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1023 | 1,500 characters |
+| What's new | 1068 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
@@ -476,7 +475,7 @@ This document assigns no regional age rating.
 | Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, and never by itself | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
 | Container file copy | Copies one file or folder out of or into a container in the PodWin session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, deletes a folder there that has the name of a file that is sent, and keeps the other files of a folder with the same name as a folder that is sent, whose owner becomes root. A container that is not running needs WSLc 3.0.4 or later. Available with a running PodWin session on Windows 11 build 26100 or later | Say that the person reviews each copy first, and that a copy into a container can replace or delete what is there. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
-| Load archive and the sandbox trial | On for x64 and Arm64 PCs with Windows 11 build 26100 or later. Load archive needs WSLc 3.1.0 or later. Both were tested on x64 only when 2.0.1 was prepared | Say what they do. Do not claim a test on Arm64 or on builds 26100 and 26200 |
+| Load archive and the sandbox trial | On for x64 and Arm64 PCs with Windows 11 build 26100 or later. Load archive needs WSLc 3.1.0 or later. Both have been tested on x64 only | Say what they do. Do not claim a test on Arm64 or on builds 26100 and 26200 |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |
 | Page shortcuts | Ctrl+1 through Ctrl+6 and Ctrl+, are assigned; Ctrl+7 and Ctrl+8 are unassigned | Name Ctrl+K only. The shortcut map has the rest |
@@ -561,10 +560,23 @@ Testing instructions:
 4. No login credentials, paid subscriptions, or external accounts are required.
 ```
 
-## Previous release notes (1.6.0)
+## Previous release notes (2.0.1)
 
 ```text
-PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
+PodWin 2.0.1 went to the Microsoft Store with these notes:
+
+PodWin 2.0 makes it easier to find, run and manage containers.
+
+• Start from a list of safe starter images, or search a registry. PodWin contacts a registry only after you allow it.
+• Pull and run a service such as NGINX or PostgreSQL in one flow. You review each step.
+• Run with more ports, environment values, folders, volumes and a restart policy, and save the settings as a preset.
+• Set up your first session with one confirmation. Switch between sessions without disconnecting first.
+• Create networks and volumes, and connect containers to a network.
+• Load a saved image from an archive file, and try an image in a sandbox with networking off, on x64 and Arm64 PCs.
+• See a container's health, copy files in and out, watch live CPU and memory use, and filter logs.
+• See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
+• Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.
+• Lists and dialogs stay readable at 200% text size.
 ```
 
 ## Sources
