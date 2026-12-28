@@ -424,7 +424,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             if (step == RowFocusStep.Stop)
                 StopRowFocusReturn();
             else if (step == RowFocusStep.Focus)
-                TraceRowFocus(NetworksRead, $"took={FocusRow(index)}");
+            {
+                // The Store build leaves out the trace with its arguments, so the work can't be one of them.
+                var took = FocusRow(index);
+                TraceRowFocus(NetworksRead, $"took={took}");
+            }
         }
     }
 
