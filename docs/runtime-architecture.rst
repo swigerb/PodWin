@@ -138,10 +138,22 @@ requested IDs.
 
 Before each connected read, ``ConnectionService`` rechecks prerequisites and
 the exact connected session, then runs ``wslc info`` and the requested read.
-For the CLI route, ``RuntimePrerequisites`` runs ``wsl --version`` and never
-activates the SDK. PodWin leaves per-read revalidation uncached because it
-costs about 100 ms per read at median and keeps each read honest about the
-current runtime state.
+For the CLI route, ``RuntimePrerequisites`` checks the WSL version and never
+activates the SDK.
+
+A read (inventory, inspect, logs and networks) runs ``wsl --version`` only when
+PodWin has no supported answer for the installed WSL program. PodWin remembers a
+supported answer together with the path, file version, size, creation time and
+change time of ``%ProgramFiles%\WSL\wsl.exe``, and asks again when one of them
+differs. The WSL installer puts that file next to ``wslc.exe`` and always
+overwrites it, also on a downgrade (``REINSTALLMODE=AMUS`` in WSL's
+``package.wix.in``). ``System32\wsl.exe``, which PodWin starts, belongs to
+Windows, and the WSL installer doesn't touch it. PodWin never remembers a failure, an
+unknown or unsupported version, or a canceled check. Discovery and every change
+still run ``wsl --version``.
+
+The session check is never remembered: ``wslc info`` runs before each read and
+costs about 50 ms at median.
 
 On x64 Windows 11 25H2, build 26200, real WSLc 3.0.5 qualification measured:
 

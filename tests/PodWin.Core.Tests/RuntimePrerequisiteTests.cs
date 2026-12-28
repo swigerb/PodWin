@@ -707,6 +707,160 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal("https://learn.microsoft.com/windows/wsl/wsl-container", DiscoveryNotice.SetupUri.AbsoluteUri);
     }
 
+    private static readonly WslProgramStamp program = new(
+        @"C:\Program Files\WSL\wsl.exe", "3.0.4.0", 1000, DateTime.UnixEpoch, DateTime.UnixEpoch);
+
+    private static ScriptedRunner Versions(params string[] versions)
+    {
+        var answers = new Queue<string>(versions);
+        return new(_ => Task.FromResult(new CommandResult(0, $"WSL version: {answers.Dequeue()}", "")));
+    }
+
+    [Theory]
+    [InlineData(RuntimeOperation.Inventory, 1)]
+    [InlineData(RuntimeOperation.Inspect, 1)]
+    [InlineData(RuntimeOperation.Logs, 1)]
+    [InlineData(RuntimeOperation.NetworkInventory, 1)]
+    [InlineData(RuntimeOperation.NetworkInspect, 1)]
+    [InlineData(RuntimeOperation.Discover, 3)]
+    [InlineData(RuntimeOperation.ContainerCreateStartStopDelete, 3)]
+    [InlineData(RuntimeOperation.ContainerCopy, 3)]
+    [InlineData(RuntimeOperation.ImageRemove, 3)]
+    [InlineData(RuntimeOperation.VolumeRemove, 3)]
+    [InlineData(RuntimeOperation.NetworkRemove, 3)]
+    public async Task OnlyRepeatedReadsTrustTheVersionOfAnUnchangedWslProgram(RuntimeOperation operation, int calls)
+    {
+        var wsl = Versions("3.0.4", "3.0.4", "3.0.4");
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => program);
+        for (var i = 0; i < 3; i++)
+            Assert.True((await checker.CheckAsync(operation, default)).IsReady);
+        Assert.Equal(calls, wsl.Calls.Count);
+        Assert.All(wsl.Calls, call => Assert.Equal(["--version"], call));
+    }
+
+    public static TheoryData<WslProgramStamp> ChangedPrograms => new(
+        program with { Path = @"D:\WSL\wsl.exe" }, program with { Version = "3.0.5.0" }, program with { Length = 1001 },
+        program with { CreatedUtc = DateTime.UnixEpoch.AddTicks(1) }, program with { ModifiedUtc = DateTime.UnixEpoch.AddTicks(1) });
+
+    [Theory]
+    [MemberData(nameof(ChangedPrograms))]
+    public async Task AChangedWslProgramIsAskedAgainAndRefusedWhenItIsTooOld(WslProgramStamp changed)
+    {
+        var current = program;
+        var wsl = Versions("3.0.4", "2.9.2", "2.9.2", "3.0.5");
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => current);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+
+        current = changed;
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(PrerequisiteFailure.WslTooOld,
+                Assert.Single((await checker.CheckAsync(RuntimeOperation.Inventory, default)).Issues).Failure);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.Equal(4, wsl.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData("exit code")]
+    [InlineData("unknown version")]
+    [InlineData("exception")]
+    [InlineData("canceled")]
+    public async Task AFailedOrCanceledVersionCheckIsNeverRemembered(string kind)
+    {
+        using var source = new CancellationTokenSource();
+        var failing = false;
+        var wsl = new ScriptedRunner(_ =>
+        {
+            if (failing && kind == "exception")
+                throw new IOException("private payload");
+            if (failing && kind == "canceled")
+                source.Cancel();
+            return Task.FromResult(new CommandResult(
+                failing && kind == "exit code" ? 1 : 0, failing && kind == "unknown version" ? "unknown" : "WSL version: 3.0.4", ""));
+        });
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => program);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+
+        // A change asks again. Its failure must also end what the reads remember.
+        failing = true;
+        if (kind == "canceled")
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => checker.CheckAsync(RuntimeOperation.ImageRemove, source.Token));
+        else
+            Assert.False((await checker.CheckAsync(RuntimeOperation.ImageRemove, default)).IsReady);
+        failing = false;
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.Equal(3, wsl.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUnreadableProgramOrAnUpdateDuringTheCheckLeavesNothingRemembered(bool updating)
+    {
+        var length = 0;
+        var wsl = Versions("3.0.4", "3.0.4");
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null,
+            () => updating ? program with { Length = length++ } : null);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.Equal(2, wsl.Calls.Count);
+    }
+
+    [Fact]
+    public async Task AReplacedSessionIsCaughtAlthoughTheWslVersionIsRemembered()
+    {
+        var wsl = Versions("3.0.4");
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => program);
+        var id = 4;
+        var runtime = new ScriptedRunner(arguments => Task.FromResult(new CommandResult(0, arguments.Contains("info")
+            ? $$$"""{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[{"ID":{{{id}}},"Name":"work"}]}}""" : "", "")));
+        var service = new ConnectionService(new(runtime), new AcceptingDialogs(), checker);
+        var session = new RuntimeSession(4, "work");
+        Assert.NotNull(await service.ConnectAsync(session, default));
+        await service.RefreshAsync(session, default);
+
+        id = 5;
+        var reads = runtime.Calls.Count;
+        await Assert.ThrowsAsync<IOException>(() => service.RefreshAsync(session, default));
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runtime.Calls.Skip(reads)));
+        Assert.Single(wsl.Calls);
+    }
+
+    [Fact]
+    public void TheStampSeesAReplacedFileAndNoMissingOne()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var before = WslProgramStamp.Read(path);
+            Assert.NotNull(before);
+            Assert.Equal(before, WslProgramStamp.Read(path));
+            File.WriteAllText(path, "changed");
+            Assert.NotEqual(before, WslProgramStamp.Read(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+        Assert.Null(WslProgramStamp.Read(path));
+    }
+
+    private sealed class ScriptedRunner(Func<IReadOnlyList<string>, Task<CommandResult>> run) : ICommandRunner
+    {
+        public List<string[]> Calls { get; } = [];
+        public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Calls.Add(arguments.ToArray());
+            return run(arguments);
+        }
+    }
+
+    private sealed class AcceptingDialogs : IConnectionDialogs
+    {
+        public Task<bool> ConfirmConnectionAsync(RuntimeSession session, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
     private sealed class FakeWsl(string output = "WSL version: 2.9.3.0") : ICommandRunner
     {
         public Exception? Error { get; init; }
