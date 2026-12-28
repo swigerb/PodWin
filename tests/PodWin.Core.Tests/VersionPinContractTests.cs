@@ -11,7 +11,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "2.0.0";
+    private const string previous = "2.0.1";
 
     [Fact]
     public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
@@ -101,23 +101,21 @@ public sealed class VersionPinContractTests
                 "the version constants of this test"),
             new("docs/distribution/store-submission-runbook.rst", $@"{escaped} never went to the Store", inTheStore ? 0 : 1,
                 "the update checklist names the version that the Store never got"),
-            new($"release-notes/{previousVersion}.md", escaped, 2,
+            new($"release-notes/{previousVersion}.md", escaped, 3,
                 "published previous release notes"),
-            new("release-notes/2.0.1.md", escaped, inTheStore ? 0 : 2,
-                "the notes of the version that took the place of the one that the Store never got"),
-            new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
-                "the historical curated-release-note fixture"),
+            new("tests/PodWin.Core.Tests/StoreFolderTests.cs", $@"{escaped}/PodWin-{escaped}-listing-import\.csv", 1,
+                "the recorded Store import of the previous release"),
         ];
     }
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "D8707DD995C637F3F797CCD128F3E9BF82ECFCA0FA266FEA51055F59E2AADF0B"),
-        ("store-submission/en-US.md", "## What's new", "1E8CD71358ED90244812BD3DF67D27900A2FC757644603ABB696BA9BA75BD385"),
-        ("store-submission/es-ES.md", "## What's new", "2A2E505F172F40CC722B4AF9AB8F94336C9CDE682DE1E1B00FDDD9E1A41AFD31"),
-        ("store-submission/fr-FR.md", "## What's new", "C896BC118F770A15F93A353A2E9970FC4F04A780E427E57E510C9814CE6EE534"),
-        ("store-submission/ja-JP.md", "## What's new", "A2A33396FB4ED881624AC3DAAE9443827D598565663559565460162D314F2580"),
-        ("docs/distribution/store-listing.md", "### What's new", "1E8CD71358ED90244812BD3DF67D27900A2FC757644603ABB696BA9BA75BD385"),
+        ("store-submission/de-DE.md", "## What's new", "D38FCB8B1D2370E0D60272E95D3D1674B4F281816CE7C4901F232EEA16934903"),
+        ("store-submission/en-US.md", "## What's new", "580A8533F0A0B98735C1F0E86C985368988BA602AC6D9315B3F521D3B3E711BD"),
+        ("store-submission/es-ES.md", "## What's new", "B054FB7D7D9ED7FCC7A9AC8AFA0F68770373F8964BF982245BC2DB430A5BB06A"),
+        ("store-submission/fr-FR.md", "## What's new", "301F547E2B8ADBEF4C1E25B1CEADC9732DA6BA8249B44F12CB734FB91B0C99C0"),
+        ("store-submission/ja-JP.md", "## What's new", "14E963594A0C40ECFAFCE6379D7D001A5905B98859E524A6C2664A5021DE48B5"),
+        ("docs/distribution/store-listing.md", "### What's new", "580A8533F0A0B98735C1F0E86C985368988BA602AC6D9315B3F521D3B3E711BD"),
     ];
 
     [Fact]
@@ -201,7 +199,7 @@ public sealed class VersionPinContractTests
                 $"{locale} What's new must be at most 1,500 characters.");
             Assert.StartsWith($"PodWin {product.Major}.{product.Minor}", whatsNew, StringComparison.Ordinal);
             Assert.True(outline == Outline(whatsNew), $"{locale} What's new has another structure than en-US: {Outline(whatsNew)}");
-            foreach (var name in new[] { "NGINX", "PostgreSQL", "GitHub Copilot", "Visual Studio Code", "Claude Desktop", "200" })
+            foreach (var name in new[] { "WSLc", "200" })
                 Assert.True(whatsNew.Contains(name, StringComparison.Ordinal), $"{locale} What's new does not name {name}.");
         }
     }
