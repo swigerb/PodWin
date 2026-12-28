@@ -100,7 +100,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <!-- Only the parts that PodWin uses. The whole Microsoft.WindowsAppSDK also ships AI, search and widgets (#400). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
     <PackageReference Include="Microsoft.WSL.Containers" />
     <PackageReference Include="Velopack" Condition="'$(PodWinChannel)' == 'Direct'" />

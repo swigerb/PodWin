@@ -42,6 +42,12 @@ try {
         @{ Entry = 'Assets/THIRD_PARTY_NOTICES.txt'; Mode = 'Remove'; Expected = 'Missing or empty Store payload entry: Assets/THIRD_PARTY_NOTICES\.txt$' }
         @{ Entry = 'Update.exe'; Mode = 'Add'; Expected = 'Direct updater file.*Update.exe' }
         @{ Entry = 'Velopack.dll'; Mode = 'Add'; Expected = 'Direct updater file.*Velopack.dll' }
+        @{ Entry = 'DirectML.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*DirectML\.dll' }
+        @{ Entry = 'onnxruntime.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*onnxruntime\.dll' }
+        @{ Entry = 'DWriteCore.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*DWriteCore\.dll' }
+        @{ Entry = 'Microsoft.Windows.AI.Text.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.AI\.Text\.dll' }
+        @{ Entry = 'Microsoft.Windows.Search.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Search\.dll' }
+        @{ Entry = 'Microsoft.Windows.Widgets.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Widgets\.dll' }
         @{ Entry = 'PodWin.deps.json'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.deps.json' }
         @{ Entry = 'PodWin.dll'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.dll' }
         @{ Entry = 'PodWin.dll'; Mode = 'UpdaterType'; Expected = 'Direct updater reference.*PodWin.dll' }

@@ -57,6 +57,13 @@ try {
         return $version
     }
 
+    # PodWin references only the Foundation and WinUI packages of the Windows App SDK (#400). These files belong
+    # to its AI, machine learning, search, widget and DWriteCore packages, which the metapackage would bring back.
+    $unusedSdkFile = '(?i)^(?:(?:DirectML|DWriteCore|NPUDetect|onnxruntime\w*|PerceptiveStreaming|SessionHandleIPCProxyStub)\.dll|workloads(?:\..+)?\.json|Microsoft\.(?:Asg|ML|Graphics\.(?:Internal\.)?Imaging(?:Internal)?)\..+|Microsoft\.Windows\.(?:(?:Private\.|Internal\.)?(?:AI|ImageCreation|Search|SemanticSearch|Vision|Widgets|Workloads)(?:Internal)?|PrivateCommon)\..+)$'
+    foreach ($entry in $zip.Entries) {
+        if ($entry.Name -match $unusedSdkFile) { throw "Unused Windows App SDK file in Store payload: $($entry.FullName)" }
+    }
+
     $forbidden = '(?i)velopack|(^|[\\/])(?:update\.exe|sq\.version|releases)$'
     foreach ($entry in $zip.Entries) {
         if ($entry.FullName -match $forbidden) { throw "Direct updater file in Store payload: $($entry.FullName)" }
