@@ -20,6 +20,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private CancellationTokenSource? activeRead;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? rowFocusTimer;
     private NetworkListItem? rowBeforeRead;
+    private object? focusMovedByRead;
     private int interactions;
     // The same delegates are added and removed: WinUI removes a routed handler by the COM object that it was given.
     private readonly PointerEventHandler pointerInput;
@@ -50,6 +51,10 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         // A click, an access key and a screen reader all move the focus to the button before it starts the read.
         NetworksRead.GettingFocus += (_, args) =>
             rowBeforeRead = FocusedRowReveal.ItemInView(NetworksList, args.OldFocusedElement) as NetworkListItem;
+        // A read turns the button off and empties the list. WinUI then moves the focus to the next control that can take it,
+        // such as the log button of the window, and nobody chose that one.
+        NetworksRead.LosingFocus += FocusLostDuringRead;
+        NetworksList.LosingFocus += FocusLostDuringRead;
         // Whoever scrolls the list has moved on from the row, and giving it the focus would scroll back.
         PointerEventHandler listScrolled = (_, _) => StopRowFocusReturn();
         NetworksList.AddHandler(PointerWheelChangedEvent, listScrolled, true);
@@ -226,12 +231,12 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     // let go of the focus, and then its item is remembered, which is gone by the end, and the focus drops on the title bar.
     // The button that opened the menu gets it then. A list that changed or scrolled meanwhile can show another network at
     // that button, so it gets the focus only while it is still in the row that was asked about.
-    private void ReturnFocusToOpener(Control? opener, NetworkListItem row) =>
+    private void ReturnFocusToOpener(Control? opener, NetworkListItem row, object? leftByWinUI = null) =>
         FocusRestorer.RestoreAfterDialog(opener, () => XamlRoot, () =>
             pages.AppLifetimeToken.IsCancellationRequested ||
             !ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance) ||
             NetworksList.ContainerFromItem(row) is not { } container ||
-            !VisualTree.IsWithin(opener, container));
+            !VisualTree.IsWithin(opener, container), leftByWinUI);
 
     private Control? rowActionsOpener;
     private int createInFlight;
@@ -261,6 +266,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
             return;
         var opener = rowActionsOpener;
+        object? leftByWinUI = null;
         try
         {
             if (ViewModel.AttachmentPicker(row, action) is not { } picker)
@@ -271,7 +277,13 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 xamlRoot, () => dialog = new NetworkAttachDialog(picker) { RequestedTheme = ActualTheme },
                 prepare: null, pages.AppLifetimeToken);
             if (dialog?.Accepted != true)
+            {
+                // The dialog has only just closed, so nobody has chosen a place yet.
+                if (xamlRoot is not null && !pages.AppLifetimeToken.IsCancellationRequested)
+                    leftByWinUI = FocusManager.GetFocusedElement(xamlRoot);
                 return;
+            }
+
             await ChangeAsync(picker.Request, xamlRoot);
         }
         catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
@@ -281,7 +293,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         finally
         {
             Volatile.Write(ref attachInFlight, 0);
-            ReturnFocusToOpener(opener, row);
+            ReturnFocusToOpener(opener, row, leftByWinUI);
         }
     }
 
@@ -394,6 +406,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             ? NetworksList.ContainerFromItem(row) : focused;
         var focusedRow = FocusedRowReveal.ItemInView(NetworksList, place) as NetworkListItem;
         StopRowFocusReturn();
+        focusMovedByRead = null;
         TraceRowFocus(NetworksRead, $"row={focusedRow is not null},focus={focused?.Name}", first: true);
         // The key or the click that asked for this read can still be on its way up the window. It is not a later choice.
         var before = interactions;
@@ -444,7 +457,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var index = NetworksList.Items.Cast<NetworkListItem>().ToList()
                 .FindIndex(item => string.Equals(InventoryRowIdentity.KeyOf(item), key, StringComparison.Ordinal));
             var focused = FocusManager.GetFocusedElement(root);
-            var place = FocusRestorer.IsParkedByWinUI(focused) || ReferenceEquals(focused, NetworksList) ? RowFocusPlace.Parked
+            var place = FocusRestorer.IsParkedByWinUI(focused) || ReferenceEquals(focused, NetworksList) ||
+                ReferenceEquals(focused, focusMovedByRead) ? RowFocusPlace.Parked
                 : FocusedRowReveal.ItemWithFocus(NetworksList) is NetworkListItem held &&
                     string.Equals(InventoryRowIdentity.KeyOf(held), key, StringComparison.Ordinal) ? RowFocusPlace.OnRow
                 : RowFocusPlace.Elsewhere;
@@ -474,6 +488,12 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         }
 
         return NetworksList.ContainerFromIndex(index) is Control row && row.Focus(FocusState.Programmatic);
+    }
+
+    private void FocusLostDuringRead(UIElement sender, LosingFocusEventArgs args)
+    {
+        if (activeRead is not null)
+            focusMovedByRead = args.NewFocusedElement;
     }
 
     private void StopRowFocusReturn()

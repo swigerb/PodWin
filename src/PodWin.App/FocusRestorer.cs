@@ -34,10 +34,13 @@ internal static class FocusRestorer
     public static void Return(FocusRestoration state, Control target) =>
         Restore(state, target, FocusState.Programmatic);
 
+    // A caller that looked at the focus as its dialog closed says where WinUI left it, which can also be a control after the
+    // page, such as the log button of the window.
     public static void RestoreAfterDialog(
         Control? target,
         Func<XamlRoot?> xamlRoot,
-        Func<bool> closing)
+        Func<bool> closing,
+        object? leftByWinUI = null)
     {
         if (target is null || closing())
             return;
@@ -49,7 +52,8 @@ internal static class FocusRestorer
                 root.Content is not FrameworkElement content || content.XamlRoot != root)
                 return;
 
-            TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);
+            bool IsParked(object? focused) => IsParkedByWinUI(focused) || ReferenceEquals(focused, leftByWinUI);
+            TryRestoreAfterDialogNow(target, root, IsParked, closing);
         });
     }
 

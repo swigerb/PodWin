@@ -495,7 +495,8 @@ public sealed class ImagePullOutcomeLifetimeTests
     {
         var restorer = SourceTree.Read(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
         Assert.Contains("public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;", restorer, StringComparison.Ordinal);
-        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);", restorer, StringComparison.Ordinal);
+        Assert.Contains("bool IsParked(object? focused) => IsParkedByWinUI(focused) || ReferenceEquals(focused, leftByWinUI);", restorer, StringComparison.Ordinal);
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParked, closing);", restorer, StringComparison.Ordinal);
 
         // No second copy of the rule: no other code asks whether the focused element is the title bar control.
         var copies = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
