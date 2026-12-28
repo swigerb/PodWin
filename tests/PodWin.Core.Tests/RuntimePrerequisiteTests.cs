@@ -793,18 +793,55 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(3, wsl.Calls.Count);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AnUnreadableProgramOrAnUpdateDuringTheCheckLeavesNothingRemembered(bool updating)
+    [Fact]
+    public async Task AnUnreadableProgramIsNeverRemembered()
     {
-        var length = 0;
         var wsl = Versions("3.0.4", "3.0.4");
-        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null,
-            () => updating ? program with { Length = length++ } : null);
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => null);
         Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
         Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
         Assert.Equal(2, wsl.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnUpdateDuringTheCheckLeavesNothingRememberedForEitherProgram(bool rolledBack)
+    {
+        var current = program;
+        var wsl = new ScriptedRunner(_ =>
+        {
+            current = program with { Length = 1001 };
+            return Task.FromResult(new CommandResult(0, "WSL version: 3.0.4", ""));
+        });
+        var checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => current);
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        if (rolledBack)
+            current = program;
+        Assert.True((await checker.CheckAsync(RuntimeOperation.Inventory, default)).IsReady);
+        Assert.Equal(2, wsl.Calls.Count);
+    }
+
+    [Fact]
+    public async Task TheReadsBeforeARunACopyOrAShellAskWslEachTime()
+    {
+        var wsl = Versions("3.0.4", "3.0.4", "2.9.2");
+        IRuntimePrerequisites checker = new RuntimePrerequisites(() => qualified, wsl, new FakeSdk(), null, () => program);
+        var runtime = new ScriptedRunner(arguments => Task.FromResult(new CommandResult(0,
+            arguments.Contains("info") ? """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[{"ID":4,"Name":"work"}]}}""" : "", "")));
+        var service = new ConnectionService(new(runtime), new AcceptingDialogs(), checker);
+        var session = new RuntimeSession(4, "work");
+        Assert.NotNull(await service.ConnectAsync(session, default));
+        await service.RefreshAsync(session, default);
+        Assert.Single(wsl.Calls);
+
+        await service.RefreshBeforeChangeAsync(session, default);
+        Assert.Equal(2, wsl.Calls.Count);
+        var reads = runtime.Calls.Count;
+        var refused = await Assert.ThrowsAsync<RuntimePrerequisiteException>(
+            () => service.ReadInspectJsonBeforeChangeAsync(session, "container", default));
+        Assert.Equal(PrerequisiteFailure.WslTooOld, Assert.Single(refused.Report.Issues).Failure);
+        Assert.Equal(reads, runtime.Calls.Count);
     }
 
     [Fact]

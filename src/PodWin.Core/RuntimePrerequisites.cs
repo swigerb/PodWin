@@ -46,6 +46,10 @@ public interface ISdkPrerequisiteProbe
 public interface IRuntimePrerequisites
 {
     Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken);
+
+    /// <summary>The check for a read that a change relies on. It asks WSL for its version each time, like the change itself.</summary>
+    Task<RuntimePrerequisiteReport> CheckBeforeChangeAsync(RuntimeOperation operation, CancellationToken cancellationToken) =>
+        CheckAsync(operation, cancellationToken);
 }
 
 /// <summary>Read-only checks: no session selection, creation, connection, installation, or elevation.</summary>
@@ -62,7 +66,14 @@ public sealed partial class RuntimePrerequisites(
     {
     }
 
-    public async Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken)
+    public Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken) =>
+        CheckAsync(operation, IsRead(operation), cancellationToken);
+
+    public Task<RuntimePrerequisiteReport> CheckBeforeChangeAsync(RuntimeOperation operation, CancellationToken cancellationToken) =>
+        CheckAsync(operation, trustsKnownVersion: false, cancellationToken);
+
+    private async Task<RuntimePrerequisiteReport> CheckAsync(
+        RuntimeOperation operation, bool trustsKnownVersion, CancellationToken cancellationToken)
     {
         var stage = PrerequisiteFailure.HostProbe;
         try
@@ -81,7 +92,7 @@ public sealed partial class RuntimePrerequisites(
                 if (!requested.IsAvailable)
                     return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", requested.UnavailableReasons));
                 stage = PrerequisiteFailure.WslProbe;
-                return await CheckWslVersionAsync(IsRead(operation), cancellationToken).ConfigureAwait(false) ?? new(Array.AsReadOnly(Array.Empty<RuntimePrerequisiteIssue>()));
+                return await CheckWslVersionAsync(trustsKnownVersion, cancellationToken).ConfigureAwait(false) ?? new(Array.AsReadOnly(Array.Empty<RuntimePrerequisiteIssue>()));
             }
 
             // SDK owner operations: qualify discovery and the SDK host before attempting native SDK activation.
@@ -94,7 +105,7 @@ public sealed partial class RuntimePrerequisites(
                 return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", requested.UnavailableReasons));
 
             stage = PrerequisiteFailure.WslProbe;
-            if (await CheckWslVersionAsync(isRead: false, cancellationToken).ConfigureAwait(false) is { } wslIssue)
+            if (await CheckWslVersionAsync(trustsKnownVersion: false, cancellationToken).ConfigureAwait(false) is { } wslIssue)
                 return wslIssue;
 
             stage = PrerequisiteFailure.SdkProbe;
@@ -141,10 +152,10 @@ public sealed partial class RuntimePrerequisites(
     private static bool IsRead(RuntimeOperation operation) => operation is RuntimeOperation.Inventory or RuntimeOperation.Inspect
         or RuntimeOperation.Logs or RuntimeOperation.NetworkInventory or RuntimeOperation.NetworkInspect;
 
-    private async Task<RuntimePrerequisiteReport?> CheckWslVersionAsync(bool isRead, CancellationToken cancellationToken)
+    private async Task<RuntimePrerequisiteReport?> CheckWslVersionAsync(bool trustsKnownVersion, CancellationToken cancellationToken)
     {
         var program = readWslProgram?.Invoke();
-        if (isRead && program is not null && program == supportedWsl)
+        if (trustsKnownVersion && program is not null && program == supportedWsl)
             return null;
         supportedWsl = null;
         var versionResult = await wsl.RunAsync(["--version"], cancellationToken).ConfigureAwait(false);

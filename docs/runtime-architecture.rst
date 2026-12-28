@@ -141,7 +141,7 @@ the exact connected session, then runs ``wslc info`` and the requested read.
 For the CLI route, ``RuntimePrerequisites`` checks the WSL version and never
 activates the SDK.
 
-A read (inventory, inspect, logs and networks) runs ``wsl --version`` only when
+A read (inventory, inspect, logs, volumes and networks) runs ``wsl --version`` only when
 PodWin has no supported answer for the installed WSL program. PodWin remembers a
 supported answer together with the path, file version, size, creation time and
 change time of ``%ProgramFiles%\WSL\wsl.exe``, and asks again when one of them
@@ -150,7 +150,8 @@ overwrites it, also on a downgrade (``REINSTALLMODE=AMUS`` in WSL's
 ``package.wix.in``). ``System32\wsl.exe``, which PodWin starts, belongs to
 Windows, and the WSL installer doesn't touch it. PodWin never remembers a failure, an
 unknown or unsupported version, or a canceled check. Discovery and every change
-still run ``wsl --version``.
+still run ``wsl --version``, and so do the reads right before a run, a copy or
+a shell.
 
 The session check is never remembered: ``wslc info`` runs before each read and
 costs about 50 ms at median.

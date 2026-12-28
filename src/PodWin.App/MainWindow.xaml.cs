@@ -265,7 +265,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             () => channelCapabilities.ShowsOpenShell,
             () => ownedSession.Lifecycle is { State: SessionState.Running } owner ? owner.Target : null,
             () => connection.Generation,
-            (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
+            (session, containerId, token) => connection.ReadInspectJsonBeforeChangeAsync(session, containerId, token),
             // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
             ContainerShellHost.PostUnlessClosing(action => DispatcherQueue.TryEnqueue(() => action()), () => closing)));
         InitializeComponent();
@@ -1558,7 +1558,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     model.Target == connectedSession,
                 Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,
                     dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
-                ReadInventory: connection.RefreshAsync,
+                ReadInventory: connection.RefreshBeforeChangeAsync,
                 Run: ownedSession.RunContainerAsync,
                 RefreshContainers: t => ReadResultInventoryAsync(
                     model.Target, () => connectedSession == model.Target, t),
