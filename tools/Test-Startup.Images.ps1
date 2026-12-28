@@ -458,6 +458,7 @@ function Assert-ImageTagJourney {
     $null = Open-ImageTagDialog $freeLong
     Invoke-Button 'ImageTagReview'
     Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed
+    Save-DetailsScreenshot 'image-tag-review'
     Invoke-Button 'ImageTagConfirm'
     Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
         ((Get-OutcomeText 'ImageTagResultAdded') -f $freeListed, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'long spelling of a free name' -Framing $tagFraming
@@ -483,6 +484,7 @@ function Assert-ImageTagJourney {
     Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'OutcomeUnknownTitle') (
         ((Get-OutcomeText 'OutcomeUnknownMessage') -f $uncertain) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'uncertain outcome' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
+    Save-DetailsScreenshot 'image-tag-uncertain'
     Write-Host 'PASS: local tag cancel, back, Enter, collision, already-present, alias, long spellings of a held, a present and a free name, stale-plan, and uncertain-outcome journeys completed.'
 }
 

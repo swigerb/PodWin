@@ -415,6 +415,19 @@ public sealed class MaintenanceWorkflowContractTests
             () => AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(mutated));
     }
 
+    // A journey that passes with only the startup picture leaves an audit nothing to look at (#376), so it fails the run. The
+    // startup picture and the picture of a failure don't count.
+    [Fact]
+    public void AUiJourneyThatSavesNoPictureAfterStartupFails()
+    {
+        var workflow = WorkflowText.Load("ui-journeys.yml");
+
+        Assert.Contains("Get-ChildItem -LiteralPath $evidence -Filter *.png -File", workflow, StringComparison.Ordinal);
+        Assert.Contains("Where-Object Name -NotIn '001-environment.png', 'failure.png').Count", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "Result = if ($journey.ExitCode -eq 0 -and $pictures -gt 0) { 'PASS' } else { 'FAIL' }", workflow, StringComparison.Ordinal);
+    }
+
     // Every journey of ui-journeys.yml runs in the manual ARM64 smoke, or the comment above its second step names it as
     // left out, so a journey that is added there can't skip ARM64 unnoticed.
     [Fact]
