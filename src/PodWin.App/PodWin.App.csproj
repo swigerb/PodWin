@@ -73,6 +73,7 @@
     <Compile Remove="NativeSmokeCrashPreview.cs" />
     <Compile Remove="NativeSmokeCrashRecord.cs" />
     <Compile Remove="NativeSmokeHangRecord.cs" />
+    <Compile Remove="NativeSmokeMeasurement.cs" />
     <Compile Remove="NativeSmokeShellLauncher.cs" />
     <Compile Remove="NativeSmokeImagePicker.cs" />
     <Compile Remove="NativeSmokePolicy.cs" />

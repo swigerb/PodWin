@@ -43,6 +43,10 @@ A change to ``docs/user-guide.rst`` also runs the short ``User guide`` workflow
 (``.github/workflows/user-guide.yml``) on ``ubuntu-latest``. It converts the guide with a
 pinned docutils and fails on any message.
 
+A release, and a pull request that changes how PodWin is built, also run the ``Performance``
+workflow (``.github/workflows/performance.yml``) on ``windows-2025`` and
+``windows-11-vs2026-arm``. Its results are kept for 90 days.
+
 The full NativeSmoke UIA journeys of ``Build and test``, which add ARM64 and the legacy
 Direct checks, are restricted to ``workflow_dispatch``. They run on both native hosted architectures and cover
 navigation, themes, consent, prerequisite recovery, close behavior, retained
