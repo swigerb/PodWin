@@ -93,7 +93,7 @@ PodWin 2.0.2 le dice por qué ha fallado algo y qué puede hacer a continuación
 
 • Cuando falla la ejecución de un contenedor, PodWin muestra el paso, el motivo si se conoce y el mensaje original de WSLc. También comprueba si ha quedado un contenedor.
 • Abra el nuevo registro con un botón situado en la parte inferior de la ventana. Puede buscar en él, filtrarlo y copiar o exportar entradas. El registro permanece en su equipo, y PodWin quita los secretos conocidos y los datos personales.
-• El formulario de ejecución avisa cuando una imagen inicial solo abre un shell y se detendría de inmediato.
+• El formulario de ejecución avisa cuando una imagen inicial se detendría de inmediato y muestra un ejemplo para que siga en ejecución.
 • Al buscar y extraer imágenes se explica con más claridad qué ha ocurrido, por ejemplo, cuando no hay conexión.
 • Los formularios de redes y volúmenes muestran cada error una sola vez, junto a su campo, y le llevan a ese campo.
 • Cuando desconecta un contenedor de su última red, la advertencia aparece ahora en primer lugar.

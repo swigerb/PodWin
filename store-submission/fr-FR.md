@@ -93,7 +93,7 @@ PodWin 2.0.2 vous dit pourquoi une opération a échoué et ce que vous pouvez f
 
 • Lorsque l’exécution d’un conteneur échoue, PodWin affiche l’étape, la raison si elle est connue et le message d’origine de WSLc. Il vérifie aussi si un conteneur est resté.
 • Ouvrez le nouveau journal avec un bouton en bas de la fenêtre. Vous pouvez y rechercher, le filtrer, et copier ou exporter des entrées. Le journal reste sur votre PC, et PodWin en retire les secrets connus et les données personnelles.
-• Le formulaire d’exécution vous prévient lorsqu’une image de départ ouvre seulement un shell et s’arrêterait aussitôt.
+• Le formulaire d’exécution vous prévient lorsqu’une image de départ s’arrêterait aussitôt, et montre un exemple qui la garde en cours d’exécution.
 • La recherche et l’extraction d’images indiquent plus clairement ce qui s’est passé, par exemple lorsque vous êtes hors connexion.
 • Les formulaires des réseaux et des volumes affichent chaque erreur une seule fois, à côté de son champ, et vous mènent à ce champ.
 • Lorsque vous déconnectez un conteneur de son dernier réseau, l’avertissement apparaît désormais en premier.

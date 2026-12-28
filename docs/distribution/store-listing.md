@@ -206,7 +206,7 @@ PodWin 2.0.2 tells you why something failed and what you can do next.
 
 • When a Run fails, PodWin shows the step, the reason if it is known, and WSLc's own message. It also checks whether a container was left behind.
 • Open the new log with a button at the bottom of the window. Search it, filter it, and copy or export entries. The log stays on your PC, and PodWin takes out known secrets and personal details.
-• The Run form tells you when a starter image only opens a shell and would stop at once.
+• The Run form tells you when a starter image would stop at once, and shows an example that keeps it running.
 • Searching and pulling images say more clearly what happened, for example when you are offline.
 • The forms for networks and volumes show each error once, beside its field, and take you to that field.
 • When you disconnect a container from its last network, the warning now comes first.
@@ -215,7 +215,7 @@ PodWin 2.0.2 tells you why something failed and what you can do next.
 • At 200% text size, more messages and lists are shown whole, and live usage and events keep room for their data.
 ```
 
-**Character count:** 1068. **Limit:** 1,500 characters.
+**Character count:** 1089. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -452,7 +452,7 @@ This document assigns no regional age rating.
 | Description | 2869 | 10,000 |
 | Product features | 20 entries; 908 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1068 | 1,500 characters |
+| What's new | 1089 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |

@@ -93,7 +93,7 @@ PodWin 2.0.2 sagt Ihnen, warum etwas fehlgeschlagen ist und was Sie als Nächste
 
 • Wenn das Ausführen eines Containers fehlschlägt, zeigt PodWin den Schritt, den Grund, sofern bekannt, und die Originalmeldung von WSLc. PodWin prüft auch, ob ein Container zurückgeblieben ist.
 • Öffnen Sie das neue Protokoll über eine Schaltfläche am unteren Fensterrand. Sie können es durchsuchen und filtern sowie Einträge kopieren oder exportieren. Das Protokoll bleibt auf Ihrem PC, und PodWin entfernt bekannte Geheimnisse und persönliche Angaben.
-• Das Formular zum Ausführen weist darauf hin, wenn ein Starter-Image nur eine Shell öffnet und sofort beendet würde.
+• Das Formular zum Ausführen weist darauf hin, wenn ein Starter-Image sofort beendet würde, und zeigt ein Beispiel, mit dem es weiterläuft.
 • Beim Suchen und Abrufen von Images steht klarer da, was passiert ist, zum Beispiel wenn Sie offline sind.
 • Die Formulare für Netzwerke und Volumes zeigen jeden Fehler einmal, neben dem Feld, und führen Sie zu diesem Feld.
 • Wenn Sie einen Container von seinem letzten Netzwerk trennen, steht die Warnung jetzt an erster Stelle.
