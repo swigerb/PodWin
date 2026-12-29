@@ -8349,6 +8349,28 @@ ID: {1}
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>/app のような Linux の絶対パス。空のままにすると、イメージ自身の作業ディレクトリが使われます。</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>再起動ポリシー</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>docker run コマンドから入力する</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>docker run コマンドを貼り付けると、PodWin がこのフォームに入力します。フォームの内容は置き換えられ、何も実行されません。PodWin は Docker ではないため、使えないオプションはすべて名前で示します。</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>コマンド</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>docker run コマンド</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>フォームに入力</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>コマンドからフォームに入力しました。何も実行していません。</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>コマンドのイメージは {0} です。このフォームは {1} を実行します。</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>コンテナーがアクセスできるものや実行できることを変えるオプションですが、使っていません: {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>フォームに該当する欄がないため、使っていません: {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>一部だけ使ったか、まったく使っていません。フォームで確認してください: {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>コマンドに値が含まれていないため、自分で入力してください: {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>引数に変数があります。PodWin は置き換えないため、コンテナーには書かれたまま渡されます。</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin はポートをこの PC (127.0.0.1) だけに公開し、ネットワークには公開しません。</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>docker run コマンドではありません。docker run で始まるコマンドを貼り付けてください。何も変更していません。</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>コマンドが長すぎます。何も変更していません。</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>コマンドの引用符またはかっこが閉じられていません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin が読み取るのは 1 つの docker run コマンドだけです。継続記号のない 2 行目、パイプ、リダイレクトは使えません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>オプション {0} は PodWin にとって不明なため、その後を読み取れません。オプションを削除してもう一度お試しください。何も変更していません。</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>オプション {0} の値がないか、読み取れません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin は、コマンドの本来の位置にイメージ名を見つけられませんでした。何も変更していません。</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>コマンドに空の引数または改行を含む引数があり、フォームに表示できません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>ポート、値、またはフォルダーの数が、フォームに入る上限を超えています。何も変更していません。</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>プリセットには、このフォームの内容が保存されます。プリセットを適用するとフォームに入力されるだけで、何も実行されません。</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>保存済みのプリセット</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>プリセットを選んでください</value></data>

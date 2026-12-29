@@ -8237,6 +8237,28 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>Ein absoluter Linux-Pfad, zum Beispiel /app. Lassen Sie das Feld leer, um das Arbeitsverzeichnis des Images zu verwenden.</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Neustartrichtlinie</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Neustartrichtlinie</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>Aus einem docker run-Befehl ausfüllen</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>Fügen Sie einen docker run-Befehl ein, und PodWin füllt dieses Formular damit aus. Das ersetzt den Inhalt des Formulars und führt nichts aus. PodWin ist nicht Docker und nennt deshalb jede Option, die es nicht verwenden kann.</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>Befehl</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>docker run-Befehl</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>Formular ausfüllen</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>Das Formular wurde aus dem Befehl ausgefüllt. Es wurde nichts ausgeführt.</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>Der Befehl nennt das Image {0}. Dieses Formular führt {1} aus.</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>Weggelassen, obwohl sie ändern, worauf der Container zugreifen oder was er tun kann: {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>Weggelassen, weil das Formular kein Feld dafür hat: {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>Nur teilweise oder gar nicht verwendet, bitte im Formular prüfen: {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>Geben Sie den Wert selbst ein, weil er nicht im Befehl steht: {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>Ein Argument enthält eine Variable. PodWin ersetzt sie nicht, und der Container erhält sie so, wie sie dasteht.</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin veröffentlicht Ports nur für diesen PC (127.0.0.1), nicht für Ihr Netzwerk.</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>Das ist kein docker run-Befehl. Fügen Sie einen ein, der mit docker run beginnt. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>Der Befehl ist zu lang. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>Ein Anführungszeichen oder eine Klammer im Befehl ist nicht geschlossen. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin liest einen einzelnen docker run-Befehl, ohne nicht fortgesetzte zweite Zeile, Pipe oder Umleitung. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>PodWin kennt die Option {0} nicht und kann deshalb nicht lesen, was danach kommt. Entfernen Sie die Option und versuchen Sie es erneut. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>Der Wert der Option {0} fehlt oder ist nicht lesbar. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin hat im Befehl an der erwarteten Stelle keinen Imagenamen gefunden. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>Der Befehl enthält ein leeres Argument oder eines mit Zeilenumbruch, und das Formular kann es nicht anzeigen. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>Der Befehl hat mehr Ports, Werte oder Ordner, als das Formular aufnehmen kann. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>Eine Voreinstellung speichert den Inhalt dieses Formulars. Das Anwenden einer Voreinstellung füllt das Formular aus und führt nichts aus.</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Gespeicherte Voreinstellungen</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Voreinstellung auswählen</value></data>

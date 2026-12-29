@@ -288,6 +288,33 @@
                            AutomationProperties.AutomationId="ContainerRunGeneralError"
                            Text="{x:Bind ViewModel.Messages.General, Mode=OneWay}"
                            Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.Messages.General), Mode=OneWay}" />
+                <Expander x:Name="CommandGroup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="ContainerRunGroupCommand"
+                          Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(ViewModel.CanUseCommand)}"
+                          Header="{x:Bind ViewModel.CommandHeader, Mode=OneWay}"
+                          IsExpanded="{x:Bind ViewModel.IsCommandExpanded, Mode=TwoWay}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <TextBlock x:Uid="ContainerRunCommandHelp" TextWrapping="Wrap"
+                                   Style="{StaticResource PodWinCaptionStyle}" />
+                        <!-- The command can hold passwords, so Windows doesn't learn words from it, and it is emptied once it is used. -->
+                        <TextBox x:Name="CommandBox" x:Uid="ContainerRunCommandBox"
+                                 AutomationProperties.AutomationId="ContainerRunCommandBox"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="144"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                 FontFamily="{StaticResource PodWinMonospaceFont}"
+                                 Text="{x:Bind ViewModel.CommandText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button x:Name="CommandFillButton" Click="CommandFill_Click"
+                                AutomationProperties.AutomationId="ContainerRunCommandFill"
+                                IsEnabled="{x:Bind ViewModel.CanFillFromCommand, Mode=OneWay}">
+                            <TextBlock x:Uid="ContainerRunCommandFill" TextWrapping="Wrap" />
+                        </Button>
+                        <TextBlock x:Name="CommandMessage" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="ContainerRunCommandMessage"
+                                   Text="{x:Bind ViewModel.CommandMessage, Mode=OneWay}"
+                                   Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.CommandMessage), Mode=OneWay}" />
+                    </StackPanel>
+                </Expander>
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBox x:Name="NameBox" x:Uid="ContainerRunName"
                              AutomationProperties.AutomationId="ContainerRunName"

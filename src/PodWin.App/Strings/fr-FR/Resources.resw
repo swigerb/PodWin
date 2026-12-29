@@ -8350,6 +8350,28 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>Un chemin Linux absolu, par exemple /app. Laissez ce champ vide pour utiliser le répertoire de travail de l’image.</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Stratégie de redémarrage</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Stratégie de redémarrage</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>Remplir à partir d’une commande docker run</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>Collez une commande docker run et PodWin remplit ce formulaire avec elle. Cela remplace le contenu du formulaire et n’exécute rien. PodWin n’est pas Docker et nomme donc chaque option qu’il ne peut pas utiliser.</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>Commande</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>Commande docker run</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>Remplir le formulaire</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>Le formulaire a été rempli à partir de la commande. Rien n’a été exécuté.</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>La commande indique l’image {0}. Ce formulaire exécute {1}.</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>Laissées de côté, bien qu’elles changent ce à quoi le conteneur peut accéder ou ce qu’il peut faire : {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>Laissées de côté, car le formulaire n’a pas de champ pour elles : {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>Utilisées en partie seulement ou pas du tout, à vérifier dans le formulaire : {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>Saisissez la valeur vous-même, car la commande ne la contient pas : {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>Un argument contient une variable. PodWin ne la remplace pas et le conteneur la reçoit telle quelle.</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin publie les ports uniquement sur ce PC (127.0.0.1), pas sur votre réseau.</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>Ce n’est pas une commande docker run. Collez-en une qui commence par docker run. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>La commande est trop longue. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>Un guillemet ou une parenthèse n’est pas fermé dans la commande. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin lit une seule commande docker run, sans deuxième ligne non continuée, ni canal, ni redirection. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>PodWin ne connaît pas l’option {0} et ne peut donc pas lire la suite. Supprimez l’option et réessayez. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>La valeur de l’option {0} est absente ou illisible. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin n’a pas trouvé de nom d’image à l’endroit prévu dans la commande. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>La commande contient un argument vide ou avec un saut de ligne, que le formulaire ne peut pas afficher. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>La commande contient plus de ports, de valeurs ou de dossiers que le formulaire ne peut en contenir. Rien n’a été modifié.</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>Un préréglage enregistre le contenu de ce formulaire. Appliquer un préréglage remplit le formulaire et n’exécute rien.</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Préréglages enregistrés</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Choisissez un préréglage</value></data>

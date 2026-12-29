@@ -1119,6 +1119,16 @@ else is in groups that stay closed until you open them. A group that has a probl
 itself. Each problem is written beside its field, and the first one is also written next to
 **Review**, which stays off until the form is valid.
 
+* **Fill in from a docker run command:** This group is at the top of the form. Paste a command
+  from the page of an image and choose **Fill in the form**. PodWin reads the command as text,
+  with the line breaks of Bash, PowerShell or the Windows command prompt. It replaces what is
+  in the form and runs nothing: you still review and confirm. PodWin isn't Docker, so it names
+  every option that it leaves out, first the ones that change what the container can access,
+  such as ``--privileged`` or ``--read-only``. It never replaces a variable such as ``$PWD`` and
+  never reads a value from this PC, so you enter those values yourself. If the command names
+  another image than the form, PodWin says so and keeps the image of the form. The command is
+  not saved or logged, and the box is emptied when the form has its values. A text that isn't
+  one complete command changes nothing.
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
   use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
   tries the port on ``127.0.0.1`` for a moment without listening. If Windows doesn't let

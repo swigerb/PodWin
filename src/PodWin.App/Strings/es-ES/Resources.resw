@@ -8350,6 +8350,28 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>Una ruta absoluta de Linux, por ejemplo /app. Déjelo vacío para usar el directorio de trabajo de la propia imagen.</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Directiva de reinicio</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Directiva de reinicio</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>Rellenar desde un comando docker run</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>Pegue un comando docker run y PodWin rellenará este formulario con él. Esto reemplaza el contenido del formulario y no ejecuta nada. PodWin no es Docker, así que indica cada opción que no puede usar.</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>Comando</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>Comando docker run</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>Rellenar el formulario</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>Se rellenó el formulario con el comando. No se ejecutó nada.</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>El comando indica la imagen {0}. Este formulario ejecuta {1}.</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>Omitidas, aunque cambian a qué puede acceder o qué puede hacer el contenedor: {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>Omitidas, porque el formulario no tiene un campo para ellas: {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>Usadas solo en parte o no usadas; compruébelas en el formulario: {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>Escriba el valor, porque el comando no lo contiene: {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>Un argumento tiene una variable. PodWin no la reemplaza y el contenedor la recibe tal como está escrita.</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin publica los puertos solo en este PC (127.0.0.1), no en su red.</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>Esto no es un comando docker run. Pegue uno que empiece por docker run. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>El comando es demasiado largo. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>Falta cerrar unas comillas o un paréntesis en el comando. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin lee un solo comando docker run, sin una segunda línea que no lo continúe, ni canalización ni redirección. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>PodWin no conoce la opción {0}, así que no puede leer lo que sigue. Quite la opción e inténtelo de nuevo. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>Falta el valor de la opción {0} o no se puede leer. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin no encontró el nombre de una imagen donde el comando debería tenerlo. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>El comando tiene un argumento vacío o con un salto de línea, y el formulario no puede mostrarlo. No se cambió nada.</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>El comando tiene más puertos, valores o carpetas de los que admite el formulario. No se cambió nada.</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>Un valor preestablecido guarda lo que hay en este formulario. Al aplicarlo se rellena el formulario y no se ejecuta nada.</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Valores preestablecidos guardados</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Elija un valor preestablecido</value></data>

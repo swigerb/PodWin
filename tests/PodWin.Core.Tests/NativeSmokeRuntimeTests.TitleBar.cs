@@ -106,6 +106,9 @@ public sealed partial class NativeSmokeRuntimeTests
             parts, StringComparison.Ordinal);
 
         var alignment = FunctionBody(source, "function Assert-TitleBarCaptionAlignment([string] $Label) {");
+        // A part that is missing while the window changes its size gets five seconds, and then the failure names it.
+        Assert.Contains("$partsDeadline = [DateTime]::UtcNow.AddSeconds(5)", alignment, StringComparison.Ordinal);
+        Assert.Contains("[DateTime]::UtcNow -ge $partsDeadline) { throw }", alignment, StringComparison.Ordinal);
         var width = alignment.IndexOf("$titleBarDipWidth = $r.Bar.Width / $scale.Rasterization",
             StringComparison.Ordinal);
         var hidden = alignment.IndexOf(

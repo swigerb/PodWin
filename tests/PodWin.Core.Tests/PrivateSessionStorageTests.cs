@@ -1010,6 +1010,11 @@ public sealed class PrivateSessionStorageTests
                     "Replace")] =
                     (1, "The receiver is string CSV field text."),
                 [CallKey(
+                    "src/PodWin.Core/DockerRunCommandText.cs",
+                    @"var reader = new DockerRunCommandText(text.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n'));",
+                    "Replace")] =
+                    (2, "Both receivers are the text of a pasted command; Replace normalizes line endings."),
+                [CallKey(
                     "src/PodWin.Core/NativeSandboxOwner.cs",
                     "try { c.Delete(force: true); } catch { }",
                     "Delete")] =

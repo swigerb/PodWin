@@ -81,11 +81,16 @@ public sealed record OrdinaryRunEnvironmentValue(
 /// <summary>Names that suggest a secret. Their values start hidden.</summary>
 public static class RunEnvironmentNames
 {
-    private static readonly string[] secretParts = ["PASSWORD", "SECRET", "TOKEN", "KEY", "CREDENTIAL"];
+    private static readonly string[] secretParts = ["PASSWORD", "SECRET", "TOKEN", "KEY", "CREDENTIAL", "PASSWD", "PASSPHRASE"];
+    // Short words that are also a part of others, such as COMPASS and PWD, count only as the last word of a name.
+    private static readonly string[] secretEndings = ["_PASS", "_PWD", "_AUTH"];
+    private static readonly string[] secretNames = ["PASS", "AUTH", "PGPASS"];
 
     public static bool SuggestsSecret(string? name) =>
         !string.IsNullOrEmpty(name) &&
-        secretParts.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase));
+        (secretParts.Any(part => name.Contains(part, StringComparison.OrdinalIgnoreCase)) ||
+            secretEndings.Any(ending => name.EndsWith(ending, StringComparison.OrdinalIgnoreCase)) ||
+            secretNames.Contains(name, StringComparer.OrdinalIgnoreCase));
 }
 
 /// <summary>
