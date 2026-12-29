@@ -89,13 +89,13 @@ function Assert-Checkout([string]$Commit) {
         throw 'The packaged guide requires Windows line endings. Re-clone with -c core.autocrlf=true.'
     }
     # These reviewed workflow blobs define the job names, public assets and evidence format below.
-    if ((git --no-pager rev-parse 'HEAD:.github/workflows/release.yml') -cne '6320c862882cea7addd64ac89803b298ef51394d' -or
+    if ((git --no-pager rev-parse 'HEAD:.github/workflows/release.yml') -cne 'b5454f07aa132395882ac6ccfde6f43e9c35a812' -or
         (git --no-pager rev-parse 'HEAD:.github/workflows/wack.yml') -cne '53f11292054c265e3cfc278cedb60b957532aea5') {
         throw 'STOP: the reviewed Store-only release and WACK workflows are not both present. Do not tag.'
     }
     # NativeSmoke requires unpackaged test binaries. Pin the entire validation workflow,
     # not just its Store commands, so changes to jobs or artifact boundaries need review.
-    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne '970cd4a1c2e7a663a8bc0e5f97b0e415ae2a672335cef8b7b28a0ce50703a1b6') {
+    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne 'a0e6e0b60e7e34756455877ace1f9da6cd13df4775243b01f291541eaec6c318') {
         throw 'STOP: build-and-test.yml changed. Review native smoke and Store artifact isolation before tagging.'
     }
 }

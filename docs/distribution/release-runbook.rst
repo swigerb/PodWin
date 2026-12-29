@@ -152,6 +152,10 @@ It stops when a package is larger than its limit in
 ``tools\store-package-limits.json``. It also stops before building when the
 pinned .NET lacks a security update that is more than 30 days old, or when
 Microsoft's release list can't be read.
+The summary of the run shows what an update from the last release downloads.
+Windows downloads only the changed 64 KB blocks of a package. Expect about 6 MB
+for an ordinary update. A new .NET adds about 35 MB, because PodWin carries .NET itself.
+The number is calculated from both packages, and a release never waits for it.
 In a public repository, provenance for those three files is mandatory. Only a
 private repository can skip provenance. No updater key or installer is needed.
 
