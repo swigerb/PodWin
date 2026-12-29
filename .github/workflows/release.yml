@@ -21,7 +21,7 @@ jobs:
       version: ${{ steps.metadata.outputs.version }}
       store_version: ${{ steps.metadata.outputs.store_version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Validate the tag, Store reservation and curated notes
@@ -96,10 +96,10 @@ jobs:
       ContinuousIntegrationBuild: true
       MSBUILDDISABLENODEREUSE: 1
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       - name: Restore and build unsigned Store package
@@ -132,7 +132,7 @@ jobs:
           .\tools\Test-UiSmokePayload.ps1 -Assembly $assembly -Mode Production
           Copy-Item -LiteralPath $packages[0].FullName -Destination "$root\input"
           "output=$root\input" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-store-package-${{ matrix.architecture }}
           path: ${{ steps.store_build.outputs.output }}\*
@@ -176,7 +176,7 @@ jobs:
     env:
       MSBUILDDISABLENODEREUSE: 1
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Initialize isolated bundle staging
@@ -185,11 +185,11 @@ jobs:
           $root = .\tools\New-StoreStaging.ps1 -Parent $env:RUNNER_TEMP -RunId $env:GITHUB_RUN_ID -RunAttempt $env:GITHUB_RUN_ATTEMPT -Scope bundle
           "STORE_ROOT=$root" >> $env:GITHUB_ENV
           "root=$root" >> $env:GITHUB_OUTPUT
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-x64
           path: ${{ steps.store_staging.outputs.root }}\downloads\x64
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-arm64
           path: ${{ steps.store_staging.outputs.root }}\downloads\arm64
@@ -203,7 +203,7 @@ jobs:
           & $makeappx.FullName bundle /bv $manifest.Package.Identity.Version /d "$env:STORE_ROOT\input" /p "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle"
           if ($LASTEXITCODE -ne 0) { throw 'Store bundle creation failed.' }
           .\tools\New-StoreUpload.ps1 -Bundle "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle" -Destination "$env:STORE_ROOT\output\PodWin.msixupload"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-store-upload
           path: ${{ steps.store_staging.outputs.root }}\output\PodWin.msixupload
@@ -233,15 +233,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-x64
           path: artifacts\attestation
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-arm64
           path: artifacts\attestation
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-upload
           path: artifacts\attestation
@@ -262,7 +262,7 @@ jobs:
           Copy-Item -LiteralPath $env:BUNDLE -Destination artifacts\provenance\provenance.sigstore.json
           $hash = (Get-FileHash artifacts\provenance\provenance.sigstore.json -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  provenance.sigstore.json" | Set-Content artifacts\provenance\SHA256SUMS-provenance.txt -Encoding ascii
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-provenance
           path: artifacts\provenance\*
@@ -284,26 +284,26 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-x64
           path: artifacts\deliverables
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-package-arm64
           path: artifacts\deliverables
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-store-upload
           path: artifacts\deliverables
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wack-evidence
           path: artifacts\wack-evidence
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.provenance.result == 'success'
         with:
           name: store-provenance
