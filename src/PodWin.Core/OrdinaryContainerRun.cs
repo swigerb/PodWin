@@ -325,13 +325,15 @@ public static class OrdinaryContainerRunPolicy
                 valid = false;
             }
 
-            if (!ContainerRunCommandBuilder.IsMountTarget(mount.Target) || mount.Target == "/")
+            // The pages of many images write the path with a slash at its end. It is the same folder without it.
+            var target = mount.Target is ['/', _, .., '/'] ? mount.Target[..^1] : mount.Target;
+            if (!ContainerRunCommandBuilder.IsMountTarget(target) || target == "/")
             {
                 errors.Add(new(field + ".Target", "Use an absolute Linux path other than /.",
                     RunConfigurationErrorCode.MountTargetInvalid) { Index = index });
                 valid = false;
             }
-            else if (!targets.Add(mount.Target))
+            else if (!targets.Add(target))
             {
                 errors.Add(new(field + ".Target", "Another mount already uses this path.",
                     RunConfigurationErrorCode.MountTargetDuplicate) { Index = index });
@@ -341,8 +343,8 @@ public static class OrdinaryContainerRunPolicy
             if (valid)
                 result.Add(mount.Kind == ContainerMountKind.Bind
                     // The review shows, and WSLc gets, the real path that Windows gave the folder, not the text that was typed.
-                    ? new(OrdinaryRunMountKind.WindowsFolder, realPath!, mount.Target, mount.ReadOnly)
-                    : new(OrdinaryRunMountKind.Volume, mount.Source, mount.Target, mount.ReadOnly));
+                    ? new(OrdinaryRunMountKind.WindowsFolder, realPath!, target, mount.ReadOnly)
+                    : new(OrdinaryRunMountKind.Volume, mount.Source, target, mount.ReadOnly));
         }
 
         return result.ToImmutable();

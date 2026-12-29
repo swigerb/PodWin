@@ -709,7 +709,10 @@ public sealed class OrdinaryContainerRunPolicyTests
     [InlineData("/")]
     [InlineData("data")]
     [InlineData("./data")]
-    [InlineData("/data/")]
+    [InlineData("//")]
+    [InlineData("/data//")]
+    [InlineData("/../")]
+    [InlineData("/a /")]
     [InlineData("//data")]
     [InlineData("/a//b")]
     [InlineData("/a/./b")]
@@ -734,6 +737,29 @@ public sealed class OrdinaryContainerRunPolicyTests
     [InlineData("/données")]
     public void AnAbsoluteContainerPathBelowTheRootIsAccepted(string target) =>
         Assert.Equal(target, Assert.Single(AssertPlan(ValidConfiguration(mounts: [Volume("data", target)]), Facts()).Mounts).ContainerPath);
+
+    [Fact]
+    public void OneSlashAtTheEndOfAContainerPathIsTakenAwayForAFolderAndAVolume()
+    {
+        var plan = AssertPlan(ValidConfiguration(mounts:
+            [Folder(@"C:\one", "/usr/local/apache2/htdocs/"), Volume("data", "/d/")]), Facts());
+
+        Assert.Equal(["/usr/local/apache2/htdocs", "/d"], plan.Mounts.Select(mount => mount.ContainerPath));
+    }
+
+    [Theory]
+    [InlineData("/data", "/data/")]
+    [InlineData("/data/", "/data")]
+    [InlineData("/data/", "/data/")]
+    public void ASlashAtTheEndMakesNoOtherContainerPath(string first, string second)
+    {
+        var validation = Validate(
+            ValidConfiguration(mounts: [Folder(@"C:\one", first), Volume("data", second)]), host: Facts());
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Mounts[1].Target", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.MountTargetDuplicate, error.Code);
+    }
 
     [Fact]
     public void AContainerPathUsedTwiceIsFlaggedBesideTheLaterMountAndNestedPathsAreFine()

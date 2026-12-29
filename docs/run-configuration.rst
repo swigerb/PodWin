@@ -194,7 +194,8 @@ Windows for its real path. The real path is what the review shows and what WSLc 
 asks again right before it creates the container, and refuses to run when the folder is no
 longer fine, or when Windows now gives another path than the review showed.
 
-The container path is an absolute Linux path, not ``/``, and each path is used once. A folder
+The container path is an absolute Linux path, not ``/``, and each path is used once. PodWin
+takes away one slash at its end, so ``/data/`` and ``/data`` are the same path. A folder
 starts read-only, except the data folder of a starter that can't run without changing it
 (``writable`` in ``safe-starters.json``). The review warns that the container can read the folders that are
 read-only, and that it can read, change and delete files in a folder that is read-write. A

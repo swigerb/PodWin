@@ -49,6 +49,17 @@ public sealed class ContainerRunCommandFillTests
     }
 
     [Fact]
+    public void APastedContainerPathMayEndWithASlashAndTheReviewShowsItWithout()
+    {
+        var model = Fill($"docker run --name web -v cache:/usr/local/apache2/htdocs/ {Create().ImageReference}", out var result);
+
+        Assert.True(result.Applied);
+        Assert.Equal("", Assert.Single(model.Mounts).TargetMessage);
+        Assert.True(model.IsRunEnabled);
+        Assert.Equal("/usr/local/apache2/htdocs", Assert.Single(model.Plan!.Mounts).ContainerPath);
+    }
+
+    [Fact]
     public async Task NothingRunsBeforeThePersonConfirmsTheReview()
     {
         var model = Fill($"docker run --name web {Create().ImageReference}", out _);

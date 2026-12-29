@@ -196,6 +196,24 @@ public sealed class ContainerRunFormValuesTests
     }
 
     [Fact]
+    public async Task ASavedContainerPathThatEndsWithASlashRunsWithoutIt()
+    {
+        using var catalog = new RunPresetCatalog(new MemoryPresetStore());
+        var model = Create(new RunFormServices { Presets = catalog, Folders = new FakeFolders(_ => RunFolderProblem.None), CurrentVolumeNames = () => ["cache"] });
+        await model.LoadPresetsAsync();
+        model.Apply(new RunFormValues { Name = "web", Mounts = [new(OrdinaryRunMountKind.Volume, "cache", "/data/", false)] });
+        model.PresetName = "web";
+        await model.SavePresetAsync();
+        model.Mounts[0].ContainerPath = "/other";
+        model.SelectedPreset = "web";
+
+        Assert.True(model.ApplySelectedPreset().Applied);
+
+        Assert.Equal("", Assert.Single(model.Mounts).TargetMessage);
+        Assert.Equal("/data", Assert.Single(model.Plan!.Mounts).ContainerPath);
+    }
+
+    [Fact]
     public async Task ApplyingAPresetThatWasSavedWithoutItsHiddenValueInTheSameFormAsksForTheValueAgain()
     {
         // A review found it: the list in memory kept the hidden value that the file left out, so after Save and then Apply in
