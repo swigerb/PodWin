@@ -43,6 +43,10 @@ A change to ``docs/user-guide.rst`` also runs the short ``User guide`` workflow
 (``.github/workflows/user-guide.yml``) on ``ubuntu-latest``. It converts the guide with a
 pinned docutils and fails on any message.
 
+The ``CodeQL`` workflow (``.github/workflows/codeql.yml``) runs three jobs on ``ubuntu-latest``:
+on a push or a pull request to ``main``, every Tuesday, and on dispatch. It doesn't run on a
+push to ``dev``.
+
 A release, and a pull request that changes how PodWin is built, also run the ``Performance``
 workflow (``.github/workflows/performance.yml``) on ``windows-2025`` and
 ``windows-11-vs2026-arm``. Its results are kept for 90 days.
