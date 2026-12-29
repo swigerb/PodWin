@@ -1633,6 +1633,12 @@ installed PodWin. To analyze a crash, let Windows Error Reporting or a debugger
 write the dump, and let the debugger download the matching files from Microsoft's
 symbol server.
 
+The Store build compiles ``PodWin.dll``, ``PodWin.Core.dll``,
+``PodWin.Presentation.dll`` and ``Microsoft.WinUI.dll`` to native code ahead of
+time (ReadyToRun), so that Windows compiles less at every start. The payload
+check reads the packaged files and fails if one of them has no native code or
+code for another processor.
+
 To validate the existing contracts and the direct publish asset layout::
 
     dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release

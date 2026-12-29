@@ -29,6 +29,8 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(PodWinChannel)' == 'Store'">
     <DefineConstants>$(DefineConstants);PODWIN_STORE</DefineConstants>
+    <!-- Code that runs at every start is compiled to native code ahead of time. The packaging targets honor this too (#403). -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
   <!-- The Store UI smoke build compiles the Store channel but is never packaged or signed. -->
   <PropertyGroup Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' == 'NativeSmoke'">
@@ -158,6 +160,15 @@
     </PropertyGroup>
     <ItemGroup>
       <None Remove="@(None)" Condition="'%(Extension)' == '.mui' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '(?i)^($(_PodWinLanguages))-'))" />
+    </ItemGroup>
+  </Target>
+  <!-- .NET ships its own files compiled. Of the others, only these four save enough at startup to be worth their size. -->
+  <Target Name="LimitReadyToRunToStartupFiles" AfterTargets="_ComputeAssembliesToPostprocessOnPublish"
+          Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <_PodWinCompiledFile Include="PodWin.dll;PodWin.Core.dll;PodWin.Presentation.dll;Microsoft.WinUI.dll" />
+      <_PodWinPublishedAssembly Include="@(ResolvedFileToPublish->WithMetadataValue('PostprocessAssembly', 'true')->'%(Filename)%(Extension)')" />
+      <PublishReadyToRunExclude Include="@(_PodWinPublishedAssembly)" Exclude="@(_PodWinCompiledFile)" />
     </ItemGroup>
   </Target>
   <Target Name="IncludePodWinPseudoLocale" BeforeTargets="PrepareForBuild" DependsOnTargets="GeneratePodWinPseudoLocale" Condition="'$(Configuration)' == 'NativeSmoke'">
