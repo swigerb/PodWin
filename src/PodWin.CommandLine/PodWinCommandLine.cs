@@ -167,7 +167,7 @@ public static class PodWinCommandLine
             await output.WriteLineAsync(request.ErrorsOnly
                 ? "The local log of PodWin has no errors." : "The local log of PodWin has no entries.").ConfigureAwait(false);
         else
-            await output.WriteLineAsync(isList ? List(shown) : Details(shown[0])).ConfigureAwait(false);
+            await output.WriteLineAsync(ForTerminal(isList ? List(shown) : Details(shown[0]), output.Encoding)).ConfigureAwait(false);
 
         if (!log.IsComplete)
             await error.WriteLineAsync("PodWin couldn't read a part of its local log, so entries can be missing.").ConfigureAwait(false);
@@ -252,6 +252,27 @@ public static class PodWinCommandLine
 
     // A terminal obeys some hidden characters, so they show as codes. JSON has every one of them escaped already.
     private static string Visible(string text) => UntrustedText.ShowHiddenCharacters(text);
+
+    /// <summary>
+    /// The text without letters that the code page of the console would turn into a control code. Windows replaces a letter
+    /// that a code page doesn't have with the nearest one, and in 437 and 850 a left arrow becomes Escape and a bullet a
+    /// beep. Those letters show as codes too.
+    /// </summary>
+    private static string ForTerminal(string text, Encoding encoding)
+    {
+        var safe = new StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var letter = rune.ToString();
+            if (rune.IsAscii || !encoding.GetString(encoding.GetBytes(letter)).Any(char.IsControl))
+                safe.Append(letter);
+            else
+                foreach (var unit in letter)
+                    safe.Append(CultureInfo.InvariantCulture, $"\\u{(int)unit:x4}");
+        }
+
+        return safe.ToString();
+    }
 
     private static string Time(LogEntry entry) =>
         entry.Key.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture);

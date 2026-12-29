@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using PodWin.CommandLine;
@@ -208,6 +211,41 @@ public sealed class CommandLineTests : IDisposable
         Assert.DoesNotContain(text.Output, character => character is '\u001b' or '\u0007' or '\u202e');
     }
 
+    // Windows gives a letter that a code page doesn't have its nearest neighbor, and for these letters that is a control code.
+    [Theory]
+    [InlineData(437)]
+    [InlineData(850)]
+    [InlineData(932)]
+    [InlineData(1252)]
+    [InlineData(65001)]
+    [InlineData(1200)]
+    public async Task NoLetterBecomesAControlCodeInTheCodePageOfTheConsole(int codePage)
+    {
+        var symbols = string.Concat(Enumerable.Range(0x2000, 0x700).Select(code => (char)code));
+        Write(Line(1, "Error", LogTemplates.CommandRefused,
+            @",""Area"":""Image"",""Verb"":""Remove"",""ExitCode"":1,""WslcMessage"":""größe \u2190[31mred\u2022\u266a\u25d92026-12-28 forged " + symbols + "\""));
+        var encoding = CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? Encoding.GetEncoding(codePage);
+
+        foreach (var command in (string[])["list", "latest"])
+        {
+            using var stream = new MemoryStream();
+            using var error = new StringWriter();
+            using (var output = new StreamWriter(stream, encoding, leaveOpen: true) { NewLine = "\n" })
+                Assert.Equal(0, await PodWinCommandLine.RunAsync(["diagnostics", command], output, error, () => Logs));
+            var shown = encoding.GetString(stream.ToArray()).ReplaceLineEndings("\n");
+
+            Assert.DoesNotContain(shown, character => char.IsControl(character) && character != '\n');
+            Assert.Equal(command == "list" ? 1 : 7, shown.Count(character => character == '\n'));
+            if (command == "latest")
+            {
+                // The Japanese code page has no ö and ß.
+                if (codePage != 932)
+                    Assert.Contains("größe", shown, StringComparison.Ordinal);
+                Assert.Contains(codePage is 437 or 850 ? @"\u2190[31mred\u2022" : "[31mred", shown, StringComparison.Ordinal);
+            }
+        }
+    }
+
     [Fact]
     public async Task AnEmptyLogIsAResultAndAnUnknownFolderIsNot()
     {
@@ -251,6 +289,17 @@ public sealed class CommandLineTests : IDisposable
         Assert.DoesNotContain(
             typeof(PodWinCommandLine).Assembly.GetReferencedAssemblies(),
             reference => reference.Name is "System.Diagnostics.Process" or "System.Net.Http" or "System.Net.Sockets" or "System.IO.Pipes");
+
+        // The rest of PodWin can do all of that, so the library uses only these types of it.
+        using var image = new PEReader(File.OpenRead(typeof(PodWinCommandLine).Assembly.Location));
+        var metadata = image.GetMetadataReader();
+        var used = metadata.TypeReferences.Select(metadata.GetTypeReference)
+            .Where(type => type.ResolutionScope.Kind == HandleKind.AssemblyReference && metadata.GetString(
+                metadata.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope).Name).StartsWith("PodWin.", StringComparison.Ordinal))
+            .Select(type => metadata.GetString(type.Name)).Order(StringComparer.Ordinal);
+        Assert.Equal(
+            "ChannelStoragePaths ILogFiles LogEntry LogEntryKey LogEntrySource LogFolder LogReadResult LogReader RecentLogEvents " +
+            "RunLogStage RuntimeChannel UntrustedText WslcSdkWork", string.Join(' ', used));
     }
 
     [Fact]
