@@ -14,7 +14,7 @@ and control.
    :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
    :alt: Get it from Microsoft
 
-The current version is 2.0.2. See `what's new <release-notes/2.0.2.md>`_.
+The current version is 2.1.0. See `what's new <release-notes/2.1.0.md>`_.
 
 What you can do
 ---------------

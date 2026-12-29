@@ -35,14 +35,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 2.0.2.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 2.1.0.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 2.0.2 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 2.1.0 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -82,6 +82,9 @@ RUN AND MANAGE CONTAINERS
 • Start, stop, restart, and delete containers, and open their web pages in your browser
 • Copy files between Windows and a container
 • Create networks and volumes, and connect containers to a network
+• Fill in the run settings from a docker run command
+• Check whether a registry offers a newer version of your images
+• Clean up containers, images, and volumes that nothing uses
 • Load a saved image from an archive file (.tar or .tar.gz)
 • Try an image in a sandbox with networking off
 
@@ -120,7 +123,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2870. **Limit:** 10,000 characters.
+**Character count:** 3049. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -202,20 +205,20 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 2.0.2 tells you why something failed and what you can do next.
+PodWin 2.1.0 starts faster, has a smaller package, and tells you why something failed.
 
-• When a Run fails, PodWin shows the step, the reason if it is known, and WSLc's own message. It also checks whether a container was left behind.
-• Open the new log with a button at the bottom of the window. Search it, filter it, and copy or export entries. The log stays on your PC, and PodWin takes out secrets and personal details that it recognizes.
-• The Run form tells you when a starter image would stop at once, and shows an example that keeps it running.
-• Searching and pulling images say more clearly what happened, for example when you are offline.
-• The forms for networks and volumes show each error once, beside its field, and take you to that field.
-• When you disconnect a container from its last network, the warning now comes first.
-• Container details show an exit code only when the container has ended.
-• Starter images, switches and CPU values follow the language and the number format you use.
-• At 200% text size, more messages and lists are shown whole, and live usage and events keep room for their data.
+• When a Run fails, PodWin shows the step, WSLc's own message and its error code. It also checks whether a container was left behind.
+• Open the new log with a button at the bottom of the window. Search, filter, copy or export it. The log stays on your PC, and PodWin takes out secrets and personal details that it recognizes.
+• Check for updates tells you whether a registry offers a newer version of your images. PodWin names the registry first.
+• Clean up removes the stopped containers, unused images and unused volumes that you select.
+• Paste a docker run command, and PodWin fills in the Run form. Nothing runs until you confirm.
+• The new podwin command shows the version and the log in a terminal.
+• Windows now encrypts the hidden values that you save in a preset.
+• With WSL 3.1.0 or later, sandboxes run without Linux privileges.
+• The forms for networks and volumes show each error beside its field, and more texts are shown whole at 200% text size.
 ```
 
-**Character count:** 1102. **Limit:** 1,500 characters.
+**Character count:** 1050. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -455,10 +458,10 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2870 | 10,000 |
+| Description | 3049 | 10,000 |
 | Product features | 20 entries; 908 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1102 | 1,500 characters |
+| What's new | 1050 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |

@@ -71,7 +71,7 @@ public interface IRunPresetStore
 /// <summary>
 /// One JSON file beside <c>settings.json</c>, with its own schema version. A save writes a staging file and replaces the
 /// file in one step, under a lock, so a failure leaves the old file whole. A hidden value is left out unless the preset asks
-/// for it, and then the file holds it encrypted. Schema version 1, up to PodWin 2.0.2, held it as plain text. Such a file is
+/// for it, and then the file holds it encrypted. Schema version 1, before PodWin 2.1.0, held it as plain text. Such a file is
 /// read, and the next save encrypts it. An older PodWin reports a file of version 2 as newer and leaves it alone.
 /// </summary>
 public sealed class JsonRunPresetStore(string directoryPath, IHiddenValueProtector protector) : IRunPresetStore
