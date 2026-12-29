@@ -344,6 +344,14 @@ function Assert-EventsPauseJourney {
     Move-EventsList End
     Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-12' `
         'session-events-paused-dropped-minimum' 'the event list with dropped events'
+    # The last event has the focus here, and a scroll through UI Automation did not take the list away from it: the list was at its
+    # end again for 30 seconds on hosted x64 and ARM64 (run 52601442200). Home moves the focus and the view together.
+    $null = Wait-ForUi {
+        Move-EventsList Start
+        Start-Sleep -Milliseconds 200
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and $focused.Current.Name -clike '*native-smoke-event-14') { $true }
+    } 'the focus on the oldest event before the check of the first row'
     Assert-FirstRowWithoutScrolling 'SessionEventsScroll' 'SessionEventsList' `
         'session-events-paused-dropped-minimum-first' 'the event list with dropped events'
 
