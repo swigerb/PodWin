@@ -69,6 +69,7 @@ internal sealed class ScrollReveal
         keyInput = KeyInput;
 #if PODWIN_UI_SMOKE
         trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());
+        NativeSmokeFocusMoves.Record(root, trace);
 #endif
         // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
         viewer.Unloaded += (_, _) =>

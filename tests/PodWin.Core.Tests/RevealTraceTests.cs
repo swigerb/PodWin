@@ -37,6 +37,28 @@ public sealed class RevealTraceTests
     }
 
     [Fact]
+    public void TheLastMovesOfTheFocusAreKeptAcrossRevealsWithTheLookThatTheyFollowed()
+    {
+        var trace = new RevealTrace();
+        var changes = 0;
+        trace.Changed = () => changes++;
+        trace.Move("none", "Old", "How");
+        foreach (var number in Enumerable.Range(1, 4))
+            trace.Move("Old", "Field" + number, "How");
+        trace.Move("Link", "Gateway", "Keyboard");
+        trace.Ask();
+        trace.Begin("GatewayError");
+        trace.Look(View(72), 136, refused: false);
+        trace.Move("Gateway", "Name", "Programmatic");
+
+        Assert.EndsWith(
+            "Message=640..660;Moves=Old>Field1(How)@0.0,Old>Field2(How)@0.0,Old>Field3(How)@0.0,Old>Field4(How)@0.0," +
+            "Link>Gateway(Keyboard)@0.0,Gateway>Name(Programmatic)@1.1",
+            trace.ToString(), StringComparison.Ordinal);
+        Assert.Equal(10, changes);
+    }
+
+    [Fact]
     public void ARevealThatRunsSaysSoAndALookThatTheViewerRefusedIsMarked()
     {
         var trace = new RevealTrace();

@@ -13,7 +13,11 @@ public sealed class RevealTrace
 {
     private readonly record struct Seen(double Offset, double? Requested, bool Refused);
 
+    // The last moves of the focus that are kept.
+    private const int moveLimit = 6;
+
     private readonly List<Seen> looks = [];
+    private readonly Queue<string> moves = [];
     private int asked;
     private int began;
     private int missed;
@@ -87,9 +91,25 @@ public sealed class RevealTrace
     }
 
     /// <summary>
+    /// The focus moved in the form. The last few moves are kept across reveals, because the move that explains a reveal can come
+    /// before it begins or after it ended.
+    /// </summary>
+    /// <param name="from">The id of what had the focus.</param>
+    /// <param name="to">The id of what takes it.</param>
+    /// <param name="how">How it moved. Never a text of the form.</param>
+    public void Move(string from, string to, string how)
+    {
+        if (moves.Count == moveLimit)
+            moves.Dequeue();
+        moves.Enqueue(string.Create(CultureInfo.InvariantCulture, $"{from}>{to}({how})@{began}.{looks.Count}"));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
     /// The reading on one line: <c>NativeSmokeReveal;Asked=3;Began=2;Target=ContainerRunWorkingDirectoryError;
     /// Looks=72>136,108>-;Ended=ForeignScroll;View=524/1420;Message=640..660</c>. A look is the offset that it saw, then
-    /// what it asked for ("-" for nothing, and a trailing "!" when the viewer refused it).
+    /// what it asked for ("-" for nothing, and a trailing "!" when the viewer refused it). <c>;Moves=</c> follows when the focus
+    /// moved. <c>Link>NetworkCreateGateway(Keyboard)@11.4</c> came after 4 looks of the reveal that was the 11th to begin.
     /// </summary>
     public override string ToString()
     {
@@ -109,6 +129,8 @@ public sealed class RevealTrace
                 .Append("..").Append(bottom is { } end ? Number(end) : "?");
         }
 
+        if (moves.Count > 0)
+            text.Append(";Moves=").AppendJoin(',', moves);
         return text.ToString();
     }
 

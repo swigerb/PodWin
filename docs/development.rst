@@ -1122,8 +1122,11 @@ in one line::
 A look is the offset that it saw and the scroll that it asked for, "-" for none, with "!" when the
 viewer did not take it. The reasons for the end are Settled, Exhausted, ForeignScroll, NotWanted
 (with the id of what had the focus), Input (a key code, or Pointer), Closed and Replaced, and
-``Missed`` counts the requests that found nothing to show, with the id of what had the focus. It
-holds numbers and ids and no text of the form. The Run journey adds it to the failure of a wait
+``Missed`` counts the requests that found nothing to show, with the id of what had the focus.
+``Moves`` lists the last six moves of the focus (NativeSmokeFocusMoves): from which id to which,
+the focus state, the direction, the last input device, ``App`` when a method of PodWin asked for the
+move and ``Other`` when WinUI or UI Automation did, and after ``@`` the reveal and the look that the
+move followed. The reading holds numbers and ids and no text of the form. The Run journey adds it to the failure of a wait
 for a message that the form has to bring into view.
 
 A page that comes back lays itself out before its result bar has loaded, and a
