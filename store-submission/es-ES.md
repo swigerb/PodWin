@@ -23,6 +23,9 @@ EJECUTAR Y ADMINISTRAR CONTENEDORES
 • Iniciar, detener, reiniciar y eliminar contenedores, y abrir sus páginas web en el explorador
 • Copiar archivos entre Windows y un contenedor
 • Crear redes y volúmenes, y conectar contenedores a una red
+• Rellenar la configuración a partir de un comando docker run
+• Comprobar si un registro ofrece una versión más reciente de sus imágenes
+• Quitar los contenedores, las imágenes y los volúmenes que ya no se usan
 • Cargar una imagen guardada desde un archivo (.tar o .tar.gz)
 • Probar una imagen en un espacio aislado sin red
 
@@ -43,7 +46,7 @@ ESPACIOS AISLADOS PARA AGENTES DE PROGRAMACIÓN CON IA
 El aislamiento de estos espacios no se ha verificado de forma independiente.
 
 PRIVADA DE FORMA PREDETERMINADA
-PodWin no requiere cuenta, no envía telemetría y solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo. Solo consulta imágenes en un registro cuando usted lo pide y después de que lo permita.
+PodWin no requiere cuenta, no envía telemetría y solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo. Solo consulta imágenes en un registro cuando usted lo pide y antes indica qué registro es.
 
 Los registros de diagnóstico permanecen en su equipo y nunca incluyen la salida de los contenedores.
 
@@ -89,17 +92,17 @@ Guía del usuario integrada que funciona sin conexión (en inglés)
 ## What's new
 
 ```text
-PodWin 2.0.2 le dice por qué ha fallado algo y qué puede hacer a continuación.
+PodWin 2.1.0 se inicia más rápido, tiene un paquete más pequeño y le dice por qué ha fallado algo.
 
-• Cuando falla la ejecución de un contenedor, PodWin muestra el paso, el motivo si se conoce y el mensaje original de WSLc. También comprueba si ha quedado un contenedor.
-• Abra el nuevo registro con un botón situado en la parte inferior de la ventana. Puede buscar en él, filtrarlo y copiar o exportar entradas. El registro permanece en su equipo, y PodWin quita los secretos y los datos personales que reconoce.
-• El formulario de ejecución avisa cuando una imagen inicial se detendría de inmediato y muestra un ejemplo para que siga en ejecución.
-• Al buscar y extraer imágenes se explica con más claridad qué ha ocurrido, por ejemplo, cuando no hay conexión.
-• Los formularios de redes y volúmenes muestran cada error una sola vez, junto a su campo, y le llevan a ese campo.
-• Cuando desconecta un contenedor de su última red, la advertencia aparece ahora en primer lugar.
-• Los detalles del contenedor muestran un código de salida solo cuando el contenedor ha terminado.
-• Las imágenes iniciales, los interruptores y los valores de CPU siguen su idioma y su formato de números.
-• Con un tamaño de texto del 200 %, se ven completos más mensajes y listas, y el uso en vivo y los eventos conservan espacio para sus datos.
+• Cuando falla la ejecución de un contenedor, PodWin muestra el paso, el mensaje original de WSLc y su código de error. También comprueba si ha quedado un contenedor.
+• Abra el nuevo registro con un botón situado en la parte inferior de la ventana. Puede buscar en él, filtrarlo, copiarlo y exportarlo. Permanece en su equipo, y PodWin quita los secretos y los datos personales que reconoce.
+• «Buscar actualizaciones» le dice si un registro de imágenes ofrece una versión más reciente de las suyas. PodWin indica antes qué registro es.
+• «Limpiar» quita los contenedores detenidos, las imágenes sin usar y los volúmenes sin usar que usted seleccione.
+• Pegue un comando docker run y PodWin rellenará el formulario de ejecución. No se ejecuta nada hasta que usted lo confirme.
+• El nuevo comando podwin muestra la versión y el registro en un terminal.
+• Windows cifra ahora los valores ocultos que guarda en un valor preestablecido.
+• Con WSL 3.1.0 o posterior, los espacios aislados se ejecutan sin privilegios de Linux.
+• Los formularios de redes y volúmenes muestran cada error junto a su campo, y con un tamaño de texto del 200 % se ven completos más textos.
 ```
 
 ## Previous release notes (2.0.1)

@@ -57,6 +57,31 @@ try {
         return $version
     }
 
+    # PodWin references only the Foundation and WinUI packages of the Windows App SDK (#400). These files belong
+    # to its AI, machine learning, search, widget and DWriteCore packages, which the metapackage would bring back.
+    $unusedSdkFile = '(?i)^(?:(?:DirectML|DWriteCore|NPUDetect|onnxruntime\w*|PerceptiveStreaming|SessionHandleIPCProxyStub)\.dll|workloads(?:\..+)?\.json|Microsoft\.(?:Asg|ML|Graphics\.(?:Internal\.)?Imaging(?:Internal)?)\..+|Microsoft\.Windows\.(?:(?:Private\.|Internal\.)?(?:AI|ImageCreation|Search|SemanticSearch|Vision|Widgets|Workloads)(?:Internal)?|PrivateCommon)\..+)$'
+    foreach ($entry in $zip.Entries) {
+        if ($entry.Name -match $unusedSdkFile) { throw "Unused Windows App SDK file in Store payload: $($entry.FullName)" }
+    }
+
+    # Files that the Store package leaves out on purpose (#401).
+    foreach ($entry in $zip.Entries) {
+        if ($entry.Name -match '(?i)^(createdump\.exe|mscordbi\.dll|mscordaccore.*\.dll|Microsoft\.DiaSymReader\.Native\..+\.dll)$') {
+            throw ".NET debugger file in Store payload: $($entry.FullName)"
+        }
+        if ($entry.Name -ieq 'THIRD_PARTY_NOTICES.txt' -and $entry.FullName -cne 'Assets/THIRD_PARTY_NOTICES.txt') {
+            throw "Second copy of the third-party notices in Store payload: $($entry.FullName)"
+        }
+        if ($entry.Name -match '(?i)\.mui$' -and $entry.FullName -notmatch '(?i)^(de|en|es|fr|ja)-[^\\/]+[\\/][^\\/]+$') {
+            throw "WinUI texts of a language that PodWin does not offer in Store payload: $($entry.FullName)"
+        }
+    }
+    foreach ($language in 'de-DE', 'en-US', 'es-ES', 'fr-FR', 'ja-JP') {
+        if (-not @($zip.Entries | Where-Object { $_.FullName -ieq "$language/Microsoft.ui.xaml.dll.mui" -and $_.Length -gt 0 })) {
+            throw "Missing or empty WinUI texts in Store payload: $language"
+        }
+    }
+
     $forbidden = '(?i)velopack|(^|[\\/])(?:update\.exe|sq\.version|releases)$'
     foreach ($entry in $zip.Entries) {
         if ($entry.FullName -match $forbidden) { throw "Direct updater file in Store payload: $($entry.FullName)" }
@@ -71,7 +96,7 @@ try {
         throw 'Store package identity must match the reserved Partner Center identity.'
     }
     if ($identity.Version -notmatch '^\d+\.\d+\.\d+\.0$') { throw 'Store package version must be Major.Minor.Build.0.' }
-    if ($identity.Version -cne '2.0.2.0') { throw 'Store package version must match the 2.0.2 product version as 2.0.2.0.' }
+    if ($identity.Version -cne '2.1.0.0') { throw 'Store package version must match the 2.1.0 product version as 2.1.0.0.' }
     $families = @($manifest.SelectNodes("/*[local-name()='Package']/*[local-name()='Dependencies']/*[local-name()='TargetDeviceFamily']"))
     if ($families.Count -ne 1 -or $families[0].GetAttribute('Name') -cne 'Windows.Desktop' -or
         $families[0].GetAttribute('MinVersion') -cne '10.0.26100.0' -or
@@ -112,8 +137,9 @@ try {
     }
     $aliases = @($aliasExtension.SelectNodes(
         "*[local-name()='AppExecutionAlias']/*[local-name()='ExecutionAlias']"))
-    if ($aliases.Count -ne 1 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe') {
-        throw "Store MCP execution alias must be 'podwin-mcp.exe'."
+    if ($aliases.Count -ne 2 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe' -or
+        $aliases[1].GetAttribute('Alias') -cne 'podwin.exe') {
+        throw "Store execution aliases must be 'podwin-mcp.exe' and 'podwin.exe'."
     }
     $null = Read-EntryBytes 'resources.pri'
     $appBytes = Read-EntryBytes 'PodWin.dll'
@@ -217,6 +243,20 @@ try {
     # The manifest task is only manageable from Settings when the feature that owns it shipped in the same package.
     if ([Text.Encoding]::UTF8.GetString((Read-EntryBytes 'PodWin.dll')) -notmatch 'LaunchAtSignInViewModel') {
         throw 'Store payload lacks the launch-at-sign-in feature that manages the manifest startup task.'
+    }
+
+    # The files that run at every start must carry native code for this package's processor (#403).
+    foreach ($name in 'PodWin.dll', 'PodWin.Core.dll', 'PodWin.Presentation.dll', 'Microsoft.WinUI.dll') {
+        $image = [Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new((Read-EntryBytes $name)))
+        try {
+            $native = $image.PEHeaders.CorHeader.ManagedNativeHeaderDirectory
+            $signature = if ($native.Size -ge 4) {
+                [Text.Encoding]::ASCII.GetString($image.GetSectionData($native.RelativeVirtualAddress).GetContent(0, 4))
+            }
+            if ($signature -cne "RTR`0") { throw "Startup file without ReadyToRun code in Store payload: $name" }
+            if ([int]$image.PEHeaders.CoffHeader.Machine -ne $machine) { throw "ReadyToRun code for another processor in Store payload: $name" }
+        }
+        finally { $image.Dispose() }
     }
     Write-Output "Unsigned Store payload passed: $Architecture ($Package)"
 }

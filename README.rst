@@ -14,7 +14,7 @@ and control.
    :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
    :alt: Get it from Microsoft
 
-The current version is 2.0.2. See `what's new <release-notes/2.0.2.md>`_.
+The current version is 2.1.0. See `what's new <release-notes/2.1.0.md>`_.
 
 What you can do
 ---------------
@@ -72,8 +72,8 @@ Privacy and safety
 * PodWin reads a session only when you ask, or while live usage is on. Live usage
   is off each time PodWin starts, asks first, and ends after 10 minutes without
   input at the latest.
-* PodWin looks up images at a public registry only when you ask it to, and only
-  after you allow that registry. See `what PodWin sends
+* PodWin looks up images at a public registry only when you ask it to, after it
+  names the registry and what it receives. See `what PodWin sends
   <docs/user-guide.rst#what-podwin-sends>`_.
 * PodWin asks before it downloads an image, copies a file into or out of a
   container, or runs, changes, or deletes a container, image, volume, or

@@ -43,6 +43,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
             AutomationProperties.GetDescribedBy(field).Add(message);
         AutomationProperties.GetDescribedBy(HostPortBox).Add(HostPortNoteText);
         AutomationProperties.GetDescribedBy(ArgumentsBox).Add(ArgumentsNoteText);
+        AutomationProperties.GetDescribedBy(CommandBox).Add(CommandMessage);
         announcement = new(ViewModel.CurrentMessages);
         announceTimer = DispatcherQueue.CreateTimer();
         announceTimer.Interval = typingPause;
@@ -60,6 +61,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.ForgetCommand();
         closing.Cancel();
         closing.Dispose();
         reveal.Stop();
@@ -120,6 +122,8 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         }
         else if (e.PropertyName == nameof(ContainerRunViewModel.PresetMessage))
             AnnouncePresetMessage();
+        else if (e.PropertyName == nameof(ContainerRunViewModel.CommandMessage))
+            Announce(ViewModel.CommandMessage, "ContainerRunCommandMessage");
         else if (e.PropertyName == nameof(ContainerRunViewModel.HasPresetPrompt) && ViewModel.HasPresetPrompt)
             // A question about a preset starts on Cancel.
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => PresetPromptCancelButton.Focus(FocusState.Programmatic));
@@ -161,21 +165,21 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
             RevealPresetResult();
     }
 
-    private void RevealPresetResult() => reveal.Show(PresetResult);
+    private void RevealPresetResult() => reveal.Show(() => ActionResult(PresetMessage));
 
-    // The result of a preset action answers the button that was pressed, so it comes into view with that button when both
-    // fit. It is followed only while the result and the focus stay as they were.
-    private ScrollReveal.Target? PresetResult()
+    // The result of a preset action, or of filling in from a command, answers the button that was pressed, so it comes into
+    // view with the control that has the focus when both fit. It is followed only while the result and the focus stay as they were.
+    private ScrollReveal.Target? ActionResult(TextBlock result)
     {
-        if (XamlRoot is null || !ScrollReveal.HasText(PresetMessage))
+        if (XamlRoot is null || !ScrollReveal.HasText(result))
             return null;
-        var text = PresetMessage.Text;
+        var text = result.Text;
         var focus = FocusManager.GetFocusedElement(XamlRoot);
         var button = focus is FrameworkElement element && VisualTree.IsWithin(element, FormPanel) ? element : null;
         return new ScrollReveal.Target(
-            PresetMessage, button,
-            () => XamlRoot is not null && ScrollReveal.HasText(PresetMessage) &&
-                string.Equals(PresetMessage.Text, text, StringComparison.Ordinal) &&
+            result, button,
+            () => XamlRoot is not null && ScrollReveal.HasText(result) &&
+                string.Equals(result.Text, text, StringComparison.Ordinal) &&
                 ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
@@ -346,6 +350,18 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         if (sender is PasswordBox box && RowOf<RunEnvironmentRow>(sender) is { } row &&
             !string.Equals(row.Value, box.Password, StringComparison.Ordinal))
             row.Value = box.Password;
+    }
+
+    private void CommandFill_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.FillFromCommand().Applied)
+        {
+            // Undo would bring the command back, with every password in it. The button is off now, so the focus goes to
+            // the box above the result.
+            CommandBox.ClearUndoRedoHistory();
+            CommandBox.Focus(FocusState.Programmatic);
+        }
+        reveal.Show(() => ActionResult(CommandMessage));
     }
 
     private void PresetApply_Click(object sender, RoutedEventArgs e)

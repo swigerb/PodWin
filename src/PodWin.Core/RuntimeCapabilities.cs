@@ -45,6 +45,8 @@ public static class RuntimeCapabilities
     private static readonly Version reviewedSdkPackageVersion = Normalize(Version.Parse(WslcSdk.PackageVersion));
     private static readonly Version minimumWslcVersion = new(3, 0, 3, 0);
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
+    // The first WSLc that can remove Linux capabilities from a container. It is no gate: an older one runs a sandbox without that.
+    private static readonly Version sandboxPrivilegesMinimumVersion = new(3, 1, 0, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 1, 0, 0);
     internal const int FirstWslcWindowsBuild = 26100;
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
@@ -101,6 +103,11 @@ public static class RuntimeCapabilities
 
     internal static bool IsReviewedInstalledRuntimeVersion(string? version) =>
         WslcVersionUnavailableReason(version, "Installed WSLc runtime") is null;
+
+    /// <summary>True when the installed WSLc can remove the Linux capabilities of a sandbox. False also for an unreadable version.</summary>
+    public static bool CanRemoveSandboxPrivileges(string? installedRuntimeVersion) =>
+        IsReviewedInstalledRuntimeVersion(installedRuntimeVersion) &&
+        IsAtLeast(installedRuntimeVersion, sandboxPrivilegesMinimumVersion);
 
     internal static RuntimeCapability EvaluateDiscovery(RuntimeCapabilityContext context) =>
         EvaluateCore(context, RuntimeOperation.Discover, evaluateInstalledRuntime: true);

@@ -40,10 +40,17 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         return snapshot;
     }
 
-    public async Task<Inventory> RefreshAsync(RuntimeSession session, CancellationToken cancellationToken)
+    public Task<Inventory> RefreshAsync(RuntimeSession session, CancellationToken cancellationToken) =>
+        RefreshAsync(session, beforeChange: false, cancellationToken);
+
+    /// <summary>The read that a run or a copy relies on, with the full check of a change.</summary>
+    public Task<Inventory> RefreshBeforeChangeAsync(RuntimeSession session, CancellationToken cancellationToken) =>
+        RefreshAsync(session, beforeChange: true, cancellationToken);
+
+    private async Task<Inventory> RefreshAsync(RuntimeSession session, bool beforeChange, CancellationToken cancellationToken)
     {
         var currentGeneration = RequireConnection(session);
-        await ConfirmSessionAsync(session, RuntimeOperation.Inventory, cancellationToken, currentGeneration);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inventory, cancellationToken, currentGeneration, beforeChange);
         RequireConnection(session, currentGeneration);
         return await client.ReadInventoryAsync(session, cancellationToken);
     }
@@ -75,11 +82,20 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         RuntimeSession session, ContainerSummary container, CancellationToken cancellationToken) =>
         await ReadInspectJsonAsync(session, container.Id, cancellationToken);
 
-    public async Task<string> ReadInspectJsonAsync(
-        RuntimeSession session, string containerId, CancellationToken cancellationToken)
+    public Task<string> ReadInspectJsonAsync(
+        RuntimeSession session, string containerId, CancellationToken cancellationToken) =>
+        ReadInspectJsonAsync(session, containerId, beforeChange: false, cancellationToken);
+
+    /// <summary>The read that opening a shell relies on, with the full check of a change.</summary>
+    public Task<string> ReadInspectJsonBeforeChangeAsync(
+        RuntimeSession session, string containerId, CancellationToken cancellationToken) =>
+        ReadInspectJsonAsync(session, containerId, beforeChange: true, cancellationToken);
+
+    private async Task<string> ReadInspectJsonAsync(
+        RuntimeSession session, string containerId, bool beforeChange, CancellationToken cancellationToken)
     {
         var currentGeneration = RequireConnection(session);
-        await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration, beforeChange);
         RequireConnection(session, currentGeneration);
         return await client.InspectContainerJsonAsync(session, containerId, cancellationToken);
     }
@@ -283,10 +299,13 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         RuntimeSession session,
         RuntimeOperation operation,
         CancellationToken cancellationToken,
-        long? expectedGeneration = null)
+        long? expectedGeneration = null,
+        bool beforeChange = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        (await prerequisites.CheckAsync(operation, cancellationToken)).EnsureReady();
+        (await (beforeChange
+            ? prerequisites.CheckBeforeChangeAsync(operation, cancellationToken)
+            : prerequisites.CheckAsync(operation, cancellationToken))).EnsureReady();
         cancellationToken.ThrowIfCancellationRequested();
         if (expectedGeneration is { } generation)
             RequireConnection(session, generation);

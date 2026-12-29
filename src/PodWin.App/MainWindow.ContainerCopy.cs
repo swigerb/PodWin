@@ -107,7 +107,7 @@ public sealed partial class MainWindow
         Ui = runUi,
         IsOwnerReady = () => CopyOwnerReady(session),
         ReadContainerAsync = async (row, token) =>
-            (await connection.RefreshAsync(session, token)).Containers
+            (await connection.RefreshBeforeChangeAsync(session, token)).Containers
                 .FirstOrDefault(current => string.Equals(current.Id, row.Id, StringComparison.Ordinal)),
         ConfirmAsync = (content, token) => ContentDialogPresenter.ConfirmAsync(
             Root.XamlRoot, content, token, dialog => AutomationProperties.SetAutomationId(dialog, reviewDialogId)),

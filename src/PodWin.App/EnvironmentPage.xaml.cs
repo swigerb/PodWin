@@ -150,6 +150,14 @@ public sealed partial class EnvironmentPage : Page
             FocusRestorer.Restore(sessionActionFocus, button);
     }
 
+    // Clean up needs a connected session, so the button is off without one.
+    private async void CleanUp_Click(object sender, RoutedEventArgs e)
+    {
+        await pages.CleanUpAsync(XamlRoot);
+        if (sender is Button button)
+            FocusRestorer.Restore(sessionActionFocus, button);
+    }
+
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: RuntimeSession session })

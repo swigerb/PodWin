@@ -17,7 +17,7 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
 
     private const string digestHeader = "Docker-Content-Digest";
 
-    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true);
+    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true, CanReadDigest: true);
 
     public async Task<RegistryPage<RegistryRepositoryResult>> SearchAsync(string query, int page, CancellationToken cancellationToken)
     {
@@ -72,6 +72,21 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
             response.Headers.TryGetValue(digestHeader, out var digest);
             return new RegistryTagResult(tag, RegistryJson.Digest(digest), RegistryJson.IndexPlatforms(root), null, null);
         }, cancellationToken)).ConfigureAwait(false);
+    }
+
+    public async Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(
+        string repository, string digest, CancellationToken cancellationToken)
+    {
+        RegistryQuery.Repository(repository);
+        RegistryQuery.Digest(digest);
+        var platforms = await cache.GetOrAddAsync($"mcr:digest:{repository}@{digest}", () => http.RunAsync(async scope =>
+        {
+            var response = await scope.GetAsync(new Uri($"https://mcr.microsoft.com/v2/{repository}/manifests/{digest}"), accept)
+                .ConfigureAwait(false);
+            using var document = RegistryJson.Parse(response.Body);
+            return RegistryJson.IndexPlatforms(RegistryJson.Root(document, JsonValueKind.Object)).ToArray();
+        }, cancellationToken)).ConfigureAwait(false);
+        return [.. platforms];
     }
 
     private static async Task<string[]> ReadCatalogAsync(RegistryRequestScope scope)

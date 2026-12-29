@@ -280,7 +280,7 @@ public sealed class SdkOrdinaryContainerSettingsTests
         Assert.Equal(expected.ReplaceLineEndings("\n"), Dump(SdkOrdinaryContainerSettings.Build(spec)));
 
     // Writes every public property of the stand-ins, in name order, so nothing that the mapping sets can go unseen.
-    private static string Dump(object value)
+    internal static string Dump(object value)
     {
         var text = new StringBuilder();
         Write(text, value, 0);

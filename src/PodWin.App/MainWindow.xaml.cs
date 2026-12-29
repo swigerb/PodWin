@@ -208,6 +208,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             DeleteVolumeAsync = DeleteVolumeAsync,
             CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
+            CleanUpAsync = CleanUpAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
@@ -265,7 +266,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             () => channelCapabilities.ShowsOpenShell,
             () => ownedSession.Lifecycle is { State: SessionState.Running } owner ? owner.Target : null,
             () => connection.Generation,
-            (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
+            (session, containerId, token) => connection.ReadInspectJsonBeforeChangeAsync(session, containerId, token),
             // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
             ContainerShellHost.PostUnlessClosing(action => DispatcherQueue.TryEnqueue(() => action()), () => closing)));
         InitializeComponent();
@@ -493,6 +494,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ContentFrame.LayoutUpdated += (_, _) => ReportSmokeState();
         ReportSmokeState();
         NativeSmokeHangRecord.Watch(DispatcherQueue);
+        NativeSmokeMeasurement.Start(new(
+            () => settingsReady && !busy && viewModel.Environment is not null,
+            () => viewModel.Environment?.Sessions ?? [],
+            target => sessionFlyout.ConnectAsync(target),
+            () => viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null,
+            page => navigation.NavigateCommand.Execute(page),
+            () => ContentFrame.Content,
+            RefreshAsync,
+            () => Root.XamlRoot));
 #endif
         ApplyNavigationKeyTipPlacement();
         rootFlowDirectionChangedToken = Root.RegisterPropertyChangedCallback(
@@ -1415,6 +1425,34 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 token);
         });
 
+    // The dialog runs inside one operation, so nothing else changes the session while it checks and removes.
+    private Task CleanUpAsync(XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            if (connectedSession is not { } session)
+                throw new InvalidOperationException();
+            var resources = VolumeCapabilityContext();
+            var model = new CleanupViewModel(
+                strings, new ConnectionCleanupPort(connection, session, ContainerCapabilityContext(), resources), session,
+                pages.AgentSandboxes.ReadContainerIdsAsync,
+                failure => OperationErrorBoundary.OperationFailureNotice(failure, strings).Message, DoubleClickGuard.Create());
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => new CleanupDialog(model, strings), prepare: null, token,
+                kind: ContentDialogPresentationKind.Consent);
+            if (!model.MayHaveChanged || connectedSession != session)
+                return;
+            // The results were in the dialog. A read that fails here marks its own list as out of date.
+            await TryReadResultInventoryAsync(session, () => connectedSession == session, token);
+            try
+            {
+                if (connectedSession == session)
+                    await ReadVolumesAsync(session, token);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+            }
+        });
+
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(
         viewModel.Environment?.ClientVersion, null, null,
         Environment.OSVersion.Version.Build, HostArchitecture.Current(),
@@ -1549,7 +1587,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     model.Target == connectedSession,
                 Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,
                     dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
-                ReadInventory: connection.RefreshAsync,
+                ReadInventory: connection.RefreshBeforeChangeAsync,
                 Run: ownedSession.RunContainerAsync,
                 RefreshContainers: t => ReadResultInventoryAsync(
                     model.Target, () => connectedSession == model.Target, t),

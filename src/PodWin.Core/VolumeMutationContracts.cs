@@ -23,8 +23,18 @@ public enum VolumeMutationItemStatus
     NotAttempted
 }
 
+/// <summary>Why PodWin itself skipped a volume that it was asked to remove. Nothing was sent to WSLc for it.</summary>
+public enum VolumeMutationSkip
+{
+    /// <summary>The fresh list couldn't be read, is of another session, or doesn't say whether the volume is in use.</summary>
+    NotVerified,
+    InUse,
+    Gone
+}
+
+/// <param name="Skip">Set for a volume that failed before anything was sent. Without it, a failure is what WSLc reported.</param>
 public sealed record VolumeMutationItemResult(
-    string VolumeName, VolumeMutationItemStatus Status, string Message);
+    string VolumeName, VolumeMutationItemStatus Status, string Message, VolumeMutationSkip? Skip = null);
 
 public sealed record VolumeMutationExecutionResult(
     IReadOnlyList<VolumeMutationItemResult> Items, bool WasCanceled);

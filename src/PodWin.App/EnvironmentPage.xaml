@@ -145,6 +145,10 @@
                             </StackPanel>
                             <TextBlock x:Uid="EnvironmentInventorySnapshotCaption"
                                        Style="{StaticResource PodWinCaptionStyle}" />
+                            <Button x:Uid="EnvironmentCleanUp"
+                                    Click="CleanUp_Click"
+                                    IsEnabled="{x:Bind ViewModel.IsSessionStateMeasured, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="EnvironmentCleanUp" />
                         </StackPanel>
                     </Border>
                     <Border x:Name="DiscoveredTile" Style="{StaticResource PodWinCardStyle}"

@@ -170,6 +170,22 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
 # What the fake WSLc says about a Run that it can't create or start (NativeSmokeRuntime.RunWslcText).
 function Get-ContainerRunWslcText { "Synthetic runtime failure: C:\PodWinTest\empty can't be shared with sandbox 5f2c9d10-7a41-4c1e-9b0e-2f6d8c3a1b90" }
 
+# The exit code, the failed step and the error code are in the result exactly when the scenario has them.
+function Assert-ContainerRunFacts($Scenario, [string] $Text) {
+    $step = if ($Scenario['Step']) { Get-ResourceValue "LogStep$($Scenario['Step'])" }
+    foreach ($fact in @(
+        @('ContainerRunOutcomeExitedQuicklyCodeMessage', $Scenario['ExitCode']),
+        @('ContainerRunOutcomeFailedStep', $step),
+        @('ContainerRunOutcomeErrorCode', $Scenario['Code'])
+    )) {
+        $format = Get-ResourceValue $fact[0]
+        if ($null -ne $fact[1]) {
+            if (-not $Text.Contains($format -f $fact[1])) { throw "The $($Scenario.Name) outcome lacked $($fact[0]) with $($fact[1])." }
+        }
+        elseif ($Text.Contains(($format -split '\{0\}')[0])) { throw "The $($Scenario.Name) outcome had $($fact[0])." }
+    }
+}
+
 # The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
 # the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
@@ -189,6 +205,7 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
+    Assert-ContainerRunFacts $Scenario $text
     # The title of a failed create or start, or of a lost session, comes with the words of WSLc, whole. No other result has them.
     $failed = @('ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreatedStartFailedTitle',
         'ContainerRunOutcomeUnknownTitle' | Where-Object { $Scenario.Texts -ccontains $_ }).Count -gt 0
@@ -385,7 +402,7 @@ function Open-ContainerRunGroup([string] $Id) {
 
 # A new form shows every group closed, so the person sees name, command and the first port, as before.
 function Assert-ContainerRunGroupsClosed {
-    foreach ($id in 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
+    foreach ($id in 'ContainerRunGroupCommand', 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
         $state = (Get-ContainerRunGroupPattern $id).Current.ExpandCollapseState
         if ($state -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
             throw "A new Run form opened with its $id group $state."
@@ -533,6 +550,13 @@ function Send-ContainerRunHiddenValue([string] $Id, [string] $Secret) {
     # runs after each typing), a failure saves no capture of the window.
     Suspend-FailureCapture 'a hidden value is typed in the Run form'
     Send-Text $Secret
+}
+
+# Puts a command with a hidden value in the command box. The box shows it until the form takes it over, so a failure saves no
+# capture of the window until a scan finds the value nowhere.
+function Set-ContainerRunSecretCommand([string] $Before, [string] $Secret, [string] $After) {
+    Suspend-FailureCapture 'a command with a hidden value is in the Run form'
+    Set-ContainerRunField 'ContainerRunCommandBox' ($Before + $Secret + $After)
 }
 
 # A hidden value must not be readable from the window: not in a name, an id, a help text, a status or a text value. A password
@@ -841,12 +865,64 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     Write-Host 'PASS: a preset filled in the form, left the hidden value to be entered again, and ran nothing.'
 }
 
+# A pasted docker run command fills in a new form, names what the form can't use, and runs nothing. A text that is not one
+# complete command changes nothing.
+function Assert-ContainerRunFormCommand($Form, [int] $Baseline) {
+    $secret = 'smoke-secret-5d20ab'
+    $name = "$($Form.Name)-command"
+    Initialize-ContainerRunForm $Form 'before-the-command'
+    Open-ContainerRunGroup 'ContainerRunGroupCommand'
+    $fill = Wait-ContainerRunFormElement 'ContainerRunCommandFill' 'the Fill in the form button'
+    if ($fill.Current.IsEnabled) { throw 'Fill in the form was enabled before a command was there.' }
+    # Only text for the box. The app reads it, and nothing runs it.
+    $start = 'docker run'
+    Set-ContainerRunField 'ContainerRunCommandBox' "$start --surprise 1 nginx"
+    Invoke-ContainerRunButton 'ContainerRunCommandFill'
+    $refused = (Get-ResourceValue 'ContainerRunCommandUnknownOption') -f '--surprise'
+    Wait-ContainerRunMessage 'ContainerRunCommandMessage' $refused 'the message about an option that PodWin does not know'
+    if ((Get-ContainerRunField 'ContainerRunName') -cne 'before-the-command') { throw 'A refused command changed the form.' }
+
+    $before = "$start -d --name $name \`r`n  --privileged --rm -p 8087:80 \`r`n  -e MODE=smoke -e API_TOKEN="
+    $after = " \`r`n  -v smoke-volume:/vol -w /app \`r`n  $($Form.Image) serve 'two words'"
+    Set-ContainerRunSecretCommand $before $secret $after
+    Invoke-ContainerRunButton 'ContainerRunCommandFill'
+    $said = @(
+        (Get-ResourceValue 'ContainerRunCommandFilled')
+        ((Get-ResourceValue 'ContainerRunCommandAccessLeftOut') -f '--privileged')
+        ((Get-ResourceValue 'ContainerRunCommandLeftOut') -f '--rm')
+        (Get-ResourceValue 'ContainerRunCommandPorts')
+    ) -join "`n"
+    Wait-ContainerRunMessage 'ContainerRunCommandMessage' $said 'what PodWin took from the command and what it left out'
+    $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunCommandBox') -ceq '' } 'the command box to be empty after the command was used'
+    Assert-NoSecretInWindow $secret 'after the form was filled in from a command'
+    Resume-FailureCapture
+    Save-DetailsScreenshot 'container-run-form-command'
+
+    if ((Get-ContainerRunField 'ContainerRunName') -cne $name) { throw 'The command did not fill in the name.' }
+    if ((Get-ContainerRunNumber 'ContainerRunHostPort') -ne 8087 -or (Get-ContainerRunNumber 'ContainerRunContainerPort') -ne 80) {
+        throw 'The command did not fill in the published port.'
+    }
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the plain environment value of the command'
+    $null = Wait-ForUi { Test-ContainerRunToggle (Get-ContainerRunRowId 'EnvHidden' 2) $true } 'the value of API_TOKEN from the command to be hidden'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 1)) -ceq '/vol' } 'the volume path of the command'
+    $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the command'
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled after the form was filled in from a command'
+    Assert-ContainerRunCalls $Baseline 'filling in the form from a command'
+    Invoke-Button 'ContainerRunReview'
+    Assert-ContainerRunReviewTexts @($name, (Get-ContainerRunReviewEnvironmentText)) 'the review of the form from a command'
+    Assert-NoSecretInWindow $secret 'in the review of the form from a command'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review of the form from a command without effect'
+    Assert-ContainerRunCalls $Baseline 'Cancel on the review of the form from a command'
+    Write-Host 'PASS: a pasted command filled in the form, named what was left out, hid its secret and ran nothing.'
+}
+
 # At the app's minimum size, with every group open and the form scrolled to its end, the reason why Review is off and the
 # two buttons stay on screen, because they are outside the part of the form that scrolls.
 function Assert-ContainerRunFormMinimum($Form, [int] $Baseline) {
     Set-MinimumWindow
     Initialize-ContainerRunForm $Form $Form.Name
-    foreach ($id in 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
+    foreach ($id in 'ContainerRunGroupCommand', 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
         Open-ContainerRunGroup $id
     }
     Set-ContainerRunPort 8085
@@ -882,30 +958,30 @@ function Assert-ContainerRun {
            Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'wildcard bind'; Image = "${prefix}run-wildcard:fixture"; Id = $true; Link = $false; Port = 8081
            Texts = 'ContainerRunOutcomeRunningTitle' },
-        @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
+        @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false; ExitCode = 3
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
-        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false
+        @{ Name = 'shell image'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; ExitCode = 0
            Texts = 'ContainerRunOutcomeExitedQuicklyTitle', 'ContainerRunOutcomeExitedQuicklyZeroReason' },
         # The fixture keeps running only when it gets exactly these arguments.
         @{ Name = 'shell image with arguments'; Image = "${prefix}run-shell:fixture"; Id = $true; Link = $false; Arguments = 'sleep', '300'
            Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
-        @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
+        @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x800700B7'
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
-        @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false
+        @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false; Step = 'Start'; Code = '0x80072740'
            Texts = 'ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage' },
-        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $true; Link = $false
+        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $true; Link = $false; Step = 'Start'; Code = '0x800706BA'
            Texts = 'ContainerRunOutcomeUnknownTitle', 'ContainerRunOutcomeUnknownMessage' },
-        @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false
+        @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false; Step = 'ListImages'; Code = '0x80131620'
            Texts = 'ContainerRunOutcomeRefusedTitle', 'ContainerRunOutcomeRefusedUnclassifiedMessage' },
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' },
         @{ Name = 'failed refresh'; Image = "${prefix}run-refresh-failed:fixture"; Id = $true; Link = $false; RefreshFails = $true
            Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' },
-        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false
+        @{ Name = 'create failure'; Image = "${prefix}run-create-failure:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNone' },
-        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; View = $true
+        @{ Name = 'create leftover'; Image = "${prefix}run-create-leftover:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'; View = $true
            Texts = 'ContainerRunOutcomeMayBeCreatedTitle', 'ContainerRunOutcomeCreateReportedErrorMessage', 'ContainerRunOutcomeTraceNew', 'ContainerRunResultViewInContainers' },
-        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Unread = $true
+        @{ Name = 'create unread'; Image = "${prefix}run-create-unread:fixture"; Id = $false; Link = $false; Step = 'Create'; Code = '0x80004005'; Unread = $true
            Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateFailedMessage', 'ContainerRunOutcomeTraceNotRead' }
     )
     Connect-ContainerRunOwnedSession
@@ -947,5 +1023,6 @@ function Assert-ContainerRun {
     $confirmed++
     $baseline = Assert-ContainerRunDispatched $confirmed 'Confirm of the form with every group'
     Assert-ContainerRunFormPreset $form $baseline
+    Assert-ContainerRunFormCommand $form $baseline
     Assert-ContainerRunFormMinimum $form $baseline
 }

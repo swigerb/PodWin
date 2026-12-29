@@ -62,6 +62,17 @@ access or privileges. Nothing is dropped silently: a combination that the chosen
 can't carry is refused beside its field. When the operation is lost, the outcome is
 reported as unknown.
 
+Filling in the form from a docker run command
+---------------------------------------------
+
+``DockerRunCommand.Parse`` turns a pasted command into ``RunFormValues`` and a list of notes.
+It is pure: no shell, no variable, no file, no process and no log. ``DockerRunCommandText``
+splits the text the way Bash, PowerShell or the command prompt would, and
+``DockerRunCommandReader`` knows the options of ``docker run`` and which of them take a value.
+An option that the form lacks becomes a note with its name, never with its value. An unknown
+option without ``=`` refuses the whole command, because nothing says whether the next word is
+its value or the image. When Docker adds an option, add it to the list in the reader.
+
 How a Run reaches WSLc
 ----------------------
 
@@ -117,7 +128,8 @@ A Run with no arguments, no values and no working directory sends no first proce
 The SDK's ``Container.InitProcess`` throws for a container that was made without one
 (``Container.cpp``), so PodWin never asks it for the exit code of such a container. When
 that container exits within the observation window, which an image without a command does at
-once, the result says that it exited, without a code, and not that its state is unknown. A
+once, PodWin reads the code from the container's inspect after it has read the list. If that
+read fails, the result says that it exited, without a code, and not that its state is unknown. A
 container that the command line route created is opened with a first process, and its exit
 code is read as before.
 
@@ -219,7 +231,12 @@ A preset is the content of the form under a name. ``run-presets.json`` is one fi
 1 to 64 characters, and is limited in size. A save writes a staging file and replaces the
 file atomically. A damaged or newer file is kept as it is and reported, never replaced, and
 only **Start a new list** moves it aside. A hidden value is left out unless **Also save
-hidden values** is chosen, and the form warns that the file is not encrypted. The list in
+hidden values** is chosen. Then ``EncryptedValue`` holds it, encrypted with Windows data
+protection (DPAPI) for the current user, which doesn't protect it from programs that run as
+that user. Schema version 1, before PodWin 2.1.0, held it as plain text in ``Value``. Version 2
+reads such a file and encrypts it on the next save, and an older PodWin reports a version 2
+file as newer and leaves it alone. A value that can't be decrypted is named and asked for
+again, and its encrypted text stays in the file until the preset is replaced. The list in
 memory holds exactly what the file holds, so a preset that is applied in the form where it was
 saved gives the same result as after a restart: the hidden value is not handed to the store
 and does not come back. A preset that leaves a hidden value out is applied with that value

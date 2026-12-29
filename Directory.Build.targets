@@ -1,0 +1,13 @@
+<Project>
+  <!-- The Store package ships without the .NET debugger files (#401), so a crash needs a debugger with its own copy.
+       NativeSmoke keeps them, because its hang record starts createdump.exe. -->
+  <Target Name="RemovePodWinDebuggerFiles" AfterTargets="ResolveRuntimePackAssets"
+          Condition="('$(MSBuildProjectName)' == 'PodWin.App' or '$(MSBuildProjectName)' == 'PodWin.McpServer') and '$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke'">
+    <ItemGroup>
+      <_PodWinDebuggerFile Include="@(RuntimePackAsset)"
+                           Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)%(Extension)', '(?i)^(createdump\.exe|mscordbi\.dll|mscordaccore.*\.dll|Microsoft\.DiaSymReader\.Native\..+\.dll)$'))" />
+      <RuntimePackAsset Remove="@(_PodWinDebuggerFile)" />
+      <ReferenceCopyLocalPaths Remove="@(_PodWinDebuggerFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

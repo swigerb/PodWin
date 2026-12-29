@@ -8,7 +8,10 @@ namespace PodWin.Core.RegistryLookup;
 /// Whether a tag list can be narrowed by the text of a tag name. A registry that cannot do it still lists tags page by page,
 /// and people look up an exact tag.
 /// </param>
-public readonly record struct RegistryCapabilities(bool CanSearch, bool CanFilterTags);
+/// <param name="CanReadDigest">
+/// Whether the images behind an earlier digest of a repository can be read without using up a pull.
+/// </param>
+public readonly record struct RegistryCapabilities(bool CanSearch, bool CanFilterTags, bool CanReadDigest = false);
 
 /// <summary>At most <see cref="RegistryLookups.MaximumResults"/> items. <see cref="HasMore"/> says the registry has more.</summary>
 public sealed record RegistryPage<T>(ImmutableArray<T> Items, bool HasMore);
@@ -19,6 +22,9 @@ public sealed record RegistryRepositoryResult(string Name, string? Description);
 /// <summary>One image of a tag. A value that the registry does not give is null.</summary>
 public sealed record RegistryPlatform(string Os, string Architecture, string? Variant, long? CompressedSize)
 {
+    /// <summary>The digest of this one image, where the registry gives it. The digest of its tag is another one.</summary>
+    public string? Digest { get; init; }
+
     public string Name => Variant is null ? $"{Os}/{Architecture}" : $"{Os}/{Architecture}/{Variant}";
 
     /// <summary>Whether the image runs on this PC. Any ARM64 variant counts as ARM64.</summary>

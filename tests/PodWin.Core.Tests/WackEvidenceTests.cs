@@ -239,7 +239,7 @@ public sealed class WackEvidenceTests
         public string Arm64Hash => Hash(PackagePath("arm64"));
 
         public string PackagePath(string architecture)
-            => Path.Combine(PackageDirectory, $"PodWin_2.0.2_{architecture}.msix");
+            => Path.Combine(PackageDirectory, $"PodWin_2.1.0_{architecture}.msix");
 
         public void WriteSummary(
             string summaryResult = "PASS",

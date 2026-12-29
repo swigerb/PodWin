@@ -89,8 +89,8 @@ PodWin keeps its data on this PC, in four places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
   you uninstall or reset PodWin. Your saved Run presets are there too, in
-  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
-  file isn't encrypted.
+  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and
+  Windows encrypts that value for your account on this PC.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
   virtual disk (VHDX), one more disk for each volume of the type **VHD** (in
   ``storage\volumes``), and an ownership record, ``owner-v2.json``. They stay when you
@@ -148,6 +148,33 @@ screen and a notice says that nothing was changed.
 
 A PodWin session that was never created shows 0 bytes and says that no session is stored on
 this PC. A sandbox that is running is not retained data, so the card does not list it.
+
+Cleaning up what nothing uses
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Clean up…** in the **Session and inventory** card of the **Environment** page lists what nothing in the
+connected session uses, and removes only what you select. Nothing is selected at first, and
+opening the dialog changes nothing.
+
+* **Stopped containers:** Containers that ended or never started. Removing one deletes the files
+  that were written inside it. Its volumes stay. PodWin leaves out the containers of agent
+  sandboxes, which have their own page.
+* **Unused images:** Images that no container uses. A stopped container still uses its image, so
+  remove the container first and then open **Clean up…** again. An image with more than one name
+  can only be removed on the **Images** page.
+* **Unused volumes:** Volumes that no container uses. A volume holds data, such as the files of a
+  database, and removing it deletes the data for good. So there is no **Select all** for volumes.
+
+If PodWin can't read a list, or can't tell what is in use, the dialog says so and offers nothing
+from that list. The size of an image is what WSLc reports. Images share layers, so the sizes
+don't add up to the space that you get back.
+
+Choose **Review…** to see the exact name and the short ID of everything that you selected. **Cancel** is the
+default. **Remove** then removes the items one after the other: containers, images, volumes. PodWin
+checks each item again right before it removes it, skips one that is in use by then, never uses
+force, and never repeats a removal that failed. **Stop** ends the cleanup after the current item.
+At the end the dialog shows what happened to each item. The disk file of the session on this PC may
+not get smaller, but containers and images that you add later use the free space inside it.
 
 Compacting a disk
 ~~~~~~~~~~~~~~~~~
@@ -579,8 +606,8 @@ finite read.
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
   **Interval** are off while live usage is on. **Details** says so too, and lists what ends live
   usage.
-* With large text or a small window, the dialog scrolls when the text above the table would leave
-  less than one whole row. **Watch session events** does the same.
+* With large text or a small window, the name and the values of the first container stay in view,
+  and you scroll to its charts and to **Details**. **Watch session events** scrolls in the same way.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. A screen reader reads the status line when live usage starts, pauses,
@@ -616,8 +643,25 @@ mean unused. **Usage unknown** is not zero. The **About image usage counts** but
 how usage is determined and keeps the qualifier available to keyboard and screen-reader
 users.
 
+**Check for updates…** tells whether the registries offer a newer image under the tags that you
+have. PodWin never checks by itself. The dialog first names the registries that it would ask and
+what they receive, and nothing is sent until you select **Check**. PodWin can ask Docker Hub,
+Microsoft Artifact Registry and Quay.io, and never a registry that your organization blocks. It
+compares digests, not dates or sizes, and gives one answer for each image:
+
+* **Update available:** The registry offers another image for the processor type of yours. Often
+  for Docker Hub, and sometimes for the others, PodWin can only tell that the tag changed, and says so.
+* **Up to date:** The registry still offers the image that you have.
+* **Can't tell:** The reason is below it, for example no network, a rate limit, a registry that
+  PodWin can't ask, or an image that was built or loaded on this PC. It never means up to date.
+
+PodWin reuses the answer of a registry for up to 5 minutes. **Pull…** beside an update opens the
+usual review. A pull doesn't change running containers: they keep the image that they started
+with, until you create them again.
+
 **Remove unused images…** removes only untagged images that no container uses, and first asks
-you with a list of them. To remove a tagged image, choose **Remove…** in its row menu. An image
+you with a list of them. To also clean up unused images that have a tag, together with containers
+and volumes, use **Clean up…** on the **Environment** page. To remove one tagged image, choose **Remove…** in its row menu. An image
 with several tags goes with all of them: WSLc does that only with ``--force``, and the
 confirmation says so and names each tag.
 
@@ -758,7 +802,7 @@ you come back, and no dialog opens over another page.
 What PodWin sends
 ~~~~~~~~~~~~~~~~~
 
-PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
+In the **Pull image…** dialog, PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
 Enter in that field, open a repository, apply a tag filter, look up a tag, or select **Show
 more**. It does so only after you allowed that registry. The first time, PodWin shows a notice
 instead of sending, and you choose **Allow and search** (or **Allow and look up**) or **Not
@@ -774,6 +818,12 @@ now**. **Not now** has the focus and sends nothing. The notice says what that re
   hands it only to ``registry-1.docker.io``.
 * Quay.io (``quay.io``) receives the text that you search for, the name of a repository
   when you open it, and the tag filter or tag name that you enter.
+
+**Check for updates…** on the Images page is the other place that contacts them. It doesn't use
+the permission above, and **Take back** doesn't turn it off: its dialog names the registries each
+time, and nothing is sent until you select **Check**. Each registry then receives the names and
+tags of the images that came from it. Microsoft Artifact Registry and Quay.io can also receive the
+digest that such an image was pulled with.
 
 Each of them also receives the IP address of your PC, as any website does. PodWin sends no
 account, no cookie and no identifier of you or your PC, and its requests name only the program,
@@ -989,6 +1039,8 @@ Before anything is created, a consent dialog names:
 * the exact command, with output kept in memory only. It is one of five fixed, read-only
   commands, and the default is ``cat /etc/os-release``;
 * workload networking set to deny all;
+* the Linux privileges (capabilities) of the sandbox: all removed with WSLc 3.1.0 or later, and
+  not removed with an older version;
 * a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
 * a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
 
@@ -1067,6 +1119,16 @@ else is in groups that stay closed until you open them. A group that has a probl
 itself. Each problem is written beside its field, and the first one is also written next to
 **Review**, which stays off until the form is valid.
 
+* **Fill in from a docker run command:** This group is at the top of the form. Paste a command
+  from the page of an image and choose **Fill in the form**. PodWin reads the command as text,
+  with the line breaks of Bash, PowerShell or the Windows command prompt. It replaces what is
+  in the form and runs nothing: you still review and confirm. PodWin isn't Docker, so it names
+  every option that it leaves out, first the ones that change what the container can access,
+  such as ``--privileged`` or ``--read-only``. It never replaces a variable such as ``$PWD`` and
+  never reads a value from this PC, so you enter those values yourself. If the command names
+  another image than the form, PodWin says so and keeps the image of the form. The command is
+  not saved or logged, and the box is emptied when the form has its values. A text that isn't
+  one complete command changes nothing.
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
   use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
   tries the port on ``127.0.0.1`` for a moment without listening. If Windows doesn't let
@@ -1098,9 +1160,14 @@ itself. Each problem is written beside its field, and the first one is also writ
   have a line break.
 * **Presets:** Save what is in the form under a name, and apply it later. You can keep up to
   50. Applying a preset fills in the form and runs nothing. A preset leaves out hidden values,
-  so you enter them again, unless you choose **Also save hidden values**. Then they are
-  written as plain text to a file that isn't encrypted. If PodWin can't use the presets file,
-  it keeps the file as it is and says so. **Start a new list** moves it aside.
+  so you enter them again, unless you choose **Also save hidden values**. Then
+  Windows encrypts them for your account on this PC. This protects them from other accounts
+  and in a copy of the file on another PC, but not from programs that run under your account.
+  If Windows can't decrypt a saved value, PodWin fills in the rest, names that value and asks
+  you to enter it again. Versions before PodWin 2.1.0 wrote these values as plain text. PodWin
+  still reads such a file and encrypts the values the next time you change any preset.
+  Those older versions can't use the new file and leave it alone. If PodWin can't use the
+  presets file, it keeps the file as it is and says so. **Start a new list** moves it aside.
 
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
@@ -1127,9 +1194,11 @@ A failed Run also says what is known about a container:
 When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
 a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
 IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
-addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
-there is one. **View logs** closes the result and opens the log at the entry of this failure. A Run
-that PodWin stopped before it reached WSLc has no such entry, so the log then opens at its list.
+addresses first. The result also names the step that failed, such as **Create the container**, and
+shows WSLc's error code, if there is one. A Run that a policy of your organization blocks, or that
+needs an update of WSL or PodWin, says so without a code. **View logs** closes the result and opens
+the log at the entry of this failure. A Run that PodWin stopped before it reached WSLc has no such
+entry, so the log then opens at its list.
 
 Container logs
 --------------
@@ -1651,7 +1720,7 @@ keyboard-accessible sections:
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
   and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
-  looks up images at a registry only when you ask it to and allowed that registry,
+  looks up images at a registry only when you ask it to, after it names that registry,
   as `What PodWin sends`_ explains.
   The file ``diagnostics.log`` has fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
@@ -1792,6 +1861,12 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
 * Create, execute, and destroy requests each need a fresh confirmation in the UI for their
   exact request. A canceled dialog, a missing window, a canceled request, or a changed listener
   refuses the operation.
+* With WSLc 3.1.0 or later, PodWin removes every Linux capability from an agent sandbox and a
+  sandbox trial. An older WSLc can't do that, so there the sandbox keeps the default ones. The
+  review says which applies before you agree. Without them, root in the sandbox can't, for
+  example, change the owner of a file, open a file that its permissions deny, or switch to
+  another user, so some commands, such as a package installation, can fail. This makes a
+  sandbox tighter. It doesn't prove isolation.
 * Creation discloses automatic TTL and budget stopping. The create-sandbox consent dialog
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until
@@ -1995,6 +2070,32 @@ connection, it says **Not connected. Showing pages only. Connect to a WSLc sessi
 containers and images.** A failed or canceled read is reported as
 unavailable, not empty. Stale results stay searchable only as labeled last-known data.
 
+Command line
+------------
+
+PodWin comes with a small command line for a terminal, such as Windows Terminal or Command Prompt. It only
+reads. It starts no session, changes nothing, sends nothing, and works while PodWin is closed. Its text is in
+English.
+
+* ``podwin help`` shows all commands.
+* ``podwin version`` shows the version of PodWin.
+* ``podwin diagnostics list`` lists the log of PodWin, newest entry first. It shows 50 entries, and
+  ``--limit 200`` shows up to 200. Add ``--errors`` to see only errors.
+* ``podwin diagnostics latest`` shows the newest entry with all its details, such as what WSLc said. With
+  ``--errors``, it shows the newest error.
+
+This is the same log that the **Logs and diagnostics** button shows, with the same private parts taken out. It
+can name your folders, images and containers, so read it before you share it. Times are in UTC.
+
+For scripts, ``--json`` writes one JSON document. ``schemaVersion`` stays 1 as long as the fields keep their
+meaning. Results go to the standard output, and messages go to the standard error. The exit code is 0 when the
+command worked, also when the log is empty, 1 after an unexpected error, 2 when the command isn't valid, and 3
+when the log can't be read.
+
+If Windows says that it can't find ``podwin``, open **Windows Settings > Apps > Advanced app settings > App
+execution aliases**, turn on ``podwin.exe`` for PodWin, and open a new terminal. If another app has an alias with
+the same name, only one of the two can be on.
+
 Start at sign-in
 ----------------
 
@@ -2030,6 +2131,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **WSLc 3.1.0 or later for fewer sandbox privileges:** With an older version, agent sandboxes and
+  **Try in sandbox…** work, but PodWin can't remove their Linux capabilities, and the review says so.
 * **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
   installed runtime. Without it, the other Run settings work, and the restart choices are off
   with the reason.
@@ -2102,7 +2205,7 @@ Limits
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
   drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
   gives the folder. A restart policy can't be changed after the container is created, and a
-  preset can't hold a hidden value unless you choose to save it as plain text.
+  preset doesn't hold a hidden value unless you choose to save it.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration

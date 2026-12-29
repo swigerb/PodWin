@@ -180,7 +180,7 @@ internal sealed partial class NativeSmokeRuntime(
     RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false, bool pullAndRun = false,
     string? containerCopyRoot = null, bool sessionSwitchConnectFailure = false,
     bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false,
-    bool storageInsights = false, bool listing = false)
+    bool storageInsights = false, bool listing = false, bool cleanup = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -665,6 +665,10 @@ internal sealed partial class NativeSmokeRuntime(
                 !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 1)
             throw new ArgumentException(
                 "The listing native smoke scenario runs alone, or with a language.", nameof(arguments));
+        var cleanupScenario = arguments.Contains(CleanupArgument, StringComparer.Ordinal);
+        if (cleanupScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The cleanup native smoke scenario runs alone.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -720,7 +724,7 @@ internal sealed partial class NativeSmokeRuntime(
             sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
             containerShell: containerShellScenario, ownedSessionLaunch: succeed, storageInsights: storageInsightsScenario,
             imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal),
-            listing: listingScenario);
+            listing: listingScenario, cleanup: cleanupScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1323,6 +1327,11 @@ internal sealed partial class NativeSmokeRuntime(
                 $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"{{ServerVersionReported}}","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
         }
+        if (cleanupMode && CleanupCommand(arguments) is { } cleaned)
+        {
+            Changed?.Invoke();
+            return Task.FromResult(cleaned);
+        }
         // The listing scenario answers every read of the session that PodWin made from its own table of one believable PC.
         if (listingMode && ListingRead(arguments) is { } listed)
         {
@@ -1658,7 +1667,7 @@ internal sealed partial class NativeSmokeRuntime(
         $$"""{"ID":"{{PickerAlpineImageId}}","Repository":"alpine","Tag":"latest","Size":"8 MB"}""";
 
     private static readonly string pickerAlpineInspectJson = $$$"""
-        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":[],"Parent":"",
+        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":["alpine@sha256:{{{new string('d', 64)}}}"],"Parent":"",
           "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
           "Architecture":"amd64","Os":"linux","Size":8388608,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
           "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":[],"Labels":{},
@@ -1707,7 +1716,7 @@ internal sealed partial class NativeSmokeRuntime(
         RunShellReference
     ];
 
-    private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
+    private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost, int ExitCode = 3);
 
     internal int ContainerRunCreates => Volatile.Read(ref containerRunCreates);
 
@@ -1900,7 +1909,7 @@ internal sealed partial class NativeSmokeRuntime(
                 node["Config"]!["Image"] = row.Image;
                 node["State"]!["Status"] = row.State;
                 node["State"]!["Running"] = row.State == "running";
-                node["State"]!["ExitCode"] = row.State == "exited" ? 3 : 0;
+                node["State"]!["ExitCode"] = row.State == "exited" ? row.ExitCode : 0;
                 node["Ports"] = row.Port is { } port
                     ? new JsonObject
                     {
@@ -1957,7 +1966,10 @@ internal sealed partial class NativeSmokeRuntime(
                     reference == RunWildcardReference ? "0.0.0.0" : "127.0.0.1");
             if (reference == RunCreateLeftoverReference)
                 throw CreateFailure(OrdinaryRunFailureCodes.Unspecified);
-            return new RunContainer(fixture, reference, id, spec.Command);
+            // The first process that SdkOrdinaryContainerSettings sends. The command line route opens its container with one.
+            var hasFirstProcess = spec.Route == OrdinaryRunRoute.Cli || !spec.Command.IsDefaultOrEmpty ||
+                !spec.Environment.IsDefaultOrEmpty || spec.WorkingDirectory.Length > 0;
+            return new RunContainer(fixture, reference, id, spec.Command, hasFirstProcess);
         }
 
         // The number goes through the classification of the real adapter, so the fixture never names a cause that WSLc didn't give.
@@ -1966,7 +1978,7 @@ internal sealed partial class NativeSmokeRuntime(
     }
 
     private sealed class RunContainer(
-        NativeSmokeRuntime fixture, string reference, string id, ImmutableArray<string> command)
+        NativeSmokeRuntime fixture, string reference, string id, ImmutableArray<string> command, bool hasFirstProcess)
         : IOrdinaryRunNativeContainer
     {
         private readonly bool endsAtOnce = reference == RunShellReference && command is not ["sleep", "300"];
@@ -1992,17 +2004,19 @@ internal sealed partial class NativeSmokeRuntime(
                 fixture.runRows[id] = fixture.runRows[id] with
                 {
                     State = endsAtOnce || reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
-                        ? "exited" : "running"
+                        ? "exited" : "running",
+                    ExitCode = endsAtOnce ? 0 : 3
                 };
                 if (reference == RunRefreshFailedReference)
                     fixture.failingRead = "owned:containers";
             }
         }
 
+        // Like the SDK, it gives no exit code for a container without a first process. Only the inspect has that one.
         public OrdinaryNativeObservation Observe() =>
-            endsAtOnce ? new(OrdinaryNativeState.Exited, 0)
+            endsAtOnce ? new(OrdinaryNativeState.Exited, hasFirstProcess ? 0 : null)
             : reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
-                ? new(OrdinaryNativeState.Exited, 3)
+                ? new(OrdinaryNativeState.Exited, hasFirstProcess ? 3 : null)
                 : new(OrdinaryNativeState.Running, null);
 
         public void Dispose()

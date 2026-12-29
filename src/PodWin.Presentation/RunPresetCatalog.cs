@@ -172,9 +172,13 @@ public sealed class RunPresetCatalog(IRunPresetStore store) : IDisposable
     {
         Environment = [.. values.Environment.Select(variable => new RunFormEnvironmentValue(
             variable.Name,
-            variable.Hidden && !includeHiddenValues ? null : variable.Value,
+            variable.Hidden && !includeHiddenValues || IsNotEntered(variable) ? null : variable.Value,
             variable.Hidden))]
     };
+
+    // A value that the form still asks for is missing, not empty. It is saved as missing, so the form asks for it again.
+    private static bool IsNotEntered(RunFormEnvironmentValue variable) =>
+        variable.Required && variable.Value is not { IsEmpty: false };
 
     private static int IndexOf(ImmutableArray<RunPreset> presets, string name)
     {

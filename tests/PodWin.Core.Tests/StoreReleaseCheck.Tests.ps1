@@ -77,7 +77,7 @@ function git {
         '--no-pager remote get-url --push --all origin' { "$site.git" }
         '--no-pager status --porcelain' { if ($scenario -eq 'dirty') { ' M file' } }
         '--no-pager ls-files --eol docs\user-guide.rst' { if ($scenario -eq 'lf') { 'w/lf' } else { 'w/crlf' } }
-        '--no-pager rev-parse HEAD:.github/workflows/release.yml' { '9bddfe9d533deae0130f6183c8f7b0a506989ab3' }
+        '--no-pager rev-parse HEAD:.github/workflows/release.yml' { 'b5454f07aa132395882ac6ccfde6f43e9c35a812' }
         '--no-pager rev-parse HEAD:.github/workflows/wack.yml' { '53f11292054c265e3cfc278cedb60b957532aea5' }
         '--no-pager for-each-ref --format=%(refname) refs/tags/v9.4.2' { }
         default { throw "Unexpected git command: $args" }

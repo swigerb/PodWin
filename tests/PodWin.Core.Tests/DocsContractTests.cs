@@ -1618,9 +1618,10 @@ public sealed class DocsContractTests
         Assert.Contains("desktop (Win32) app", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("Microsoft's wslc command-line tool", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("WSLc SDK", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("second full-trust program, PodWin.McpServer.exe (alias podwin-mcp.exe)",
+        Assert.Contains("second full-trust program, PodWin.McpServer.exe, has two aliases",
             runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("The user's AI coding tool starts it", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("The user's AI coding tool starts podwin-mcp.exe", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("podwin.exe is a read-only command line", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("local named pipe", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("refuses it if its Windows account or elevation differs", runFullTrust,
             StringComparison.Ordinal);
@@ -1847,7 +1848,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 2.0.2 update.");
+            "What's new must not be empty for the 2.1.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -1940,7 +1941,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 1102 | 1,500 characters |",
+            "| What's new | 1050 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -1950,7 +1951,7 @@ public sealed class DocsContractTests
         Assert.Contains("| Privacy policy URL | 26 | Exact field value |", summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Restricted capability justification (runFullTrust) | 471 | 500; one per declared restricted capability |",
+            "| Restricted capability justification (runFullTrust) | 497 | 500; one per declared restricted capability |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -2418,8 +2419,8 @@ public sealed class DocsContractTests
         var runbook = Read("docs", "distribution", "store-submission-runbook.rst");
         var root = Root();
         // The identity version on its own. "192.0.0.0" and the package full name in the path of an installed package
-        // (MightyB.PodWin_2.0.2.0_x64__...) only look like a pin.
-        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.0\.2\.0(?![0-9])", RegexOptions.CultureInvariant);
+        // (MightyB.PodWin_2.1.0.0_x64__...) only look like a pin.
+        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.1\.0\.0(?![0-9])", RegexOptions.CultureInvariant);
         var pinFiles = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var directory in new[] { "tools", "tests", "src", "docs" })
         {
@@ -2436,7 +2437,7 @@ public sealed class DocsContractTests
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 2.0.2.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 2.1.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2617,7 +2618,7 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 2.0.2.0 pin set is:", runbook);
+        Assert.Contains("The complete 2.1.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
@@ -2635,20 +2636,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
             runbook);
-        Assert.Contains("$identity.Version -cne '2.0.2.0'", runbook);
+        Assert.Contains("$identity.Version -cne '2.1.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``2.0.2.0`` script pins together", runbook);
+        Assert.Contains("replace both ``2.1.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>2.0.2</Version>",
+        Assert.Contains("<Version>2.1.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"2.0.2.0\"",
+        Assert.Contains("Version=\"2.1.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '2.0.2.0'",
+        Assert.Contains("$identity.Version -cne '2.1.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '2.0.2.0'",
+        Assert.Contains("$identity.Version -cne '2.1.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
     }
 
@@ -3025,7 +3026,8 @@ public sealed class DocsContractTests
             "**WSLc 3.0.5 or later:** Every feature is available",
             "**WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read their containers, images, volumes and logs, and remove images and volumes.",
             "Your PodWin session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or later.",
-            "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.");
+            "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.",
+            "**WSLc 3.1.0 or later for fewer sandbox privileges:** With an older version, agent sandboxes and **Try in sandbox…** work,");
     }
 
     // The private session has one name in the guide, the troubleshooting page, the accessibility notes and the README.

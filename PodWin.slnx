@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PodWin.App/PodWin.App.csproj" />
+    <Project Path="src/PodWin.CommandLine/PodWin.CommandLine.csproj" />
     <Project Path="src/PodWin.Core/PodWin.Core.csproj" />
     <Project Path="src/PodWin.Compose/PodWin.Compose.csproj" />
     <Project Path="src/PodWin.McpServer/PodWin.McpServer.csproj" />

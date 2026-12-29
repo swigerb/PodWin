@@ -48,7 +48,15 @@ public sealed partial class AgentSandboxesViewModel(
     public string PolicyQualifier { get; } = strings.GetString(
         destinations is not null ? "AgentSandboxQualifierDestinations" : "AgentSandboxQualifier");
 
+    /// <summary>The sandboxes that the page shows. They are up to date only while the page is open.</summary>
     public ObservableCollection<AgentSandboxItemViewModel> Items { get; } = [];
+
+    /// <summary>
+    /// Asks the owner of the sandboxes for their containers, also while the page is closed. It starts no virtual machine.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> ReadContainerIdsAsync(CancellationToken cancellationToken) =>
+        (await manager.ListAsync(cancellationToken)).Select(sandbox => sandbox.ContainerId).ToHashSet(StringComparer.Ordinal);
+
     [ObservableProperty]
     public partial string Notice { get; private set; } = strings.GetString("AgentSandboxesNoSnapshot");
     [ObservableProperty]

@@ -111,7 +111,7 @@ public sealed class ReleaseWorkflowContractTests
     public void ReleaseBuildsAndAttestsOnlyTheTwoStorePackagesAndTheirUpload()
     {
         var text = Release();
-        Assert.Equal(["validate", "store", "store-upload", "wack", "provenance", "draft"],
+        Assert.Equal(["validate", "store", "performance", "store-upload", "wack", "provenance", "draft"],
             Regex.Matches(text.Split("\njobs:\n")[1], @"(?m)^  ([\w-]+):$")
                 .Select(match => match.Groups[1].Value).ToArray());
         Assert.DoesNotMatch(@"(?i)\b(?:direct|vpk|velopack)\b|Sign-UpdateManifest|PODWIN_UPDATE_|\.nupkg|update-manifests", text);

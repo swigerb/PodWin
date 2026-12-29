@@ -13,7 +13,9 @@ jobs:
   build:
     name: Native validation (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.architecture == 'arm64' && 50 || 40 }}
+    # Hosted ARM64 machines differ: on 2026-12-28 and 29 the Core tests alone took 20 to 41 minutes there, and the slowest job
+    # was stopped at 50 minutes with only the last steps left.
+    timeout-minutes: ${{ matrix.architecture == 'arm64' && 75 || 40 }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +53,15 @@ jobs:
       - name: Verify CI artifact retention policy
         if: matrix.architecture == 'x64'
         run: .\tools\Test-CiArtifactRetention.ps1
+      - name: Prove the performance calculation rejects failed runs
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-PerformanceMeasurement.ps1
+      - name: Prove the size limit and the .NET check refuse bad input
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-ReleaseLimits.ps1
+      - name: Prove the calculation of the update size
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-StoreUpdateSize.ps1
       - name: Restore NuGet packages cache
         id: nuget_cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -329,8 +340,8 @@ jobs:
         # -MinimumSize (about 91 s), -ImagePull -PseudoLocale (about 69 s), -Volumes -MinimumSize (about 118 s), -Volumes
         # -PseudoLocale (about 121 s), -ManagedPolicy (about 89 s), -ManagedPolicy -MinimumSize (about 90 s), -ContainerCopy
         # -Language fr-FR (about 120 s), -ImageTag -MinimumSize (about 34 s), -ImageTag -PseudoLocale (about 35 s), -ImageLoad
-        # -MinimumSize (about 49 s) and -ImageLoad -PseudoLocale (about 49 s). Together they add about 1,240 s. They run on
-        # hosted x64 after every push, at three text and contrast settings.
+        # -MinimumSize (about 49 s), -ImageLoad -PseudoLocale (about 49 s) and -Cleanup (about 16 s). Together they add
+        # about 1,260 s. They run on hosted x64 after every push, at three text and contrast settings.
         # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
         # steps or is named here as left out.
         shell: powershell
@@ -507,6 +518,7 @@ jobs:
           if ($packages.Count -ne 1) { throw "Expected one Store package; found $($packages.Count)." }
           .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
+          .\tools\Test-StorePackageSize.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           Copy-Item -LiteralPath $packages[0].FullName -Destination "$env:STORE_ROOT\input"
       - name: Prove Store gate rejects payload regressions
         if: matrix.architecture == 'x64'

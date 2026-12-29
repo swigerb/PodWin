@@ -13,7 +13,7 @@ public sealed class ComposeBoundaryTests
 {
     private const string library = "PodWin.Compose";
 
-    private static readonly string[] shippedProjects = ["PodWin.App", "PodWin.Presentation", "PodWin.Core", "PodWin.McpServer"];
+    private static readonly string[] shippedProjects = ["PodWin.App", "PodWin.Presentation", "PodWin.Core", "PodWin.McpServer", "PodWin.CommandLine"];
 
     private static readonly string[] sourceExtensions = [".cs", ".xaml", ".csproj", ".props", ".targets", ".appxmanifest"];
 

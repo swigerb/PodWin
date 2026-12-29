@@ -64,6 +64,8 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           "store_version=$baseVersion.0" >> $env:GITHUB_OUTPUT
+      - name: Refuse an outdated .NET
+        run: .\tools\Test-DotNetSecurityUpdate.ps1
       - name: Refuse an already published tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,6 +124,7 @@ jobs:
           }
           .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
+          .\tools\Test-StorePackageSize.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           $assembly = Join-Path $root 'PodWin.dll'
           $package = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
           try { [IO.Compression.ZipFileExtensions]::ExtractToFile($package.GetEntry('PodWin.dll'), $assembly) }
@@ -135,6 +138,32 @@ jobs:
           path: ${{ steps.store_build.outputs.output }}\*
           if-no-files-found: error
           retention-days: 14
+      # It reports only, so a missing earlier package can't hold back a release.
+      - name: Show what an update from the last release downloads
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGES: ${{ steps.store_build.outputs.output }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previous = Join-Path $env:RUNNER_TEMP 'previous-release'
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern 'PodWin.App_*_${{ matrix.architecture }}.msix' --dir $previous
+          if ($LASTEXITCODE -ne 0) { throw 'The package of the last release could not be downloaded.' }
+          $old = @(Get-ChildItem -LiteralPath $previous -File)
+          $new = @(Get-ChildItem -LiteralPath $env:PACKAGES -File)
+          if ($old.Count -ne 1 -or $new.Count -ne 1) { throw 'Expected one package of each release.' }
+          $lines = .\tools\Measure-StoreUpdate.ps1 -Previous $old[0].FullName -Package $new[0].FullName -AsText
+          $lines | Write-Output
+          @('## Store update (${{ matrix.architecture }})', '') + $lines >> $env:GITHUB_STEP_SUMMARY
+
+  # It reports only: the draft doesn't wait for it, so a slow or broken measurement can't hold back a release.
+  performance:
+    name: Measure performance
+    needs: validate
+    uses: ./.github/workflows/performance.yml
+    permissions:
+      contents: read
 
   store-upload:
     name: Store multi-architecture upload

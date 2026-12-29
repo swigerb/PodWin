@@ -461,6 +461,8 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     } 'Details of live usage that a failed reading ended'
     Assert-WholeRowAtMinimumWindow 'ContainerResourceUsageLiveTable' 'smoke-live-web' `
         'resource-usage-live-failed-minimum' 'the live usage table after a failed reading'
+    Assert-FirstRowWithoutScrolling 'ContainerResourceUsageScroll' 'ContainerResourceUsageLiveTable' `
+        'resource-usage-live-failed-minimum-first' 'the live usage table after a failed reading'
     # The failure is said once, by the status line. The label that marks the old values and the explanations say nothing.
     Assert-LiveUsageSaid @($started, $failed) 'the start and the failed reading of live usage' $run2Mark
 

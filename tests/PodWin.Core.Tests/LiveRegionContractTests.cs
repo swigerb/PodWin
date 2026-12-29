@@ -78,6 +78,8 @@ public sealed class LiveRegionContractTests
         new("ImageLoadDialog.xaml", "ImageLoadDialogProblem"),
         new("ImageLoadDialog.xaml", "ImageLoadDialogStatus", Phase: "ViewModel.StatusPhase"),
         new("ImageTagDialog.xaml", "ImageTagTargetError"),
+        new("ImageUpdatesDialog.xaml", "ImageUpdatesStatus"),
+        new("CleanupDialog.xaml", "CleanupStatus"),
         new("ImagesPage.xaml", "ImageLoadStatus", Phase: "ViewModel.Load.StatusPhase"),
         new("ImagesPage.xaml", "ImagePullStatus", Phase: "ViewModel.Pull.StatusPhase"),
         new("ImagesPage.xaml", "ImagesActionStatus"),
@@ -815,6 +817,33 @@ public sealed class LiveRegionContractTests
             @"view\.ShowReadToEnd\(\s*content\.ReadToEndDone\s*,\s*announce:\s*true\s*\)", Member(gate, @"\bvoid Open\("));
         Assert.Matches(@"view\.ShowReadToEnd\(\s*content\.ReadToEndHint\s*\)", Member(gate, @"\bvoid ShowHint\("));
         Assert.Equal(1, Regex.Count(gate, @"announce:\s*true"));
+    }
+
+    // The end of the text replaces the hint above it while the scroll that got there can still run. A line that got lower would
+    // move the end away from under that scroll (#396), so the line keeps the height of the hint before it takes the new text.
+    [Fact]
+    public void TheLineAboveAConsentTextKeepsItsHeightWhenTheEndReplacesTheHint()
+    {
+        var show = Member(Stripped("ConsentLayoutView.xaml.cs"), @"\bvoid ShowReadToEnd\(");
+
+        var keep = show.IndexOf("ReadToEndText.MinHeight = ReadToEndText.ActualHeight;", StringComparison.Ordinal);
+        var say = show.IndexOf("LiveText.Say(", StringComparison.Ordinal);
+        Assert.True(keep >= 0 && keep < say, "The line takes its new text before it keeps its height.");
+    }
+
+    // The kept height is enough only while the second text needs no more lines than the hint, in every language.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void TheTextForTheEndOfAConsentIsShorterThanItsHint(string locale)
+    {
+        var values = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw")).Root!.Elements("data")
+            .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+
+        Assert.True(values["ConsentReadToEndDone"].Length < values["ConsentReadToEndHint"].Length * 3 / 4);
     }
 
     // WinUI raises ContentDialog.Opened when the popup opens and the content's Loaded event on the next frame. A status

@@ -48,6 +48,14 @@ internal static class RegistryQuery
             : throw new ArgumentException("The tag name is not valid.", nameof(tag));
     }
 
+    public static string Digest(string digest)
+    {
+        ArgumentNullException.ThrowIfNull(digest);
+        return RegistryGrammar.IsDigest(digest)
+            ? digest
+            : throw new ArgumentException("The digest is not valid.", nameof(digest));
+    }
+
     /// <summary>The first runes of a text, so a surrogate pair is never cut in two.</summary>
     public static string Truncate(string text, int maximumRunes)
     {

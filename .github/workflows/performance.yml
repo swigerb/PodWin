@@ -1,0 +1,69 @@
+name: Performance
+# Times the NativeSmoke build with the fake runtime: start, one page change and one refresh (#399). It reports and has no limit
+# yet, because the times of hosted runners vary. A release and every pull request that changes how PodWin is built run it.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/performance.yml'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'src/**/*.csproj'
+      - 'src/PodWin.App/NativeSmokeMeasurement.cs'
+      - 'tools/Measure-Performance.ps1'
+      - 'tools/PerformanceMeasurement.ps1'
+permissions:
+  contents: read
+concurrency:
+  group: performance-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: Performance (${{ matrix.architecture }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    # In a release a failed measurement stays visible, but doesn't turn the whole run red: the release check needs a green run.
+    continue-on-error: ${{ github.event_name == 'push' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-2025
+          - architecture: arm64
+            runner: windows-11-vs2026-arm
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Publish the isolated Store NativeSmoke app
+        run: |
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `
+            -o artifacts\ci\native-smoke
+          if ($LASTEXITCODE -ne 0) { throw 'NativeSmoke publish failed.' }
+      - name: Measure start, page change and refresh
+        timeout-minutes: 20
+        run: |
+          .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
+          .\tools\Measure-Performance.ps1 -Executable artifacts\ci\native-smoke\PodWin.exe `
+            -Architecture ${{ matrix.architecture }} -OutputDirectory artifacts\ci\performance
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: performance-${{ matrix.architecture }}
+          path: artifacts\ci\performance\performance-*.json
+          if-no-files-found: error
+          retention-days: 90

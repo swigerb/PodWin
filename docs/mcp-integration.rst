@@ -23,6 +23,10 @@ PodWin, but Windows never starts it automatically. The app package registers the
 ``MightyB.PodWin_d0y5j9g26c5nc``. Your MCP client starts the alias. The alias never starts
 PodWin itself.
 
+The same program has a second alias, ``podwin.exe``, for the read-only `command line
+<user-guide.rst#command-line>`_. Only a first argument ``--pipe`` starts the MCP connection. MCP tools can't
+reach the command line, and the command line can't reach the listener.
+
 Enable the listener and configure a client
 ------------------------------------------
 

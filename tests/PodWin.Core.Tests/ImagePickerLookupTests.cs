@@ -37,6 +37,14 @@ internal sealed class FakeRegistry(RegistryCapabilities capabilities) : IMcrRegi
         return (OnTag ?? throw new InvalidOperationException("The tag lookup was not scripted."))(repository, tag, cancellationToken);
     }
 
+    public Func<string, string, CancellationToken, Task<ImmutableArray<RegistryPlatform>>>? OnPlatforms { get; set; }
+
+    public Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken)
+    {
+        Calls.Add($"platforms:{repository}:{digest}");
+        return (OnPlatforms ?? throw new InvalidOperationException("The digest was not scripted."))(repository, digest, cancellationToken);
+    }
+
     public Task<DockerHubPullAllowance> GetPullAllowanceAsync(CancellationToken cancellationToken)
     {
         Calls.Add("allowance");
@@ -1073,8 +1081,10 @@ public sealed class ImagePickerLookupTests
         Assert.All(watched.Texts.TakeWhile(text => text != takeBackNotSaved), text => Assert.Equal("", text));
     }
 
+    // As in the app, everything comes back to one thread. On two threads, both calls could find that nothing was announced yet, and
+    // then the second announcement of the same text was no change.
     [Fact]
-    public async Task ASecondTakeBackWhileTheSaveRunsSaysHowTheSaveEndedAndNotBefore()
+    public Task ASecondTakeBackWhileTheSaveRunsSaysHowTheSaveEndedAndNotBefore() => SingleThread.RunAsync(async _ =>
     {
         var live = await LiveFixture.OpenAsync();
         await live.AllowAsync(mcrHost);
@@ -1093,7 +1103,7 @@ public sealed class ImagePickerLookupTests
 
         Assert.Equal([takeBackNotSaved, takeBackNotSaved], watched.Announcements);
         Assert.Equal(takeBackNotSaved, live.Picker.Live.PermissionText);
-    }
+    });
 
     [Fact]
     public async Task AnAllowThatCannotBeSavedIsCalledNotSavedAfterTheSaveFailedAndNotWhileItRuns()

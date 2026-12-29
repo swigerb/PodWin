@@ -336,7 +336,8 @@ public sealed class ContainerRunFlowTests
         else
         {
             Assert.Null(flow.Link);
-            Assert.Equal(_ == "wildcard" ? 1 : 0, ports.InspectCalls);
+            // An exited result without a code is inspected for the code, never for a link.
+            Assert.Equal(_ is "wildcard" or "exited" ? 1 : 0, ports.InspectCalls);
         }
     }
     [Fact]
@@ -384,10 +385,10 @@ public sealed class ContainerRunFlowTests
     private static string[] PublicProperties(Type type) =>
         type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
-    private static ContainerInspect Inspect(string hostIp) => new()
+    internal static ContainerInspect Inspect(string hostIp, string status = "running", int exitCode = 0) => new()
     {
         Id = "c1", Name = "web", Created = "", Image = "synthetic/run:latest",
-        State = new() { Status = "running", Running = true, ExitCode = 0, StartedAt = "", FinishedAt = "" },
+        State = new() { Status = status, Running = status == "running", ExitCode = exitCode, StartedAt = "", FinishedAt = "" },
         HostConfig = new() { NetworkMode = "bridge", Memory = 0, NanoCpus = 0, Ulimits = [] },
         Config = new() { Image = "synthetic/run:latest", User = "", WorkingDir = "", Labels = [] },
         Ports = new() { ["80/tcp"] = [new() { HostIp = hostIp, HostPort = "8080" }] },

@@ -148,6 +148,14 @@ What the workflow does
 ``.github\workflows\release.yml`` builds only unsigned Microsoft Store MSIX
 packages on native x64 and ARM64 runners. It checks the production payload and
 five languages, bundles the two packages and requires WACK on that upload.
+It stops when a package is larger than its limit in
+``tools\store-package-limits.json``. It also stops before building when the
+pinned .NET lacks a security update that is more than 30 days old, or when
+Microsoft's release list can't be read.
+The summary of the run shows what an update from the last release downloads.
+Windows downloads only the changed 64 KB blocks of a package. Expect about 6 MB
+for an ordinary update. A new .NET adds about 35 MB, because PodWin carries .NET itself.
+The number is calculated from both packages, and a release never waits for it.
 In a public repository, provenance for those three files is mandatory. Only a
 private repository can skip provenance. No updater key or installer is needed.
 
@@ -182,7 +190,9 @@ tagged commit and is not empty. The file is the curated user-facing release
 body. The workflow rejects missing or empty notes and a prewritten Store
 validation block. Check the full version including any suffix. A tag with
 ``-`` before any ``+`` creates a GitHub prerelease. Check the remaining
-owner gates in ``rc-qualification.rst`` before tagging.
+owner gates in ``rc-qualification.rst`` before tagging. Run
+``pwsh -NoProfile -File .\tools\Test-DotNetSecurityUpdate.ps1`` too: if it
+fails, update ``global.json`` first, because the workflow refuses the same tag.
 
 Create the tag
 --------------

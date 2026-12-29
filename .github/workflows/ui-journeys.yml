@@ -55,7 +55,7 @@ jobs:
             '-ContainerActions', '-ContainerActions -PseudoLocale', '-ContainerCopy', '-ContainerCopy -Language fr-FR'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialBusy', '-HumanTrialTimeout', '-HumanTrialStop'
-            '-HumanTrialListenerOff', '-HumanTrialProbes', '-CloseWithDialog'
+            '-HumanTrialListenerOff', '-HumanTrialProbes', '-CloseWithDialog', '-Cleanup'
           )
           $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Unique)
           $scenarios = @("$env:SCENARIOS" -split ';' | ForEach-Object Trim | Where-Object { $_ })
@@ -69,8 +69,9 @@ jobs:
               throw "'$scenario' is not a scenario."
             }
           }
-          # At most 13 journeys in a job leave room in the 38-minute step for a journey that hangs.
-          $size = 13
+          # At most 17 journeys in a job leave room in the 38-minute step for a journey that hangs: on 2026-12-28 the
+          # slowest job of 17 would have taken about 27 minutes, and a journey is stopped after 10. Add a long journey at the end.
+          $size = 17
           $jobs = @(foreach ($mode in $modes) {
             for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
               $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]
@@ -78,7 +79,7 @@ jobs:
             }
           })
           # High Contrast at 100% text gives a consent a size that no other mode has (#368). One job of the journeys that check
-          # those sizes is what fits: with it a push takes the 20 jobs that GitHub Free runs at once.
+          # those sizes keeps a push within the 20 jobs that GitHub Free runs at once, also when the list grows to 85.
           if ($env:GITHUB_EVENT_NAME -ceq 'push') {
             $contrast = '-SandboxDestinations', '-AgentOperationConsent', '-ConsentPreview', '-DialogGeometry'
             $jobs += @{ mode = 'HighContrast'; part = 1; scenarios = $contrast -join ';' }

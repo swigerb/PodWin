@@ -83,6 +83,12 @@ public sealed class NativeSmokeRunJourneyContractTests
         string script = Script();
         var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n')
             .Where(line => !line.TrimStart().StartsWith('#')));
+        // The one place that names it is the text that the journey puts in the command box of the form (#407).
+        const string commandText = "    $start = 'docker run'\n    Set-ContainerRunField 'ContainerRunCommandBox' \"$start ";
+        Assert.Equal(1, Regex.Count(code, Regex.Escape(commandText)));
+        // That text and the command with a hidden value start with it, and nothing else uses it.
+        Assert.Equal(2, Regex.Count(code, @"\$start\b(?! = )"));
+        code = code.Replace(commandText, "", StringComparison.Ordinal);
 
         Assert.DoesNotMatch(@"(?i)(?<![\w.-])(wsl|wslc|docker|podman)(\.exe)?(?![\w.-])", code);
         Assert.DoesNotMatch(@"(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|iex)\b", code);
@@ -202,7 +208,7 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains(
             "Your saved Run presets are there too, in ``run-presets.json``. A preset holds a hidden value only if you chose to " +
-            "save it, and the file isn't encrypted.", guide);
+            "save it, and Windows encrypts that value for your account on this PC.", guide);
         Assert.Contains("**WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the installed runtime.", guide);
         Assert.Contains("A restart policy can't be changed after the container is created", guide);
         Assert.Equal("run-presets.json", PodWin.Presentation.JsonRunPresetStore.FileName);
@@ -1033,7 +1039,10 @@ public sealed class NativeSmokeRunJourneyContractTests
             @"^function Send-ContainerRunHiddenValue\(\[string\] \$Id, \[string\] \$Secret\) \{$",
             @"^function Assert-NoSecretInWindow\(\[string\] \$Secret, \[string\] \$Where\) \{$",
             @"^\s*if \(\$text -and \$text\.Contains\(\$Secret\)\) \{ \$hit = \$true; \$hitId = \$current\.AutomationId \}$",
-            @"^\s*Send-Text \$Secret$"
+            @"^\s*Send-Text \$Secret$",
+            @"^\s*Set-ContainerRunSecretCommand \$before \$secret \$after$",
+            @"^function Set-ContainerRunSecretCommand\(\[string\] \$Before, \[string\] \$Secret, \[string\] \$After\) \{$",
+            @"^\s*Set-ContainerRunField 'ContainerRunCommandBox' \(\$Before \+ \$Secret \+ \$After\)$"
         ];
         var lines = code.Split('\n').Where(line => line.Contains("$secret", StringComparison.OrdinalIgnoreCase)).ToArray();
 
@@ -1053,8 +1062,12 @@ public sealed class NativeSmokeRunJourneyContractTests
         string code = CodeOnly(script);
         string send = FunctionBody(script, "Send-ContainerRunHiddenValue");
 
-        // Only the one function that types the value holds the capture, and it does so before any key is sent.
-        Assert.Equal(1, Regex.Count(code, @"Suspend-FailureCapture "));
+        string paste = FunctionBody(script, "Set-ContainerRunSecretCommand");
+
+        // Only the two functions that enter the value hold the capture, and they do so before the value is in the window.
+        Assert.Equal(2, Regex.Count(code, @"Suspend-FailureCapture "));
+        Assert.True(paste.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
+        Assert.True(paste.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < paste.IndexOf("+ $Secret +", StringComparison.Ordinal));
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < send.IndexOf("Send-Text $Secret", StringComparison.Ordinal));
 
@@ -1063,7 +1076,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         bool typed = false, scanned = false;
         foreach (string line in code.Split('\n').Select(text => text.Trim()))
         {
-            if (line.StartsWith("Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret", StringComparison.Ordinal))
+            if (line.StartsWith("Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret", StringComparison.Ordinal) ||
+                line == "Set-ContainerRunSecretCommand $before $secret $after")
             {
                 Assert.False(typed, "The value was typed again before the capture came back.");
                 typed = true;
@@ -1080,10 +1094,10 @@ public sealed class NativeSmokeRunJourneyContractTests
             }
         }
 
-        Assert.Equal(3, typings);
-        Assert.Equal(3, resumes);
+        Assert.Equal(4, typings);
+        Assert.Equal(4, resumes);
         Assert.False(typed, "The capture was never given back after the last typing.");
-        Assert.Equal(3, Regex.Count(code, @"Resume-FailureCapture"));
+        Assert.Equal(4, Regex.Count(code, @"Resume-FailureCapture"));
     }
 
     [Fact]
@@ -1530,7 +1544,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     private static readonly string[] formStepFunctions =
-        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormMinimum"];
+        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormCommand", "Assert-ContainerRunFormMinimum"];
 
     private static readonly string[] buttonsOutsideTheScrollingPart =
         ["'CloseButton'", "'ContainerRunReview'", "'PrimaryButton'", "'VolumesRefreshButton'"];
@@ -1538,7 +1552,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly string[] buttonsInTheScrollingPart =
     [
         "'ContainerRunAddPort'", "'ContainerRunAddEnvironment'", "'ContainerRunAddFolder'", "'ContainerRunAddVolume'",
-        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "(Get-ContainerRunRowId 'PortRemove' 1)",
+        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "'ContainerRunCommandFill'", "(Get-ContainerRunRowId 'PortRemove' 1)",
         "(Get-ContainerRunRowId 'MountBrowse' 1)"
     ];
 
@@ -1762,7 +1776,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly string[] behaviorFunctions =
     [
         "Get-ContainerRunDialogText", "Get-ContainerRunCalls", "Assert-ContainerRunCalls",
-        "Assert-ContainerRunDispatched", "Assert-ContainerRunReview"
+        "Assert-ContainerRunDispatched", "Assert-ContainerRunReview", "Assert-ContainerRunFacts"
     ];
 
     private static readonly string[] hostArguments = ["-NoProfile", "-NonInteractive", "-File"];
@@ -1785,7 +1799,15 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["review-port-omits-none"] = "True",
         ["review-no-port-omits-explicit"] = "True",
         ["review-default-command"] = "[ContainerRunCommandImageDefault]",
-        ["review-typed-arguments"] = "sleep|300"
+        ["review-typed-arguments"] = "sleep|300",
+        ["facts-exit-code"] = "OK",
+        ["facts-exit-code-lost"] = "THREW",
+        ["facts-exit-code-other"] = "THREW",
+        ["facts-exit-code-unexpected"] = "THREW",
+        ["facts-step-and-code"] = "OK",
+        ["facts-step-lost"] = "THREW",
+        ["facts-code-lost"] = "THREW",
+        ["facts-code-unexpected"] = "THREW"
     };
 
     private const string behaviorHarness = """
@@ -1808,7 +1830,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         function Visible-Name($text) { $script:seen += $text; $true }
         $script:command = @()
         function Assert-ContainerRunReviewTexts([string[]] $Texts, [string] $What) { $script:command = $Texts }
-        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } else { "[$key]" } }
+        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } elseif ($key -like 'ContainerRunOutcome*') { "$key {0}." } else { "[$key]" } }
         """;
 
     private const string behaviorCases = """
@@ -1834,6 +1856,18 @@ public sealed class NativeSmokeRunJourneyContractTests
         Case 'review-no-port-omits-explicit' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; -not ($script:seen -like 'PORT*') }
         Case 'review-default-command' { Assert-ContainerRunReview @{ Image = 'i' } 'n'; $script:command -join ',' }
         Case 'review-typed-arguments' { Assert-ContainerRunReview @{ Image = 'i'; Arguments = 'sleep', '300' } 'n'; ($script:command -join ',') -replace "`r`n", '|' }
+        $ended = @{ Name = 'x'; ExitCode = 0 }
+        $failed = @{ Name = 'x'; Step = 'Create'; Code = '0x800700B7' }
+        $step = 'ContainerRunOutcomeFailedStep [LogStepCreate].'
+        $code = 'ContainerRunOutcomeErrorCode 0x800700B7.'
+        Case 'facts-exit-code' { Assert-ContainerRunFacts $ended 'ContainerRunOutcomeExitedQuicklyCodeMessage 0.'; 'OK' }
+        Case 'facts-exit-code-lost' { Assert-ContainerRunFacts $ended 'exited'; 'OK' }
+        Case 'facts-exit-code-other' { Assert-ContainerRunFacts $ended 'ContainerRunOutcomeExitedQuicklyCodeMessage 3.'; 'OK' }
+        Case 'facts-exit-code-unexpected' { Assert-ContainerRunFacts @{ Name = 'x' } 'ContainerRunOutcomeExitedQuicklyCodeMessage 0.'; 'OK' }
+        Case 'facts-step-and-code' { Assert-ContainerRunFacts $failed "$step $code"; 'OK' }
+        Case 'facts-step-lost' { Assert-ContainerRunFacts $failed $code; 'OK' }
+        Case 'facts-code-lost' { Assert-ContainerRunFacts $failed $step; 'OK' }
+        Case 'facts-code-unexpected' { Assert-ContainerRunFacts $ended "ContainerRunOutcomeExitedQuicklyCodeMessage 0. $code"; 'OK' }
         """;
 
     private static string ReferenceOf(string image) =>

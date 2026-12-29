@@ -42,6 +42,19 @@ try {
         @{ Entry = 'Assets/THIRD_PARTY_NOTICES.txt'; Mode = 'Remove'; Expected = 'Missing or empty Store payload entry: Assets/THIRD_PARTY_NOTICES\.txt$' }
         @{ Entry = 'Update.exe'; Mode = 'Add'; Expected = 'Direct updater file.*Update.exe' }
         @{ Entry = 'Velopack.dll'; Mode = 'Add'; Expected = 'Direct updater file.*Velopack.dll' }
+        @{ Entry = 'DirectML.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*DirectML\.dll' }
+        @{ Entry = 'onnxruntime.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*onnxruntime\.dll' }
+        @{ Entry = 'DWriteCore.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*DWriteCore\.dll' }
+        @{ Entry = 'Microsoft.Windows.AI.Text.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.AI\.Text\.dll' }
+        @{ Entry = 'Microsoft.Windows.Search.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Search\.dll' }
+        @{ Entry = 'Microsoft.Windows.Widgets.dll'; Mode = 'Add'; Expected = 'Unused Windows App SDK file.*Microsoft\.Windows\.Widgets\.dll' }
+        @{ Entry = 'createdump.exe'; Mode = 'Add'; Expected = '\.NET debugger file.*createdump\.exe' }
+        @{ Entry = 'mscordbi.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*mscordbi\.dll' }
+        @{ Entry = 'mscordaccore.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*mscordaccore\.dll' }
+        @{ Entry = 'Microsoft.DiaSymReader.Native.amd64.dll'; Mode = 'Add'; Expected = '\.NET debugger file.*DiaSymReader' }
+        @{ Entry = 'THIRD_PARTY_NOTICES.txt'; Mode = 'Add'; Expected = 'Second copy of the third-party notices.*THIRD_PARTY_NOTICES\.txt' }
+        @{ Entry = 'nl-NL/Microsoft.ui.xaml.dll.mui'; Mode = 'Add'; Expected = 'language that PodWin does not offer.*nl-NL' }
+        @{ Entry = 'ja-JP/Microsoft.ui.xaml.dll.mui'; Mode = 'Remove'; Expected = 'Missing or empty WinUI texts in Store payload: ja-JP' }
         @{ Entry = 'PodWin.deps.json'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.deps.json' }
         @{ Entry = 'PodWin.dll'; Mode = 'Reference'; Expected = 'Direct updater reference.*PodWin.dll' }
         @{ Entry = 'PodWin.dll'; Mode = 'UpdaterType'; Expected = 'Direct updater reference.*PodWin.dll' }
@@ -83,9 +96,15 @@ try {
         # MakeAppx refuses a second windows.appExecutionAlias extension on one application (error 80080204), so the
         # gate must never let one through. The shell broker is a mode of the MCP program and has no alias of its own.
         @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'SecondAliasExtension'; Pattern = '(?s)(<uap3:Extension Category="windows\.appExecutionAlias".*?</uap3:Extension>)'; Replacement = '$1<uap3:Extension Category="windows.appExecutionAlias" Executable="PodWin.ShellBroker.exe" EntryPoint="Windows.FullTrustApplication"><uap3:AppExecutionAlias><desktop:ExecutionAlias Alias="podwin-shell.exe" /></uap3:AppExecutionAlias></uap3:Extension>'; Expected = 'exactly one MCP app execution alias; found 2' }
-        @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'SecondAliasInTheSameExtension'; Pattern = '(<desktop:ExecutionAlias Alias="podwin-mcp\.exe" />)'; Replacement = '$1<desktop:ExecutionAlias Alias="podwin-shell.exe" />'; Expected = "MCP execution alias must be 'podwin-mcp\.exe'" }
+        @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'ThirdAliasInTheSameExtension'; Pattern = '(<desktop:ExecutionAlias Alias="podwin-mcp\.exe" />)'; Replacement = '$1<desktop:ExecutionAlias Alias="podwin-shell.exe" />'; Expected = "execution aliases must be 'podwin-mcp\.exe' and 'podwin\.exe'" }
+        @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'CommandLineAliasMissing'; Pattern = '\s*<desktop:ExecutionAlias Alias="podwin\.exe" />'; Replacement = ''; Expected = "execution aliases must be 'podwin-mcp\.exe' and 'podwin\.exe'" }
         @{ Entry = 'PodWin.ShellBroker.exe'; Mode = 'Empty'; Name = 'SeparateShellBrokerProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.ShellBroker\.exe' }
         @{ Entry = 'PodWin.Extra.exe'; Mode = 'Empty'; Name = 'ExtraPodWinProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.Extra\.exe' }
+        @{ Entry = 'PodWin.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.dll' }
+        @{ Entry = 'PodWin.Core.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.Core\.dll' }
+        @{ Entry = 'PodWin.Presentation.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*PodWin\.Presentation\.dll' }
+        @{ Entry = 'Microsoft.WinUI.dll'; Mode = 'NoNativeCode'; Expected = 'without ReadyToRun code.*Microsoft\.WinUI\.dll' }
+        @{ Entry = 'Microsoft.WinUI.dll'; Mode = 'Machine'; Expected = 'ReadyToRun code for another processor.*Microsoft\.WinUI\.dll' }
         @{ Entry = 'PodWin.McpServer.dll'; Mode = 'Feature'; Expected = 'lacks the shell broker mode' }
     )
     foreach ($case in $cases) {
@@ -98,14 +117,22 @@ try {
         $zip = [IO.Compression.ZipArchive]::new($archive, [IO.Compression.ZipArchiveMode]::Update, $true)
         try {
             $entry = $zip.GetEntry($case.Entry)
-            if ($case.Mode -eq 'Machine') {
+            if ($case.Mode -in 'Machine', 'NoNativeCode') {
                 $inputStream = $entry.Open()
                 $buffer = [IO.MemoryStream]::new()
                 try { $inputStream.CopyTo($buffer); $bytes = $buffer.ToArray() }
                 finally { $inputStream.Dispose(); $buffer.Dispose() }
-                $offset = [BitConverter]::ToInt32($bytes, 0x3C)
-                $bytes[$offset + 4] = 0
-                $bytes[$offset + 5] = 0
+                if ($case.Mode -eq 'Machine') {
+                    $offset = [BitConverter]::ToInt32($bytes, 0x3C)
+                    $bytes[$offset + 4] = 0
+                    $bytes[$offset + 5] = 0
+                }
+                else {
+                    # An ordinary assembly has no native header: clear its address and size in the .NET header.
+                    $image = [Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new($bytes))
+                    try { [Array]::Clear($bytes, $image.PEHeaders.CorHeaderStartOffset + 64, 8) }
+                    finally { $image.Dispose() }
+                }
             }
             elseif ($case.Mode -eq 'Manifest') {
                 $reader = [IO.StreamReader]::new($entry.Open(), [Text.Encoding]::UTF8)

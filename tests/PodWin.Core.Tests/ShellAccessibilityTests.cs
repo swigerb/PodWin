@@ -1039,6 +1039,11 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("provider.GetRequiredService<ConnectionDialogsHost>(), provider.GetRequiredService<IRuntimePrerequisites>()", services);
         Assert.Contains("snapshot = await connection.ConnectAsync(selected, token);", source);
         Assert.Contains("readToken => connection.RefreshAsync(session, readToken), token)", source);
+        // A run, a copy and a shell rely on a read with the full check of a change (#404).
+        Assert.Contains("ReadInventory: connection.RefreshBeforeChangeAsync,", source);
+        Assert.Contains("connection.ReadInspectJsonBeforeChangeAsync(session, containerId, token)", source);
+        Assert.Contains("connection.RefreshBeforeChangeAsync(session, token)", File.ReadAllText(SourcePath("MainWindow.ContainerCopy.cs")));
+        Assert.Contains("WslProgramStamp.Read(Path.Combine(Path.GetDirectoryName(WslcExecutable)!, \"wsl.exe\"))", services);
         Assert.Contains("return connection.CreateLogSourceAsync(session, container,", source);
         Assert.Contains("connection.Disconnect();", source);
         Assert.DoesNotContain("client.ReadInventoryAsync(", source);

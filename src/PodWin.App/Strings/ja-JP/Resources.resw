@@ -8015,6 +8015,10 @@ ID: {1}
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>固定コマンド</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>ワークロードのネットワーク</value></data>
   <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="SandboxFieldPrivileges" xml:space="preserve"><value>Linux の特権 (ケーパビリティ)</value><comment>A field of the review of an agent sandbox and of a sandbox trial. Capabilities is the Linux term.</comment></data>
+  <data name="SandboxValuePrivilegesRemoved" xml:space="preserve"><value>すべて削除</value><comment>The value of SandboxFieldPrivileges.</comment></data>
+  <data name="SandboxValuePrivilegesKept" xml:space="preserve"><value>削除されません。削除するには WSLc 3.1.0 以降が必要です。</value><comment>The value of SandboxFieldPrivileges with an older WSLc.</comment></data>
+  <data name="SandboxValuePrivilegesUnknown" xml:space="preserve"><value>WSLc 3.1.0 以降の場合にのみ削除されます。PodWin はこの PC のバージョンをまだ確認していません。</value><comment>The value of SandboxFieldPrivileges before the WSLc version was read.</comment></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>サンドボックスの有効期間</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>コマンドのタイムアウト</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>コマンド出力の上限</value></data>
@@ -8130,6 +8134,7 @@ ID: {1}
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin は操作との接続を失いました。別の操作を試す前にコンテナーを確認してください。</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>[コンテナー] で表示</value></data>
+  <data name="ContainerRunOutcomeFailedStep" xml:space="preserve"><value>失敗した手順: {0}。</value><comment>{0} is one of the LogStep texts, as in the log viewer.</comment></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>エラー コード: {0}。</value></data>
   <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>WSLc のメッセージ: {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>終了コード 0 は、コマンドがエラーなしで完了したことを示します。実行ではターミナルが提供されないため、シェルを起動するイメージはすぐに停止します。</value></data>
@@ -8278,6 +8283,7 @@ ID: {1}
   <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>プリセットの名前を「{0}」に変更しました。</value></data>
   <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>プリセット「{0}」を削除しました。</value></data>
   <data name="ContainerRunPresetApplied" xml:space="preserve"><value>プリセット「{0}」でフォームに入力しました。何も実行されていません。</value></data>
+  <data name="ContainerRunPresetUndecryptable" xml:space="preserve"><value>保存された次の非表示の値を Windows が復号できません: {0}。もう一度入力してください。</value><comment>{0} is a list of environment variable names. The sentence follows ContainerRunPresetApplied.</comment></data>
   <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>1 ～ 64 文字で、制御文字を含まないプリセット名を入力してください。</value></data>
   <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>この名前のプリセットは既にあります。</value></data>
   <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>プリセットは 50 個まで保存できます。先に 1 つ削除してください。</value></data>
@@ -8343,6 +8349,28 @@ ID: {1}
   <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>/app のような Linux の絶対パス。空のままにすると、イメージ自身の作業ディレクトリが使われます。</value></data>
   <data name="ContainerRunRestart.Header" xml:space="preserve"><value>再起動ポリシー</value></data>
   <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunGroupCommand" xml:space="preserve"><value>docker run コマンドから入力する</value></data>
+  <data name="ContainerRunCommandHelp.Text" xml:space="preserve"><value>docker run コマンドを貼り付けると、PodWin がこのフォームに入力します。フォームの内容は置き換えられ、何も実行されません。PodWin は Docker ではないため、使えないオプションはすべて名前で示します。</value></data>
+  <data name="ContainerRunCommandBox.Header" xml:space="preserve"><value>コマンド</value></data>
+  <data name="ContainerRunCommandBox.AutomationProperties.Name" xml:space="preserve"><value>docker run コマンド</value></data>
+  <data name="ContainerRunCommandFill.Text" xml:space="preserve"><value>フォームに入力</value></data>
+  <data name="ContainerRunCommandFilled" xml:space="preserve"><value>コマンドからフォームに入力しました。何も実行していません。</value></data>
+  <data name="ContainerRunCommandOtherImage" xml:space="preserve"><value>コマンドのイメージは {0} です。このフォームは {1} を実行します。</value></data>
+  <data name="ContainerRunCommandAccessLeftOut" xml:space="preserve"><value>コンテナーがアクセスできるものや実行できることを変えるオプションですが、使っていません: {0}</value></data>
+  <data name="ContainerRunCommandLeftOut" xml:space="preserve"><value>フォームに該当する欄がないため、使っていません: {0}</value></data>
+  <data name="ContainerRunCommandPartLeftOut" xml:space="preserve"><value>一部だけ使ったか、まったく使っていません。フォームで確認してください: {0}</value></data>
+  <data name="ContainerRunCommandValueNeeded" xml:space="preserve"><value>コマンドに値が含まれていないため、自分で入力してください: {0}</value></data>
+  <data name="ContainerRunCommandArgumentVariable" xml:space="preserve"><value>引数に変数があります。PodWin は置き換えないため、コンテナーには書かれたまま渡されます。</value></data>
+  <data name="ContainerRunCommandPorts" xml:space="preserve"><value>PodWin はポートをこの PC (127.0.0.1) だけに公開し、ネットワークには公開しません。</value></data>
+  <data name="ContainerRunCommandNotDockerRun" xml:space="preserve"><value>docker run コマンドではありません。docker run で始まるコマンドを貼り付けてください。何も変更していません。</value></data>
+  <data name="ContainerRunCommandTooLong" xml:space="preserve"><value>コマンドが長すぎます。何も変更していません。</value></data>
+  <data name="ContainerRunCommandUnfinishedQuote" xml:space="preserve"><value>コマンドの引用符またはかっこが閉じられていません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandMoreThanOne" xml:space="preserve"><value>PodWin が読み取るのは 1 つの docker run コマンドだけです。継続記号のない 2 行目、パイプ、リダイレクトは使えません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandUnknownOption" xml:space="preserve"><value>オプション {0} は PodWin にとって不明なため、その後を読み取れません。オプションを削除してもう一度お試しください。何も変更していません。</value></data>
+  <data name="ContainerRunCommandOptionValue" xml:space="preserve"><value>オプション {0} の値がないか、読み取れません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandImage" xml:space="preserve"><value>PodWin は、コマンドの本来の位置にイメージ名を見つけられませんでした。何も変更していません。</value></data>
+  <data name="ContainerRunCommandArgument" xml:space="preserve"><value>コマンドに空の引数または改行を含む引数があり、フォームに表示できません。何も変更していません。</value></data>
+  <data name="ContainerRunCommandTooMany" xml:space="preserve"><value>ポート、値、またはフォルダーの数が、フォームに入る上限を超えています。何も変更していません。</value></data>
   <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>プリセットには、このフォームの内容が保存されます。プリセットを適用するとフォームに入力されるだけで、何も実行されません。</value></data>
   <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>保存済みのプリセット</value></data>
   <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>プリセットを選んでください</value></data>
@@ -8350,7 +8378,7 @@ ID: {1}
   <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>プリセット名</value></data>
   <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>プリセット名</value></data>
   <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>非表示の値も保存する</value></data>
-  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、暗号化されていないファイルにプレーン テキストとして書き込まれます。</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、Windows がこの PC のお使いのアカウント用に暗号化します。ただし、同じアカウントで実行されるプログラムは復号できます。</value></data>
   <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>適用</value></data>
   <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>保存</value></data>
   <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>名前の変更</value></data>
@@ -8701,4 +8729,88 @@ ID: {1}
   <data name="LogNextContainers" xml:space="preserve"><value>別の操作を試す前に [コンテナー] を確認してください。</value></data>
   <data name="LogNextDisk" xml:space="preserve"><value>Windows ドライブに空き領域があることを確認してから、もう一度 [実行] を開いてください。</value></data>
   <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>項目の詳細</value></data>
+  <data name="ImagesUpdatesOpenButton.Content" xml:space="preserve"><value>更新を確認…</value></data>
+  <data name="ImagesUpdatesOpenButton.AutomationProperties.Name" xml:space="preserve"><value>更新を確認 (イメージ)</value></data>
+  <data name="ImagesUpdatesOpenButton.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="ImageUpdatesDialog.Title" xml:space="preserve"><value>更新を確認</value></data>
+  <data name="ImageUpdatesDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
+  <data name="ImageUpdatesCancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ImageUpdatesClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="ImageUpdatesScroll.AutomationProperties.Name" xml:space="preserve"><value>更新の確認</value></data>
+  <data name="ImageUpdatesIntro.Text" xml:space="preserve"><value>PodWin は、同じタグでより新しいイメージが提供されているかどうかを、次のレジストリに問い合わせます。</value></data>
+  <data name="ImageUpdatesRegistry" xml:space="preserve"><value>{0} ({1}): {2} 個のイメージ</value><comment>{0} is the registry, {1} its address, {2} the number of images, two or more.</comment></data>
+  <data name="ImageUpdatesRegistryOne" xml:space="preserve"><value>{0} ({1}): 1 個のイメージ</value><comment>{0} is the registry, {1} its address.</comment></data>
+  <data name="ImageUpdatesSends.Text" xml:space="preserve"><value>各レジストリは、そのイメージの名前、タグ、ダイジェストを受け取ります。ほかの Web サイトと同様に、この PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。イメージのダウンロードも変更も行いません。</value></data>
+  <data name="ImageUpdatesSkipped" xml:space="preserve"><value>{0} 個のイメージは確認できません。理由は結果に表示されます。</value></data>
+  <data name="ImageUpdatesSkippedOne" xml:space="preserve"><value>1 個のイメージは確認できません。理由は結果に表示されます。</value></data>
+  <data name="ImageUpdatesNobody.Text" xml:space="preserve"><value>PodWin が問い合わせできるレジストリから取得したイメージはありません。PodWin は、組織がブロックしていない場合に、Docker Hub、Microsoft Artifact Registry、Quay.io に問い合わせることができます。</value></data>
+  <data name="ImageUpdatesProgress.AutomationProperties.Name" xml:space="preserve"><value>確認の進行状況</value></data>
+  <data name="ImageUpdatesChecking" xml:space="preserve"><value>イメージを確認しています…</value></data>
+  <data name="ImageUpdatesSummary" xml:space="preserve"><value>更新あり: {0}。最新: {1}。判断できません: {2}。</value><comment>{0}, {1} and {2} are numbers of images.</comment></data>
+  <data name="ImageUpdatesUpToDate" xml:space="preserve"><value>最新</value></data>
+  <data name="ImageUpdatesAvailable" xml:space="preserve"><value>更新あり</value></data>
+  <data name="ImageUpdatesUnknown" xml:space="preserve"><value>判断できません</value></data>
+  <data name="ImageUpdatesPull.Content" xml:space="preserve"><value>プル…</value></data>
+  <data name="ImageUpdatesPullName" xml:space="preserve"><value>プル… {0}</value><comment>Accessible name of the Pull button of a row. {0} is the image reference. Keep the visible label at the start.</comment></data>
+  <data name="ImageUpdatesPullNote.Text" xml:space="preserve"><value>PodWin はプルの前に確認します。プルしても、実行中のコンテナーは変わりません。コンテナーは起動時のイメージを使い続けます。</value></data>
+  <data name="ImageUpdatesReasonPlatformNotCompared" xml:space="preserve"><value>{0} でこのタグが変更されました。このプロセッサの種類のイメージが変更されたかどうかは、PodWin では判断できません。</value></data>
+  <data name="ImageUpdatesReasonNoTag" xml:space="preserve"><value>このイメージには、問い合わせに使うタグがありません。</value></data>
+  <data name="ImageUpdatesReasonLocalImage" xml:space="preserve"><value>このイメージは、この PC で作成、読み込み、またはタグ付けされたため、比較の対象がありません。</value></data>
+  <data name="ImageUpdatesReasonUnknownRegistry" xml:space="preserve"><value>PodWin は {0} に更新を問い合わせることができません。</value></data>
+  <data name="ImageUpdatesReasonBlocked" xml:space="preserve"><value>組織が {0} からのイメージをブロックしています。</value></data>
+  <data name="ImageUpdatesReasonNotRead" xml:space="preserve"><value>PodWin はこのイメージを読み取れませんでした。一覧を更新してから、もう一度確認してください。</value></data>
+  <data name="ImageUpdatesReasonNoDigest" xml:space="preserve"><value>{0} はこのタグのダイジェストを返しませんでした。</value></data>
+  <data name="ImageUpdatesReasonNoPlatform" xml:space="preserve"><value>{0} は、このイメージのプロセッサの種類向けには、このタグを提供しなくなりました。</value></data>
+  <data name="ImageUpdatesReasonNotFound" xml:space="preserve"><value>{0} に、該当する公開イメージまたはタグはありません。</value></data>
+  <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} が要求を拒否したか、レジストリで問題が発生しています。イメージが非公開であるか、削除された可能性もあります。しばらくしてからもう一度お試しください。</value></data>
+  <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} が、PodWin で使用できない応答を返しました。しばらくしてからもう一度お試しください。</value></data>
+  <data name="SessionNeedPullTitle" xml:space="preserve"><value>プルは利用できません</value></data>
+  <data name="EnvironmentCleanUp.Content" xml:space="preserve"><value>クリーンアップ…</value></data>
+  <data name="EnvironmentCleanUp.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップ… 使用されていないコンテナー、イメージ、ボリューム</value></data>
+  <data name="CleanupDialog.Title" xml:space="preserve"><value>クリーンアップ</value></data>
+  <data name="CleanupCancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="CleanupClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="CleanupStop" xml:space="preserve"><value>停止</value><comment>Button that ends the cleanup after the item that is removed now.</comment></data>
+  <data name="CleanupBack" xml:space="preserve"><value>戻る</value></data>
+  <data name="CleanupReview" xml:space="preserve"><value>内容を確認…</value></data>
+  <data name="CleanupRemove" xml:space="preserve"><value>{0} 個の項目を削除</value><comment>{0} is the number of items, two or more.</comment></data>
+  <data name="CleanupRemoveOne" xml:space="preserve"><value>1 個の項目を削除</value></data>
+  <data name="CleanupScroll.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップの内容</value></data>
+  <data name="CleanupProgress.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップの進行状況</value></data>
+  <data name="CleanupReading" xml:space="preserve"><value>使用されていない項目を読み取っています…</value></data>
+  <data name="CleanupIntro" xml:space="preserve"><value>セッション {0} では、次の項目は使用されていません。削除する項目を選択してください。</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupContainers" xml:space="preserve"><value>停止しているコンテナー</value></data>
+  <data name="CleanupContainersNote" xml:space="preserve"><value>コンテナーを削除すると、その中に書き込まれたファイルも削除されます。ボリュームは残ります。</value></data>
+  <data name="CleanupContainersNone" xml:space="preserve"><value>停止しているコンテナーはありません。</value></data>
+  <data name="CleanupImages" xml:space="preserve"><value>使用されていないイメージ</value></data>
+  <data name="CleanupImagesNote" xml:space="preserve"><value>イメージはレイヤーを共有しているため、PodWin は空く容量を示すことができません。停止しているコンテナーもイメージを使用しているので、そのイメージは表示されません。</value></data>
+  <data name="CleanupImagesNone" xml:space="preserve"><value>使用されていないイメージはありません。</value></data>
+  <data name="CleanupVolumes" xml:space="preserve"><value>使用されていないボリューム</value></data>
+  <data name="CleanupVolumesWarning.Text" xml:space="preserve"><value>ボリュームには、データベースのファイルなどのデータが入っています。ボリュームを削除すると、そのデータは完全に失われます。</value></data>
+  <data name="CleanupVolumesNone" xml:space="preserve"><value>使用されていないボリュームはありません。</value></data>
+  <data name="CleanupListFailed" xml:space="preserve"><value>PodWin はこの一覧を読み取れなかったため、使用されていない項目があるかどうかを示せません。</value></data>
+  <data name="CleanupListUsageUnknown" xml:space="preserve"><value>PodWin はどの項目が使用中かを判断できなかったため、どの項目も表示しません。</value></data>
+  <data name="CleanupSelectAll.Content" xml:space="preserve"><value>すべて選択</value></data>
+  <data name="CleanupSelectAllName" xml:space="preserve"><value>すべて選択: {0}</value><comment>Accessible name of the Select all button of a list. {0} is the title of the list. Keep the visible label at the start.</comment></data>
+  <data name="CleanupNoName" xml:space="preserve"><value>名前のないイメージ ({0})</value><comment>{0} is the short ID of the image.</comment></data>
+  <data name="CleanupDetailImage" xml:space="preserve"><value>イメージ: {0}</value><comment>{0} is the image of a container.</comment></data>
+  <data name="CleanupDetailDriver" xml:space="preserve"><value>ドライバー: {0}</value><comment>{0} is the driver of a volume.</comment></data>
+  <data name="CleanupSize" xml:space="preserve"><value>サイズ: {0}</value><comment>{0} is a size such as 187 MB.</comment></data>
+  <data name="CleanupSizeUnknown" xml:space="preserve"><value>サイズ: 不明</value></data>
+  <data name="CleanupSeveralNames" xml:space="preserve"><value>このイメージには複数の名前があります。[イメージ] ページで削除してください。</value></data>
+  <data name="CleanupSelected" xml:space="preserve"><value>選択済み: {0}</value></data>
+  <data name="CleanupReviewText" xml:space="preserve"><value>PodWin はセッション {0} から次の項目だけを削除します。この操作は元に戻せません。</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupReviewNote.Text" xml:space="preserve"><value>PodWin は、削除の直前に各項目をもう一度確認します。その時点で使用中の項目はスキップし、強制的に削除することはありません。</value></data>
+  <data name="CleanupRemoving" xml:space="preserve"><value>{1} 個中 {0} 個目の項目を削除しています…</value><comment>{0} is the place of the item, {1} the number of items.</comment></data>
+  <data name="CleanupStopping" xml:space="preserve"><value>この項目の後に停止します…</value></data>
+  <data name="CleanupSummary" xml:space="preserve"><value>削除済み: {0}。削除されていません: {1}。不明: {2}。</value><comment>{0}, {1} and {2} are numbers of items.</comment></data>
+  <data name="CleanupOutcomeRemoved" xml:space="preserve"><value>削除しました</value></data>
+  <data name="CleanupOutcomeInUse" xml:space="preserve"><value>現在使用中のため、スキップしました。</value></data>
+  <data name="CleanupOutcomeAlreadyGone" xml:space="preserve"><value>既に存在しなかったため、スキップしました。</value></data>
+  <data name="CleanupOutcomeChanged" xml:space="preserve"><value>確認後に名前が変更されたため、スキップしました。</value></data>
+  <data name="CleanupOutcomeNotChecked" xml:space="preserve"><value>PodWin が直前に確認できなかったため、削除しませんでした。</value></data>
+  <data name="CleanupOutcomeFailed" xml:space="preserve"><value>WSLc が削除を拒否しました。理由はログに記録されています。</value></data>
+  <data name="CleanupOutcomeUnknown" xml:space="preserve"><value>PodWin は削除されたかどうかを確認できませんでした。一覧を確認してください。</value></data>
+  <data name="CleanupOutcomeNotAttempted" xml:space="preserve"><value>クリーンアップを停止したため、削除しませんでした。</value></data>
+  <data name="CleanupDiskNote.Text" xml:space="preserve"><value>この PC 上のセッションのディスク ファイルは小さくならない場合があります。後で追加するコンテナーやイメージは、その中の空き領域を使用します。</value></data>
 </root>
