@@ -198,7 +198,7 @@ public static class PodWinCommandLine
         Add("Time", Time(entry));
         Add("Level", Level(entry));
         Add("Source", entry.Source.ToString());
-        Add("Step", Step(entry));
+        Add("Step", Step(entry) is { } step ? Visible(step) : null);
         Add("Message", Visible(entry.Message));
         Add("WSLc said", entry.WslcMessage is { } said ? Visible(said) : null);
         Add("Error code", Code(entry));

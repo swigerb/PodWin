@@ -246,6 +246,42 @@ public sealed class CommandLineTests : IDisposable
         }
     }
 
+    // Reading the name of a command ignores the spaces and line breaks around it, so a changed file can carry some.
+    [Fact]
+    public async Task TheStepIsOneLineAlsoWhenTheFileWasChanged()
+    {
+        Write(Line(1, "Error", LogTemplates.CommandRefused,
+            @",""Area"":""\r\n\u000bImage\r\n"",""Verb"":""\u000cRemove"",""ExitCode"":1"));
+
+        var latest = await RunAsync("diagnostics", "latest");
+
+        var lines = latest.Output.ReplaceLineEndings("\n").Split('\n');
+        Assert.Single(lines, line => line.StartsWith("Step:", StringComparison.Ordinal) &&
+            line.Contains("remove", StringComparison.OrdinalIgnoreCase));
+        Assert.All(lines, line => Assert.DoesNotContain(line, char.IsControl));
+    }
+
+    // The gate builds a copy of the app from a list of projects. One that is missing there stops the Windows build.
+    [Fact]
+    public void TheCopyThatTheSmokePayloadGateBuildsHasEveryProjectOfTheApp()
+    {
+        var needed = new SortedSet<string>(StringComparer.Ordinal);
+        Follow("PodWin.App");
+        var gate = SourceTree.Read(Path.Combine("tools", "Test-UiSmokePayloadGate.ps1"));
+        var copied = Regex.Match(gate, @"foreach \(\$project in ([^)]+)\)").Groups[1].Value;
+
+        Assert.Equal(needed, Regex.Matches(copied, "'([^']+)'").Select(match => match.Groups[1].Value));
+
+        void Follow(string project)
+        {
+            if (!needed.Add(project))
+                return;
+            var text = SourceTree.Read(Path.Combine("src", project, project + ".csproj"));
+            foreach (Match reference in Regex.Matches(text, @"<ProjectReference Include=""\.\.\\([^\\""]+)\\"))
+                Follow(reference.Groups[1].Value);
+        }
+    }
+
     [Fact]
     public async Task AnEmptyLogIsAResultAndAnUnknownFolderIsNot()
     {
