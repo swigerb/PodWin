@@ -885,8 +885,8 @@ from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
 not instruct users to bypass SmartScreen for a production release.
 
-Dependency updates and code scanning
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Dependency updates
+~~~~~~~~~~~~~~~~~~
 
 ``.github/dependabot.yml`` lets Dependabot propose NuGet, .NET SDK and GitHub Actions updates
 every Monday, as pull requests into ``dev``. GitHub reads the file from ``main``, so a change of
@@ -898,9 +898,8 @@ Dependabot security updates ignore ``target-branch`` and always open against ``m
 one there: make the same update on ``dev`` and promote it. Dependabot closes its pull request when
 ``main`` has the fixed version.
 
-Code scanning uses GitHub's CodeQL default setup, which is a repository setting and has no workflow
-file. It runs every week, on ``main`` and on pull requests into ``main``, not on each push to
-``dev``.
+Dependabot authors its own commits, so write the squash message of a promotion by hand, without a
+Dependabot co-author trailer.
 
 Architecture
 ------------
