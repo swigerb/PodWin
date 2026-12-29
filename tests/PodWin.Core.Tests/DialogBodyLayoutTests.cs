@@ -46,12 +46,26 @@ public sealed class DialogBodyLayoutTests
     [InlineData(double.NaN, 0, 200, 90, 820)]
     [InlineData(372, double.NaN, double.NaN, 90, 372)]
     public void TheContentAboveATableAlwaysLeavesOneWholeRow(
-        double bodyMax, double below, double above, double row, double expected)
+        double bodyMax, double below, double aroundRow, double row, double expected)
     {
-        var content = DialogBodyLayout.ContentWithRowRoom(bodyMax, below, above, row);
+        var content = DialogBodyLayout.ContentWithRowRoom(bodyMax, below, aroundRow, row);
 
         Assert.Equal(expected, content);
-        Assert.True(row <= 0 || !double.IsFinite(above) || content - above >= row);
+        Assert.True(row <= 0 || !double.IsFinite(aroundRow) || content - aroundRow >= row);
+    }
+
+    // A dialog with its buttons in its body has no row of buttons in the template, so the body takes that room.
+    [Theory]
+    [InlineData(1.0, 96)]
+    [InlineData(2.0, 125)]
+    public void ADialogWithoutDialogButtonsGivesTheirRoomToItsBody(double textScaleFactor, double chrome)
+    {
+        Assert.Equal(chrome, DialogBodyLayout.ChromeAllowance(textScaleFactor, hasDialogButtons: false));
+        Assert.Equal(
+            632 - DialogBodyLayout.WindowMargin - chrome,
+            DialogBodyLayout.Clamp(DialogBodyLayout.MaxBodyHeight, 632, textScaleFactor, hasDialogButtons: false).Max);
+        // The title at this text size and the space around the content still fit.
+        Assert.True(chrome >= 24 + 28 * textScaleFactor + 12 + 24);
     }
 
     [Fact]

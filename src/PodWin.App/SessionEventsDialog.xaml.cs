@@ -28,7 +28,7 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () => action()));
         InitializeComponent();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, EventColumns, DialogSectionsRow);
-        rowRoom = new(DialogBody, DialogContent, null, EventList);
+        rowRoom = new(DialogBody, DialogContent, null, EventDetails, EventList);
         TableWidth.FollowHeading(EventColumns, EventList);
         XamlRoot = xamlRoot;
         RequestedTheme = DialogTheme.Of(xamlRoot);
@@ -38,9 +38,13 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
         CloseButtonText = strings.GetString("SessionEventsClose");
         SecondaryButtonText = strings.GetString("SessionEventsCopy");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(this, "SessionEventsDialog");
-        ViewModel.PropertyChanged += (_, _) => PrimaryButtonText = ViewModel.IsRunning
-            ? strings.GetString("SessionEventsStop")
-            : strings.GetString("SessionEventsStart");
+        ViewModel.PropertyChanged += (_, _) =>
+        {
+            PrimaryButtonText = ViewModel.IsRunning
+                ? strings.GetString("SessionEventsStop")
+                : strings.GetString("SessionEventsStart");
+            KeepConsentTextOutOfTheRowsWay();
+        };
     }
 
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
@@ -52,6 +56,14 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) =>
         EventList.Focus(FocusState.Programmatic);
+
+    // What Start agrees to stands at the top until the first start, and under the table from then on. It is never hidden, and
+    // the first events get its room at the top.
+    private void KeepConsentTextOutOfTheRowsWay()
+    {
+        if (ViewModel.HasStarted && DialogHeader.Children.Remove(ConsentText))
+            DialogFooter.Children.Insert(0, ConsentText);
+    }
 
     private void EventList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,

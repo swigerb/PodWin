@@ -344,6 +344,8 @@ function Assert-EventsPauseJourney {
     Move-EventsList End
     Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-12' `
         'session-events-paused-dropped-minimum' 'the event list with dropped events'
+    Assert-FirstRowWithoutScrolling 'SessionEventsScroll' 'SessionEventsList' `
+        'session-events-paused-dropped-minimum-first' 'the event list with dropped events'
 
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'

@@ -30,7 +30,7 @@ public sealed partial class LogViewerDialog : ContentDialog, IAsyncDisposable, I
         this.windowId = windowId;
         InitializeComponent();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, LogColumns, DialogSectionsRow);
-        rowRoom = new(DialogBody, DialogContent, null, EntryList);
+        rowRoom = new(DialogBody, DialogContent, null, null, EntryList);
         TableWidth.FollowHeading(LogColumns, EntryList);
         LevelBox.SelectedIndex = (int)viewModel.Level;
         AutomationProperties.SetAutomationId(this, "LogViewerDialog");

@@ -22,6 +22,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceSmall}">
                     <InfoBar x:Uid="ContainerResourceUsageStale"
@@ -75,34 +76,6 @@
                                Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
                                Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveEmptyNote), Mode=OneWay}"
                                AutomationProperties.AutomationId="ContainerResourceUsageLiveEmptyNote" />
-                    <!-- The status line says what happened and what to do. The reasons and the longer steps are one key press away. -->
-                    <Expander x:Name="UsageDetails" x:Uid="ContainerResourceUsageDetails"
-                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                              Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasUsageDetails), Mode=OneWay}"
-                              AutomationProperties.AutomationId="ContainerResourceUsageDetails">
-                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                            <TextBlock Text="{x:Bind ViewModel.LiveStatusDetails, Mode=OneWay}"
-                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveStatusDetails), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveStatusDetails" />
-                            <TextBlock x:Uid="ContainerResourceUsageLiveOldDetails"
-                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLiveValuesOld), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveOldDetails" />
-                            <TextBlock x:Uid="ContainerResourceUsageStaleDetails"
-                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsSnapshotStale), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerResourceUsageStaleDetails" />
-                            <TextBlock Text="{x:Bind ViewModel.LiveLockNote, Mode=OneWay}"
-                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLockNote), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLockNote" />
-                            <TextBlock Text="{x:Bind ViewModel.LiveLimitsNote, Mode=OneWay}"
-                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
-                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLimitsNote), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLimits" />
-                        </StackPanel>
-                    </Expander>
                 </StackPanel>
                 <Grid x:Name="UsageColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
                       Margin="{StaticResource PodWinTableHeaderOverMediumSpaceMargin}"
@@ -206,6 +179,37 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
+                <!-- Under the table, so that what is one key press away takes no room from the first row. -->
+                <StackPanel x:Name="DialogFooter" Grid.Row="3" Spacing="{StaticResource PodWinSpaceSmall}">
+                    <!-- The status line says what happened and what to do. The reasons and the longer steps are one key press away. -->
+                    <Expander x:Name="UsageDetails" x:Uid="ContainerResourceUsageDetails"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasUsageDetails), Mode=OneWay}"
+                              AutomationProperties.AutomationId="ContainerResourceUsageDetails">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBlock Text="{x:Bind ViewModel.LiveStatusDetails, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveStatusDetails), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveStatusDetails" />
+                            <TextBlock x:Uid="ContainerResourceUsageLiveOldDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsLiveValuesOld), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveOldDetails" />
+                            <TextBlock x:Uid="ContainerResourceUsageStaleDetails"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.IsSnapshotStale), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageStaleDetails" />
+                            <TextBlock Text="{x:Bind ViewModel.LiveLockNote, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLockNote), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLockNote" />
+                            <TextBlock Text="{x:Bind ViewModel.LiveLimitsNote, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLimitsNote), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerResourceUsageLiveLimits" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
             </Grid>
         </ScrollViewer>
         <StackPanel x:Name="DialogActions" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right"
