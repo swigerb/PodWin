@@ -138,7 +138,8 @@ public sealed class ScrollRevealWiringTests
         // The one place that writes the reading is a smoke region of the constructor, so that no other build says anything.
         Assert.Equal(1, Regex.Count(raw, @"AutomationProperties\.SetItemStatus\("));
         Assert.Contains(
-            "#if PODWIN_UI_SMOKE\n        trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());\n#endif",
+            "#if PODWIN_UI_SMOKE\n        trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());\n" +
+            "        NativeSmokeFocusMoves.Record(root, trace);\n#endif",
             raw, StringComparison.Ordinal);
 
         // What goes into the trace is the id of an element, or its type when it has none, a key code and numbers. A message or a
