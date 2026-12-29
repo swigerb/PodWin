@@ -9,8 +9,8 @@ using PodWin.Core.RegistryLookup;
 
 namespace PodWin.Presentation;
 
-// The live part of the dialog: Microsoft Artifact Registry, Docker Hub and Quay.io. This file is the one place of PodWin that
-// calls a registry lookup, and every call starts in LookupAsync. That method runs only for a registry that the person
+// The live part of the dialog: Microsoft Artifact Registry, Docker Hub and Quay.io. This file is the one place of the
+// dialog that calls a registry lookup, and every call starts in LookupAsync. That method runs only for a registry that the person
 // allowed, and only after an explicit action of the person: Search, Look up, opening a repository, Show more, a tag filter or
 // an exact tag. Opening the dialog, choosing a registry, typing, a pill, a filter or a pin never reach it.
 public sealed partial class ImagePickerViewModel

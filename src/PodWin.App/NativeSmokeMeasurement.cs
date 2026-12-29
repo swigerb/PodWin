@@ -22,7 +22,7 @@ internal static class NativeSmokeMeasurement
         Func<bool> IsReady,
         Func<IReadOnlyList<RuntimeSession>> Sessions,
         Func<RuntimeSession, Task> ConnectAsync,
-        Func<bool> IsConnected,
+        Func<Inventory?> CurrentInventory,
         Action<NavigationDestination> Open,
         Func<object?> Page,
         Func<Task> RefreshAsync,
@@ -64,14 +64,14 @@ internal static class NativeSmokeMeasurement
 
         window.Open(NavigationDestination.Containers);
         await FrameWhenAsync(() => window.Page() is ContainersPage { IsLoaded: true }, "the Containers page", token);
-        var reads = NativeSmokeRuntime.Instance.InventoryReads;
+        var before = RequireLists(window);
         clock = Stopwatch.GetTimestamp();
         await window.RefreshAsync();
         var refreshed = await FrameWhenAsync(window.IsReady, "the refreshed lists", token);
         var refresh = Stopwatch.GetElapsedTime(clock, refreshed);
-        // The shell shows a failed refresh as a notice and doesn't throw. A refresh reads containers and images.
-        if (NativeSmokeRuntime.Instance.InventoryReads != reads + 2 || !window.IsConnected())
-            throw new InvalidOperationException("The refresh did not read the lists.");
+        // The shell shows a failed refresh as a notice and doesn't throw.
+        if (ReferenceEquals(RequireLists(window), before))
+            throw new InvalidOperationException("The refresh did not replace the lists.");
 
         return new()
         {
@@ -81,6 +81,13 @@ internal static class NativeSmokeMeasurement
         };
     }
 
+    // Shorter or outdated lists would make every time look faster than it is.
+    private static Inventory RequireLists(Window window) =>
+        window.CurrentInventory() is { } lists && lists.Containers.Count == NativeSmokeRuntime.LargeInventoryRows &&
+        lists.Images.Count == NativeSmokeRuntime.LargeInventoryRows
+            ? lists
+            : throw new InvalidOperationException("PodWin does not show the current large lists.");
+
     // Connects the way a person does, through the consent. Its time isn't measured.
     private static async Task ConnectAsync(Window window, CancellationToken token)
     {
@@ -89,8 +96,7 @@ internal static class NativeSmokeMeasurement
         await FrameWhenAsync(() => (accept = AcceptButton(window.Root())) is not null, "the connection consent", token);
         new ButtonAutomationPeer(accept).Invoke();
         await connecting.WaitAsync(token);
-        if (!window.IsConnected())
-            throw new InvalidOperationException("The fake session did not connect.");
+        RequireLists(window);
         await FrameWhenAsync(() => window.IsReady() && AcceptButton(window.Root()) is null, "the connected window", token);
     }
 

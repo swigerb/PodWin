@@ -78,6 +78,7 @@ public sealed class LiveRegionContractTests
         new("ImageLoadDialog.xaml", "ImageLoadDialogProblem"),
         new("ImageLoadDialog.xaml", "ImageLoadDialogStatus", Phase: "ViewModel.StatusPhase"),
         new("ImageTagDialog.xaml", "ImageTagTargetError"),
+        new("ImageUpdatesDialog.xaml", "ImageUpdatesStatus"),
         new("ImagesPage.xaml", "ImageLoadStatus", Phase: "ViewModel.Load.StatusPhase"),
         new("ImagesPage.xaml", "ImagePullStatus", Phase: "ViewModel.Pull.StatusPhase"),
         new("ImagesPage.xaml", "ImagesActionStatus"),

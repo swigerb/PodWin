@@ -8015,6 +8015,10 @@ ID: {1}
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>固定コマンド</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>ワークロードのネットワーク</value></data>
   <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="SandboxFieldPrivileges" xml:space="preserve"><value>Linux の特権 (ケーパビリティ)</value><comment>A field of the review of an agent sandbox and of a sandbox trial. Capabilities is the Linux term.</comment></data>
+  <data name="SandboxValuePrivilegesRemoved" xml:space="preserve"><value>すべて削除</value><comment>The value of SandboxFieldPrivileges.</comment></data>
+  <data name="SandboxValuePrivilegesKept" xml:space="preserve"><value>削除されません。削除するには WSLc 3.1.0 以降が必要です。</value><comment>The value of SandboxFieldPrivileges with an older WSLc.</comment></data>
+  <data name="SandboxValuePrivilegesUnknown" xml:space="preserve"><value>WSLc 3.1.0 以降の場合にのみ削除されます。PodWin はこの PC のバージョンをまだ確認していません。</value><comment>The value of SandboxFieldPrivileges before the WSLc version was read.</comment></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>サンドボックスの有効期間</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>コマンドのタイムアウト</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>コマンド出力の上限</value></data>
@@ -8702,4 +8706,40 @@ ID: {1}
   <data name="LogNextContainers" xml:space="preserve"><value>別の操作を試す前に [コンテナー] を確認してください。</value></data>
   <data name="LogNextDisk" xml:space="preserve"><value>Windows ドライブに空き領域があることを確認してから、もう一度 [実行] を開いてください。</value></data>
   <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>項目の詳細</value></data>
+  <data name="ImagesUpdatesOpenButton.Content" xml:space="preserve"><value>更新を確認…</value></data>
+  <data name="ImagesUpdatesOpenButton.AutomationProperties.Name" xml:space="preserve"><value>更新を確認 (イメージ)</value></data>
+  <data name="ImagesUpdatesOpenButton.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="ImageUpdatesDialog.Title" xml:space="preserve"><value>更新を確認</value></data>
+  <data name="ImageUpdatesDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
+  <data name="ImageUpdatesCancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ImageUpdatesClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="ImageUpdatesScroll.AutomationProperties.Name" xml:space="preserve"><value>更新の確認</value></data>
+  <data name="ImageUpdatesIntro.Text" xml:space="preserve"><value>PodWin は、同じタグでより新しいイメージが提供されているかどうかを、次のレジストリに問い合わせます。</value></data>
+  <data name="ImageUpdatesRegistry" xml:space="preserve"><value>{0} ({1}): {2} 個のイメージ</value><comment>{0} is the registry, {1} its address, {2} the number of images, two or more.</comment></data>
+  <data name="ImageUpdatesRegistryOne" xml:space="preserve"><value>{0} ({1}): 1 個のイメージ</value><comment>{0} is the registry, {1} its address.</comment></data>
+  <data name="ImageUpdatesSends.Text" xml:space="preserve"><value>各レジストリは、そのイメージの名前、タグ、ダイジェストを受け取ります。ほかの Web サイトと同様に、この PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。イメージのダウンロードも変更も行いません。</value></data>
+  <data name="ImageUpdatesSkipped" xml:space="preserve"><value>{0} 個のイメージは確認できません。理由は結果に表示されます。</value></data>
+  <data name="ImageUpdatesSkippedOne" xml:space="preserve"><value>1 個のイメージは確認できません。理由は結果に表示されます。</value></data>
+  <data name="ImageUpdatesNobody.Text" xml:space="preserve"><value>PodWin が問い合わせできるレジストリから取得したイメージはありません。PodWin は、組織がブロックしていない場合に、Docker Hub、Microsoft Artifact Registry、Quay.io に問い合わせることができます。</value></data>
+  <data name="ImageUpdatesProgress.AutomationProperties.Name" xml:space="preserve"><value>確認の進行状況</value></data>
+  <data name="ImageUpdatesChecking" xml:space="preserve"><value>イメージを確認しています…</value></data>
+  <data name="ImageUpdatesSummary" xml:space="preserve"><value>更新あり: {0}。最新: {1}。判断できません: {2}。</value><comment>{0}, {1} and {2} are numbers of images.</comment></data>
+  <data name="ImageUpdatesUpToDate" xml:space="preserve"><value>最新</value></data>
+  <data name="ImageUpdatesAvailable" xml:space="preserve"><value>更新あり</value></data>
+  <data name="ImageUpdatesUnknown" xml:space="preserve"><value>判断できません</value></data>
+  <data name="ImageUpdatesPull.Content" xml:space="preserve"><value>プル…</value></data>
+  <data name="ImageUpdatesPullName" xml:space="preserve"><value>プル… {0}</value><comment>Accessible name of the Pull button of a row. {0} is the image reference. Keep the visible label at the start.</comment></data>
+  <data name="ImageUpdatesPullNote.Text" xml:space="preserve"><value>PodWin はプルの前に確認します。プルしても、実行中のコンテナーは変わりません。コンテナーは起動時のイメージを使い続けます。</value></data>
+  <data name="ImageUpdatesReasonPlatformNotCompared" xml:space="preserve"><value>{0} でこのタグが変更されました。このプロセッサの種類のイメージが変更されたかどうかは、PodWin では判断できません。</value></data>
+  <data name="ImageUpdatesReasonNoTag" xml:space="preserve"><value>このイメージには、問い合わせに使うタグがありません。</value></data>
+  <data name="ImageUpdatesReasonLocalImage" xml:space="preserve"><value>このイメージは、この PC で作成、読み込み、またはタグ付けされたため、比較の対象がありません。</value></data>
+  <data name="ImageUpdatesReasonUnknownRegistry" xml:space="preserve"><value>PodWin は {0} に更新を問い合わせることができません。</value></data>
+  <data name="ImageUpdatesReasonBlocked" xml:space="preserve"><value>組織が {0} からのイメージをブロックしています。</value></data>
+  <data name="ImageUpdatesReasonNotRead" xml:space="preserve"><value>PodWin はこのイメージを読み取れませんでした。一覧を更新してから、もう一度確認してください。</value></data>
+  <data name="ImageUpdatesReasonNoDigest" xml:space="preserve"><value>{0} はこのタグのダイジェストを返しませんでした。</value></data>
+  <data name="ImageUpdatesReasonNoPlatform" xml:space="preserve"><value>{0} は、このイメージのプロセッサの種類向けには、このタグを提供しなくなりました。</value></data>
+  <data name="ImageUpdatesReasonNotFound" xml:space="preserve"><value>{0} に、該当する公開イメージまたはタグはありません。</value></data>
+  <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} が要求を拒否したか、レジストリで問題が発生しています。イメージが非公開であるか、削除された可能性もあります。しばらくしてからもう一度お試しください。</value></data>
+  <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} が、PodWin で使用できない応答を返しました。しばらくしてからもう一度お試しください。</value></data>
+  <data name="SessionNeedPullTitle" xml:space="preserve"><value>プルは利用できません</value></data>
 </root>

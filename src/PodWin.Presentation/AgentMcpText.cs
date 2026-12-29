@@ -28,7 +28,8 @@ public static class AgentMcpText
     // Create dialog without destinations keeps the 1.6.0 layout. A Create dialog with destinations is built only for a config
     // that CanListRequestedHosts accepts: a dialog that lists less than is enforced must not be shown at all.
     public static ConsentContent Operation(IUiStrings strings, SandboxOperation operation, SandboxConfig config,
-        Guid id, string? containerId, ImmutableArray<string> argv, RuntimeChannel channel, bool destinations = false)
+        Guid id, string? containerId, ImmutableArray<string> argv, RuntimeChannel channel, bool destinations = false,
+        SandboxPrivilegeState privileges = SandboxPrivilegeState.Unknown)
     {
         if (channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             throw new ArgumentOutOfRangeException(nameof(channel));
@@ -68,6 +69,8 @@ public static class AgentMcpText
                 config.CpuCount.ToString(CultureInfo.CurrentCulture),
                 strings.GetString("ConsentFieldCpus"),
                 Format(strings, "ConsentValueMemory", config.MemorySizeInMB))));
+        if (operation is SandboxOperation.Create)
+            fields.Add(SandboxPrivileges.Field(strings, privileges));
         if (!hostsFirst)
             fields.Add(new(strings.GetString("AgentSandboxFieldAllowedHosts"),
                 AllowedHostsText(strings, config.NetworkPolicy.AllowedHosts)));

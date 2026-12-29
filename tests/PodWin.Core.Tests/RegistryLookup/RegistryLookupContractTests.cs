@@ -29,11 +29,11 @@ public sealed class RegistryLookupContractTests
         return files;
     }
 
-    // Exactly one class calls the lookups. The files that name them are the one that calls them, the two that hold what they
+    // Two classes call the lookups: the picker, and the check for updates. The files that name them are these, the two that hold what they
     // return, the one that hands them over and the two registrations: the app's, which makes the real ones, and NativeSmoke's,
     // which makes fakes that answer from memory.
     [Fact]
-    public void OnlyAFewFilesOutsideTheLookupsNameThemAndOnlyThePickerViewModelCallsThem()
+    public void OnlyAFewFilesOutsideTheLookupsNameThemAndOnlyTwoViewModelsCallThem()
     {
         var root = SourceTree.Root();
         var source = Path.Combine(root, "src");
@@ -54,17 +54,33 @@ public sealed class RegistryLookupContractTests
                 @"src\PodWin.App\NativeSmokeRegistries.cs",
                 @"src\PodWin.Presentation\ImagePickerLiveModels.cs",
                 @"src\PodWin.Presentation\ImagePickerViewModel.Lookups.cs",
-                @"src\PodWin.Presentation\ImageRegistries.cs"
+                @"src\PodWin.Presentation\ImageRegistries.cs",
+                @"src\PodWin.Presentation\ImageUpdatesViewModel.cs"
             ],
             named);
 
         // A lookup is called with its arguments. The picker's own Search has none, so the dialog's calls of it are not lookups.
-        var calls = new Regex(@"\.(SearchAsync|ListTagsAsync|GetTagAsync)\(\s*[^\s)]|\.GetPullAllowanceAsync\(", RegexOptions.CultureInvariant);
+        var calls = new Regex(@"\.(SearchAsync|ListTagsAsync|GetTagAsync|GetPlatformsAsync)\(\s*[^\s)]|\.GetPullAllowanceAsync\(", RegexOptions.CultureInvariant);
         var callers = outside
             .Where(path => calls.IsMatch(SourceTree.StripCommentsAndLiterals(File.ReadAllText(path))))
             .Select(path => Path.GetRelativePath(root, path))
+            .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal([@"src\PodWin.Presentation\ImagePickerViewModel.Lookups.cs"], callers);
+        Assert.Equal(
+            [@"src\PodWin.Presentation\ImagePickerViewModel.Lookups.cs", @"src\PodWin.Presentation\ImageUpdatesViewModel.cs"], callers);
+    }
+
+    // The check for updates asks nothing before the person selects Check, and never a registry that the policy blocks.
+    [Fact]
+    public void TheCheckForUpdatesReachesALookupInOneMethodAfterItAskedThePolicy()
+    {
+        var text = File.ReadAllText(Path.Combine(SourceTree.Root(), "src", "PodWin.Presentation", "ImageUpdatesViewModel.cs"));
+        var code = SourceTree.StripCommentsAndLiterals(text);
+
+        Assert.Equal(1, Regex.Count(code, @"\.Lookup\b"));
+        Assert.Equal(1, Regex.Count(code, @"\.GetTagAsync\("));
+        Assert.True(code.IndexOf("Refusal(source)", StringComparison.Ordinal) is var refusal and >= 0 &&
+            refusal < code.IndexOf(".Lookup", StringComparison.Ordinal));
     }
 
     // The registry of a lookup is read in one place, and that is the method that first asks whether the person allowed it.
@@ -140,11 +156,11 @@ public sealed class RegistryLookupContractTests
     {
         using var fixture = new LookupFixture();
 
-        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true), fixture.Lookups.Mcr.Capabilities);
+        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true, CanReadDigest: true), fixture.Lookups.Mcr.Capabilities);
         // Docker's published specification has no search and no tag filter, only paging.
         Assert.Equal(new RegistryCapabilities(CanSearch: false, CanFilterTags: false), fixture.Lookups.DockerHub.Capabilities);
         // Quay.io documents the search and the tag filter filter_tag_name.
-        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true), fixture.Lookups.Quay.Capabilities);
+        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true, CanReadDigest: true), fixture.Lookups.Quay.Capabilities);
 
         Assert.Empty(fixture.Handler.Requests);
     }

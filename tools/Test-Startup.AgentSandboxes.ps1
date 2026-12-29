@@ -936,7 +936,7 @@ function Assert-ConsentHostList([string] $Label, [object[]] $Hosts) {
         }
     }
     elseif ($note) { throw "$Label said that hosts are not allowed although every requested host is allowed." }
-    if (By-Id 'ConsentFieldLabel8') { throw "$Label showed more fields than the destinations layout has." }
+    if (By-Id 'ConsentFieldLabel9') { throw "$Label showed more fields than the destinations layout has." }
 }
 
 # Hosts is $null for the layout that ships while destinations are off, an empty array for a request without hosts, and one entry
@@ -977,6 +977,11 @@ function Assert-AgentOperationDialog(
         'ubuntu:24.04',
         $resources
     )
+    # Only a new sandbox has no container yet, and only its review names the Linux privileges. The fake runtime is WSLc 3.0.4,
+    # which can't remove them.
+    if ($ContainerId -ceq (Get-ResourceValue 'AgentSandboxContainerNotCreated')) {
+        $expected += Get-ResourceValue 'SandboxValuePrivilegesKept'
+    }
     # The destinations layout lists the hosts first and has no field for them.
     if (-not $listsHosts) { $expected += $allowedHost }
     $expected += @(

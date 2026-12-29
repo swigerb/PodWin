@@ -21,16 +21,19 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
     ];
 
     private readonly PodWinChannelCapabilities channelCapabilities;
+    private readonly SandboxPrivileges privileges;
 
-    public SdkSandboxOwnerFactory(PodWinChannelCapabilities channelCapabilities)
+    public SdkSandboxOwnerFactory(PodWinChannelCapabilities channelCapabilities, SandboxPrivileges privileges)
     {
         ArgumentNullException.ThrowIfNull(channelCapabilities);
+        ArgumentNullException.ThrowIfNull(privileges);
+        this.privileges = privileges;
         this.channelCapabilities = channelCapabilities;
     }
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
-        PreflightAfterStorage();
+        var installedRuntimeVersion = PreflightAfterStorage();
         var settings = SandboxSessionSettings.For(request);
         return new NativeSandboxOwner(new SdkNativeSession(
             new Session(new SessionSettings(request.Name, storagePath)
@@ -40,14 +43,16 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
                 Timeout = settings.BootTimeout,
                 EnableGpu = settings.EnableGpu
             }),
-            CapabilityContext));
+            CapabilityContext,
+            RuntimeCapabilities.CanRemoveSandboxPrivileges(installedRuntimeVersion)));
     }
 
     public void Preflight() => PreflightCore(preStorage: true);
 
-    private void PreflightAfterStorage() => PreflightCore(preStorage: false);
+    private string PreflightAfterStorage() => PreflightCore(preStorage: false);
 
-    private void PreflightCore(bool preStorage)
+    // Returns the installed runtime version that it read and checked.
+    private string PreflightCore(bool preStorage)
     {
         if (!channelCapabilities.SupportsAgentSandboxes)
             ThrowUnavailable(
@@ -62,6 +67,12 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
             context with { InstalledRuntimeVersion = installedRuntimeVersion },
             RuntimeCapabilities.EvaluateSandbox,
             preStorage);
+        // A runtime that can't keep what the review said about the Linux privileges is refused like any other missing capability.
+        RequireCapabilities(
+            context with { InstalledRuntimeVersion = installedRuntimeVersion },
+            privileges.Evaluate,
+            preStorage);
+        return installedRuntimeVersion;
     }
 
     private RuntimeCapabilityContext CapabilityContext() =>

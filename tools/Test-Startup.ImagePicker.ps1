@@ -512,6 +512,71 @@ function Assert-ImagePickerOneWholeRow([string] $Label, [string] $ListId = 'Imag
 
 # The texts of the dialog that a longer language cuts off first: the message of a search that failed offline. The rest of the journey
 # compares English text, so a run in another language or in the pseudo-locale does this part only.
+# Check for updates on the Images page. The one image of this PC came from Docker Hub, whose fake offers another digest for its tag. The
+# journey opens the dialog, cancels it, opens it again and checks, and then declines the review of the pull. It returns the calls so far:
+# they grow by one read of the image and by one lookup, and only after Check.
+function Assert-ImageUpdatesJourney([string] $Trace) {
+    $registryLine = (Get-ExpectedUiText (Get-ResourceValue 'ImageUpdatesRegistryOne')) -f
+        (Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceDockerHub')), 'hub.docker.com'
+    foreach ($attempt in 'canceled', 'chosen') {
+        $script:phase = "Check for updates: the registries it would ask ($attempt)"
+        Invoke-Button 'ImagesUpdatesOpenButton'
+        $null = Wait-ForUi {
+            $line = By-Id 'ImageUpdatesRegistry'
+            if ($line -and $line.Current.Name -ceq $registryLine) { $line }
+        } 'the registry that the check would ask'
+        $null = Wait-ForUi { By-Id 'ImageUpdatesSends' } 'what the registry receives'
+        Assert-ConsentFocusedId 'CloseButton' "initial keyboard focus on Cancel (Check for updates, $attempt)"
+        Assert-ImagePickerNoDispatch $Trace "opening Check for updates ($attempt)"
+        if ($attempt -ceq 'canceled') {
+            Save-DetailsScreenshot 'image-updates-ask'
+            Invoke-Button 'CloseButton'
+            $null = Wait-ForUi { -not (By-Id 'ImageUpdatesDialog') -and -not (By-Id 'ImageUpdatesScroll') } 'Check for updates to close'
+            Assert-FocusedId 'ImagesUpdatesOpenButton' 'the focus back on Check for updates'
+            Assert-ImagePickerNoDispatch $Trace 'Cancel in Check for updates'
+        }
+    }
+
+    $script:phase = 'Check for updates: the results'
+    Invoke-Button 'ImageUpdatesCheck'
+    $summary = (Get-ExpectedUiText (Get-ResourceValue 'ImageUpdatesSummary')) -f 1, 0, 0
+    $null = Wait-ForUi {
+        $status = By-Id 'ImageUpdatesStatus'
+        if ($status -and $status.Current.Name -ceq $summary) { $status }
+    } 'the numbers of the check'
+    Assert-ConsentFocusedId 'CloseButton' 'keyboard focus on Close after the check'
+    $state = Wait-ForUi { By-Id 'ImageUpdateState_0' } 'the answer for the image'
+    if ($state.Current.Name -cne (Get-ExpectedUiText (Get-ResourceValue 'ImageUpdatesAvailable'))) {
+        throw "The answer for the image is '$($state.Current.Name)' instead of Update available."
+    }
+    $detail = Wait-ForUi { By-Id 'ImageUpdateDetail_0' } 'what Docker Hub does not say'
+    # Long texts put it below the part of the list that shows first.
+    $detail.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    Assert-TextElementFits $detail 'the detail of the answer'
+    Save-DetailsScreenshot 'image-updates-results'
+    $after = Get-ImagePickerTrace
+    if (-not $after -or -not $after.StartsWith("$Trace,", [StringComparison]::Ordinal) -or
+        $after.Substring($Trace.Length) -cnotmatch '^(,(gate:Inspect|info|owned:image-inspect))+,lookup:hub:tag:library/alpine:latest$') {
+        throw "The check did more than read one image and ask for its tag once: the calls are '$after', after '$Trace'."
+    }
+
+    $script:phase = 'Check for updates: the review of the pull'
+    $pull = Wait-ForUi { By-Id 'ImageUpdatePull_0' } 'Pull… beside the answer'
+    Show-Element $pull
+    $pull.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $consentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationTitle')
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'the review of the pull that the results started'
+    $message = (Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationMessage')) -f 'alpine:latest', 'PodWin'
+    $null = Wait-ForUi { By-Name $message } 'the review naming the exact image'
+    Assert-ConsentFocusedId 'CloseButton' 'initial keyboard focus on Cancel (the pull of an update)'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name $consentTitle) } 'the review of the pull to close'
+    Assert-FocusedId 'ImagesUpdatesOpenButton' 'the focus back on Check for updates after the review'
+    Assert-ImagePickerNoDispatch $after 'the declined pull of an update'
+    Write-Host 'PASS: Check for updates named its registry first, asked it once and only after Check, and left the pull to its own review.'
+    $script:imageUpdatesTrace = $after
+}
+
 function Assert-ImagePickerTextFitJourney {
     $nginx = 'docker.io/library/nginx:alpine'
     $script:phase = 'create and connect the owned session'
@@ -544,6 +609,7 @@ function Assert-ImagePickerTextFitJourney {
         throw "The one search was not the last call: '$trace'."
     }
     Close-ImagePickerDialog
+    Assert-ImageUpdatesJourney $trace
     Write-Host 'PASS: the offline message is whole and the line above the buttons keeps the earlier choice.'
 }
 
@@ -1053,6 +1119,8 @@ function Assert-ImagePickerJourney {
     }
     $liveTrace = $afterTrial
     Assert-ImagePickerNoDispatch $liveTrace 'the trial that the link started'
+    Assert-ImageUpdatesJourney $liveTrace
+    $liveTrace = $script:imageUpdatesTrace
     $pullTrace = "$liveTrace,owned:image-pull"
 
     $script:phase = 'a pull is remembered as recent'

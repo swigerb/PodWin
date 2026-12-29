@@ -327,15 +327,15 @@ function Assert-HumanSandboxTrialProbesJourney {
 
 # The last field of a review that closes the sandbox of the last trial first: its label, and its text, which is the text of the app
 # with the first eight hex digits of the sandbox ID in place of {0}, as the list of retained sandbox data shows an ID. The field
-# is the ninth: the eight that every review has come before it. It returns the short ID, so that a later review can be compared
+# is the tenth: the nine that every review has come before it. It returns the short ID, so that a later review can be compared
 # with it.
 function Get-HumanTrialClosesFirstId([string] $Description) {
-    $label = Wait-HumanTrialAppearance 'ConsentFieldLabel8' "$Description field that names the sandbox that closes first"
+    $label = Wait-HumanTrialAppearance 'ConsentFieldLabel9' "$Description field that names the sandbox that closes first"
     $expectedLabel = Get-ResourceValue 'HumanSandboxTrialFieldClosesFirst'
     if ($label.Current.Name -cne $expectedLabel) {
         throw "The last field of the $Description is '$($label.Current.Name)', not '$expectedLabel'."
     }
-    $value = Wait-HumanTrialAppearance 'ConsentFieldValue8' "$Description sandbox that closes first"
+    $value = Wait-HumanTrialAppearance 'ConsentFieldValue9' "$Description sandbox that closes first"
     $pattern = '^' + [regex]::Escape((Get-ResourceValue 'HumanSandboxTrialValueClosesFirst')).Replace('\{0}', '(?<id>[0-9a-f]{8})') + '$'
     if ($value.Current.Name -cmatch $pattern) { return $Matches['id'] }
     throw "The sandbox that the $Description closes first reads '$($value.Current.Name)', which is not the text of the app with an ID of eight hex digits."

@@ -10,19 +10,18 @@ namespace PodWin.App.AgentSandboxes;
 // qualify allowlisting, so a non-disabled request is refused explicitly.
 internal sealed class SdkNativeSession : ISandboxNativeSession
 {
-    // keeps the container alive without a shell; workloads run as separate processes.
-    internal static readonly ImmutableArray<string> InitCommand = ["sleep", "2147483647"];
-
     private readonly Session session;
     private readonly SessionTerminationHandler terminationHandler;
     private readonly Func<RuntimeCapabilityContext> capabilityContext;
+    private readonly bool removePrivileges;
 
     public event Action? Terminated;
 
-    public SdkNativeSession(Session session,Func<RuntimeCapabilityContext> capabilityContext)
+    public SdkNativeSession(Session session,Func<RuntimeCapabilityContext> capabilityContext, bool removePrivileges)
     {
         this.session = session;
         this.capabilityContext = capabilityContext;
+        this.removePrivileges = removePrivileges;
         terminationHandler = _ => Terminated?.Invoke();
         session.Terminated += terminationHandler;
     }
@@ -49,22 +48,7 @@ internal sealed class SdkNativeSession : ISandboxNativeSession
     {
         if (!networkDisabled)
             throw new SandboxCapabilityUnavailableException("Only network-disabled sandbox containers are supported by the pinned SDK.");
-        var settings = new ContainerSettings(imageReference)
-        {
-            NetworkingMode = ContainerNetworkingMode.None,
-            InitProcess = new ProcessSettings
-            {
-                CommandLine = new List<string>(InitCommand),
-                OutputMode = ProcessOutputMode.Discard,
-                EnableStandardInput = false,
-                EnvironmentVariables = new Dictionary<string, string>(
-                    SandboxContainerEnvironment.ProxyFree, StringComparer.Ordinal)
-            },
-            EnableAutoRemove = false,
-            EnableGpu = false,
-            Privileged = false
-        };
-        return new SdkNativeContainer(session.CreateContainer(settings),capabilityContext);
+        return new SdkNativeContainer(session.CreateContainer(SdkSandboxContainerSettings.Build(imageReference, removePrivileges)),capabilityContext);
     }
 
     public ISandboxNativeContainer OpenContainer(string exactContainerId)

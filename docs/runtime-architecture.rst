@@ -138,10 +138,23 @@ requested IDs.
 
 Before each connected read, ``ConnectionService`` rechecks prerequisites and
 the exact connected session, then runs ``wslc info`` and the requested read.
-For the CLI route, ``RuntimePrerequisites`` runs ``wsl --version`` and never
-activates the SDK. PodWin leaves per-read revalidation uncached because it
-costs about 100 ms per read at median and keeps each read honest about the
-current runtime state.
+For the CLI route, ``RuntimePrerequisites`` checks the WSL version and never
+activates the SDK.
+
+A read (inventory, inspect, logs, volumes and networks) runs ``wsl --version`` only when
+PodWin has no supported answer for the installed WSL program. PodWin remembers a
+supported answer together with the path, file version, size, creation time and
+change time of ``%ProgramFiles%\WSL\wsl.exe``, and asks again when one of them
+differs. The WSL installer puts that file next to ``wslc.exe`` and always
+overwrites it, also on a downgrade (``REINSTALLMODE=AMUS`` in WSL's
+``package.wix.in``). ``System32\wsl.exe``, which PodWin starts, belongs to
+Windows, and the WSL installer doesn't touch it. PodWin never remembers a failure, an
+unknown or unsupported version, or a canceled check. Discovery and every change
+still run ``wsl --version``, and so do the reads right before a run, a copy or
+a shell.
+
+The session check is never remembered: ``wslc info`` runs before each read and
+costs about 50 ms at median.
 
 On x64 Windows 11 25H2, build 26200, real WSLc 3.0.5 qualification measured:
 
@@ -269,6 +282,11 @@ error, never an empty successful inventory.
 SDK-owner operations require the exact SDK 3.1.0 that PodWin is built with, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
 runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
+With installed runtime 3.1.0 or later, ``SdkSandboxContainerSettings`` drops ``ALL`` Linux
+capabilities of an agent or trial sandbox and adds none back. An older runtime can't, so the
+sandbox keeps the default ones. ``SandboxPrivileges`` makes the review say which of the two
+applies. If the review said that they are removed and the runtime that is read at creation
+can't do it, creation is refused before storage is allocated.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads, file copies and removals
 require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.

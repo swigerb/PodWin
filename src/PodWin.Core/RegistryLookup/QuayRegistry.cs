@@ -15,7 +15,7 @@ internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQu
 {
     private const int maximumDescriptionRunes = 200;
 
-    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true);
+    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true, CanReadDigest: true);
 
     public async Task<RegistryPage<RegistryRepositoryResult>> SearchAsync(string query, int page, CancellationToken cancellationToken)
     {
@@ -86,15 +86,31 @@ internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQu
             if (!found.IsManifestList || found.Result.Digest is not { } digest)
                 return found.Result;
 
-            var manifest = await scope.GetAsync(
-                new Uri($"https://quay.io/api/v1/repository/{repository}/manifest/{digest}"), "application/json").ConfigureAwait(false);
-            using var manifestDocument = RegistryJson.Parse(manifest.Body);
-            // The manifest list comes inside the response as a JSON string.
-            var data = RegistryJson.GetString(RegistryJson.Root(manifestDocument, JsonValueKind.Object), "manifest_data")
-                ?? throw RegistryJson.Malformed();
-            using var index = RegistryJson.Parse(Encoding.UTF8.GetBytes(data));
-            return found.Result with { Platforms = RegistryJson.IndexPlatforms(RegistryJson.Root(index, JsonValueKind.Object)) };
+            return found.Result with { Platforms = await ReadPlatformsAsync(scope, repository, digest).ConfigureAwait(false) };
         }, cancellationToken)).ConfigureAwait(false);
+    }
+
+    public async Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(
+        string repository, string digest, CancellationToken cancellationToken)
+    {
+        RegistryQuery.Repository(repository);
+        RegistryQuery.Digest(digest);
+        var platforms = await cache.GetOrAddAsync($"quay:digest:{repository}@{digest}", () => http.RunAsync(async scope =>
+            (await ReadPlatformsAsync(scope, repository, digest).ConfigureAwait(false)).ToArray(), cancellationToken)).ConfigureAwait(false);
+        return [.. platforms];
+    }
+
+    private static async Task<ImmutableArray<RegistryPlatform>> ReadPlatformsAsync(
+        RegistryRequestScope scope, string repository, string digest)
+    {
+        var manifest = await scope.GetAsync(
+            new Uri($"https://quay.io/api/v1/repository/{repository}/manifest/{digest}"), "application/json").ConfigureAwait(false);
+        using var manifestDocument = RegistryJson.Parse(manifest.Body);
+        // The manifest list comes inside the response as a JSON string.
+        var data = RegistryJson.GetString(RegistryJson.Root(manifestDocument, JsonValueKind.Object), "manifest_data")
+            ?? throw RegistryJson.Malformed();
+        using var index = RegistryJson.Parse(Encoding.UTF8.GetBytes(data));
+        return RegistryJson.IndexPlatforms(RegistryJson.Root(index, JsonValueKind.Object));
     }
 
     private static ImmutableArray<QuayTag> ReadTags(JsonElement root)

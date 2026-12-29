@@ -1658,7 +1658,7 @@ internal sealed partial class NativeSmokeRuntime(
         $$"""{"ID":"{{PickerAlpineImageId}}","Repository":"alpine","Tag":"latest","Size":"8 MB"}""";
 
     private static readonly string pickerAlpineInspectJson = $$$"""
-        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":[],"Parent":"",
+        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":["alpine@sha256:{{{new string('d', 64)}}}"],"Parent":"",
           "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
           "Architecture":"amd64","Os":"linux","Size":8388608,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
           "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":[],"Labels":{},

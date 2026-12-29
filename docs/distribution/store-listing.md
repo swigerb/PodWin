@@ -379,6 +379,12 @@ This document assigns no regional age rating.
   the tag name. Each host also receives the PC's IP address. PodWin sends no
   account, cookie or identifier of the user or the PC, and uses the fixed user
   agent `PodWin`.
+- PodWin also contacts these registries when the user selects Check in Check for
+  updates on the Images page, after the dialog named the registries and what they
+  receive. Docker Hub (`hub.docker.com`), Microsoft Artifact Registry and Quay.io
+  receive the names and tags of the images that came from them; the last two can
+  also receive the digest of such an image. PodWin never checks
+  by itself.
 - Registry requests use HTTPS to those five hosts only, refuse redirects, stop
   after 15 seconds and 4 MB, and are never repeated by PodWin on its own.
   Search text and results are neither logged nor saved; results stay in memory

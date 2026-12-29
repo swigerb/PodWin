@@ -487,7 +487,8 @@ public class NativeSandboxWiringTests
     {
         var text = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs");
         var runner = ReadRepoFile("src", "PodWin.Core", "SandboxCommandRunner.cs");
-        Assert.Contains("ContainerNetworkingMode.None", text);
+        Assert.Contains("ContainerNetworkingMode.None",
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxContainerSettings.cs"));
         Assert.Contains("ProcessOutputMode.Event", text);
         Assert.Contains("Signal.SIGKILL", text);
         Assert.DoesNotContain("process.Signal", text);
@@ -504,7 +505,7 @@ public class NativeSandboxWiringTests
     public void SandboxContainerSetsEveryWindowsProxyVariableToEmptyThroughItsInitProcess()
     {
         var text = System.Text.RegularExpressions.Regex.Replace(
-            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs"), @"\s+", " ");
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxContainerSettings.cs"), @"\s+", " ");
 
         Assert.Contains(
             "InitProcess = new ProcessSettings { CommandLine = new List<string>(InitCommand), " +
@@ -512,7 +513,9 @@ public class NativeSandboxWiringTests
             "EnvironmentVariables = new Dictionary<string, string>( " +
             "SandboxContainerEnvironment.ProxyFree, StringComparer.Ordinal) },",
             text);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"new ContainerSettings\("));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"ContainerSettings Build\("));
+        Assert.DoesNotContain("new ContainerSettings(",
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs"));
     }
 
     [Fact]
@@ -569,7 +572,7 @@ public class NativeSandboxWiringTests
         Assert.True(gateIndex >= 0 && gateIndex < sessionIndex,
             "Capability and channel preflight must precede Session allocation.");
         Assert.Contains("public void Preflight() => PreflightCore(preStorage: true);", text);
-        Assert.Contains("private void PreflightAfterStorage() => PreflightCore(preStorage: false);", text);
+        Assert.Contains("private string PreflightAfterStorage() => PreflightCore(preStorage: false);", text);
         Assert.Contains(
             "IsPreStorageRefusal = true",
             text);
@@ -616,12 +619,13 @@ public class NativeSandboxWiringTests
     public void PreStoragePassesThroughBothSandboxCapabilityGatesByMethodName()
     {
         var source = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs");
-        var core = Segment(source, "private void PreflightCore(bool preStorage)", "private static void ThrowUnavailable");
+        var core = Segment(source, "private string PreflightCore(bool preStorage)", "private static void ThrowUnavailable");
         var flatCore = System.Text.RegularExpressions.Regex.Replace(core, @"\s+", " ");
         Assert.Contains("PreflightCore(preStorage: true)", source);
         Assert.Contains("PreflightCore(preStorage: false)", source);
         Assert.Contains("RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead, preStorage);", flatCore);
         Assert.Contains("RuntimeCapabilities.EvaluateSandbox, preStorage);", flatCore);
+        Assert.Contains("privileges.Evaluate, preStorage);", flatCore);
         Assert.Contains("preStorage, postStorageChannelRefusal: true);", flatCore);
         Assert.DoesNotContain("EvaluateSandboxBeforeRuntimeRead, true);", flatCore);
         Assert.DoesNotContain("EvaluateSandbox, true);", flatCore);

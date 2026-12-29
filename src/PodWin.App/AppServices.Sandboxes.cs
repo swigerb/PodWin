@@ -26,7 +26,14 @@ internal static partial class AppServices
         // owner factory, so AcquireSandboxOwnerLease succeeds after a normal native session
         // starts. The sandbox factory checks capability before allocation.
         services.AddSingleton(provider => new SdkSandboxOwnerFactory(
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetRequiredService<SandboxPrivileges>()));
+        // The version that a review names is the one that was read for the current discovery. Nothing here reads the runtime.
+        services.AddSingleton(provider => new SandboxPrivileges(() =>
+        {
+            var main = provider.GetRequiredService<MainViewModel>();
+            return main.NativeRuntime.VersionFor(main.Environment, DistributionChannel);
+        }));
         services.AddSingleton<ISandboxOwnerScopeFactory>(provider => new SandboxOwnerScopeFactory(
             storagePaths.SandboxDirectory,
             storagePaths.PrivateStoreDirectory,
@@ -41,7 +48,8 @@ internal static partial class AppServices
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>())
         {
-            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>(),
+            Privileges = provider.GetRequiredService<SandboxPrivileges>()
         });
         services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
         services.AddSingleton(provider => new AgentSandboxConsent(
