@@ -48,6 +48,18 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
+    public async Task TheProposalSaysWhatHappensToTheLinuxPrivileges()
+    {
+        var h = Harness.Create(privileges: new SandboxPrivileges(() => "3.1.0"));
+        h.Vm.SelectedImage = Image(digest: digest);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Contains(new ConsentField("Linux privileges (capabilities)", "All removed"),
+            Assert.Single(h.Confirmation.Proposals).Confirmation.Fields);
+    }
+
+    [Fact]
     public async Task DifferentEqualConfirmedProposalIsRejectedBeforeDispatch()
     {
         var h = Harness.Create();
@@ -801,16 +813,16 @@ public sealed class HumanSandboxTrialViewModelTests
         foreach (var choice in proposal.Choices)
         {
             Assert.Same(proposal.Closes, choice.Closes);
-            Assert.Equal(9, choice.Confirmation.Fields.Length);
+            Assert.Equal(10, choice.Confirmation.Fields.Length);
             var last = choice.Confirmation.Fields[^1];
             Assert.Equal("Closes first", last.Label);
             Assert.Equal("Stopped sandbox abcdefab. Its storage stays on this PC. You can remove it under " +
                 "Agent Sandboxes > Retained sandbox data.", last.Value);
             Assert.False(last.Monospace);
-            // The eight fields before it are the ones of every review, in their places.
+            // The nine fields before it are the ones of every review, in their places.
             Assert.Equal(
                 HumanSandboxTrialText.Consent(LocalizationTests.English, choice.Config, choice.Argv).Fields.ToArray(),
-                choice.Confirmation.Fields.Take(8).ToArray());
+                choice.Confirmation.Fields.Take(9).ToArray());
         }
     }
 
@@ -1883,6 +1895,7 @@ public sealed class HumanSandboxTrialViewModelTests
             "Separate session|Network pull into a new sandbox session; the Images cache is not reused for this trial.|False",
             "Fixed command|cat /etc/os-release|True",
             "Workload network|Deny all|False",
+            "Linux privileges (capabilities)|Removed only with WSLc 3.1.0 or later. PodWin doesn't know the version on this PC yet.|False",
             "Sandbox lifetime|600 seconds|False",
             "Command timeout|60 seconds|False",
             "Command output limit|16,384 UTF-8 bytes|False",
@@ -1940,7 +1953,8 @@ public sealed class HumanSandboxTrialViewModelTests
         public required HumanSandboxTrialViewModel Vm { get; init; }
         public GatedListManager? Gate { get; init; }
 
-        public static Harness Create(HumanSandboxTrialMemory? memory = null, FakeManager? manager = null)
+        public static Harness Create(HumanSandboxTrialMemory? memory = null, FakeManager? manager = null,
+            SandboxPrivileges? privileges = null)
         {
             manager ??= new FakeManager();
             var session = new AgentSandboxSession();
@@ -1950,7 +1964,8 @@ public sealed class HumanSandboxTrialViewModelTests
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
                 manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
-                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, memory: memory);
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, memory: memory,
+                privileges: privileges);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
         }

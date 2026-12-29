@@ -8016,6 +8016,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Commande fixe</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Réseau de la charge de travail</value></data>
   <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="SandboxFieldPrivileges" xml:space="preserve"><value>Privilèges Linux (capabilities)</value><comment>A field of the review of an agent sandbox and of a sandbox trial. Capabilities is the Linux term.</comment></data>
+  <data name="SandboxValuePrivilegesRemoved" xml:space="preserve"><value>Tous retirés</value><comment>The value of SandboxFieldPrivileges.</comment></data>
+  <data name="SandboxValuePrivilegesKept" xml:space="preserve"><value>Non retirés. Cela nécessite WSLc 3.1.0 ou version ultérieure.</value><comment>The value of SandboxFieldPrivileges with an older WSLc.</comment></data>
+  <data name="SandboxValuePrivilegesUnknown" xml:space="preserve"><value>Retirés uniquement avec WSLc 3.1.0 ou version ultérieure. PodWin ne connaît pas encore la version sur ce PC.</value><comment>The value of SandboxFieldPrivileges before the WSLc version was read.</comment></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Durée de vie du bac à sable</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Délai d'expiration de la commande</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Limite de sortie de la commande</value></data>

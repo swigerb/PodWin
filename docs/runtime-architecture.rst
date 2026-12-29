@@ -282,6 +282,11 @@ error, never an empty successful inventory.
 SDK-owner operations require the exact SDK 3.1.0 that PodWin is built with, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
 runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
+With installed runtime 3.1.0 or later, ``SdkSandboxContainerSettings`` drops ``ALL`` Linux
+capabilities of an agent or trial sandbox and adds none back. An older runtime can't, so the
+sandbox keeps the default ones. ``SandboxPrivileges`` makes the review say which of the two
+applies. If the review said that they are removed and the runtime that is read at creation
+can't do it, creation is refused before storage is allocated.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads, file copies and removals
 require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.

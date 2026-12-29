@@ -3025,7 +3025,8 @@ public sealed class DocsContractTests
             "**WSLc 3.0.5 or later:** Every feature is available",
             "**WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read their containers, images, volumes and logs, and remove images and volumes.",
             "Your PodWin session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or later.",
-            "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.");
+            "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.",
+            "**WSLc 3.1.0 or later for fewer sandbox privileges:** With an older version, agent sandboxes and **Try in sandbox…** work,");
     }
 
     // The private session has one name in the guide, the troubleshooting page, the accessibility notes and the README.

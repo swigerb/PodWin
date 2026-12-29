@@ -238,7 +238,8 @@ public sealed class StoreReadinessTests
         var sessionFactory = SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
         var sandboxFactory = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\SdkSandboxOwner.cs");
         Assert.Contains(
-            "new SdkSandboxOwnerFactory(\n            provider.GetRequiredService<PodWinChannelCapabilities>())",
+            "new SdkSandboxOwnerFactory(\n            provider.GetRequiredService<PodWinChannelCapabilities>(),\n" +
+            "            provider.GetRequiredService<SandboxPrivileges>())",
             services.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Contains(

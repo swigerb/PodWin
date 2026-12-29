@@ -1354,10 +1354,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $closes = $review -and -not $script:released -and $script:fault -cne 'NoField'
                 switch ($Id) {
                     'IHumanSandboxTrialConfirmation' { if ($review) { return (New-Element $Id) } }
-                    'ConsentFieldLabel8' {
+                    'ConsentFieldLabel9' {
                         if ($closes) { return (New-Element $Id $(if ($script:fault -ceq 'WrongLabel') { 'Also closes' } else { 'Closes first' })) }
                     }
-                    'ConsentFieldValue8' {
+                    'ConsentFieldValue9' {
                         if ($closes) {
                             $short = if ($script:fault -ceq 'OtherIdAfterCancel' -and $script:reviews -gt 1) { '99999999' } else { '0123abcd' }
                             $format = $script:resources.HumanSandboxTrialValueClosesFirst

@@ -195,6 +195,9 @@ internal static partial class AppServices
         services.AddSandboxServices(storagePaths);
 #else
         services.AddSingleton<AgentSandboxSession>();
+        // The version of the fake runtime, never the one of the host, so that a review reads the same on every PC.
+        services.AddSingleton(_ => new SandboxPrivileges(static () => NativeSmokeRuntime.Instance.IsListing
+            ? NativeSmokeRuntime.ListingWslcVersion : NativeSmokeSdkPrerequisiteProbe.RuntimeVersion));
         services.AddSingleton<NativeSmokeSandboxServices>(provider => new NativeSmokeSandboxServices(
             provider.GetRequiredService<AgentSandboxSession>(),
             () => provider.GetRequiredService<AgentSandboxConsent>()));
@@ -236,7 +239,8 @@ internal static partial class AppServices
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>())
         {
-            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>(),
+            Privileges = provider.GetRequiredService<SandboxPrivileges>()
         });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());

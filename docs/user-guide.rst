@@ -989,6 +989,8 @@ Before anything is created, a consent dialog names:
 * the exact command, with output kept in memory only. It is one of five fixed, read-only
   commands, and the default is ``cat /etc/os-release``;
 * workload networking set to deny all;
+* the Linux privileges (capabilities) of the sandbox: all removed with WSLc 3.1.0 or later, and
+  not removed with an older version;
 * a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
 * a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
 
@@ -1797,6 +1799,12 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
 * Create, execute, and destroy requests each need a fresh confirmation in the UI for their
   exact request. A canceled dialog, a missing window, a canceled request, or a changed listener
   refuses the operation.
+* With WSLc 3.1.0 or later, PodWin removes every Linux capability from an agent sandbox and a
+  sandbox trial. An older WSLc can't do that, so there the sandbox keeps the default ones. The
+  review says which applies before you agree. Without them, root in the sandbox can't, for
+  example, change the owner of a file, open a file that its permissions deny, or switch to
+  another user, so some commands, such as a package installation, can fail. This makes a
+  sandbox tighter. It doesn't prove isolation.
 * Creation discloses automatic TTL and budget stopping. The create-sandbox consent dialog
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until
@@ -2035,6 +2043,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **WSLc 3.1.0 or later for fewer sandbox privileges:** With an older version, agent sandboxes and
+  **Try in sandbox…** work, but PodWin can't remove their Linux capabilities, and the review says so.
 * **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
   installed runtime. Without it, the other Run settings work, and the restart choices are off
   with the reason.

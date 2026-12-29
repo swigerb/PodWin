@@ -8015,6 +8015,10 @@ ID: {1}
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>固定コマンド</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>ワークロードのネットワーク</value></data>
   <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="SandboxFieldPrivileges" xml:space="preserve"><value>Linux の特権 (ケーパビリティ)</value><comment>A field of the review of an agent sandbox and of a sandbox trial. Capabilities is the Linux term.</comment></data>
+  <data name="SandboxValuePrivilegesRemoved" xml:space="preserve"><value>すべて削除</value><comment>The value of SandboxFieldPrivileges.</comment></data>
+  <data name="SandboxValuePrivilegesKept" xml:space="preserve"><value>削除されません。削除するには WSLc 3.1.0 以降が必要です。</value><comment>The value of SandboxFieldPrivileges with an older WSLc.</comment></data>
+  <data name="SandboxValuePrivilegesUnknown" xml:space="preserve"><value>WSLc 3.1.0 以降の場合にのみ削除されます。PodWin はこの PC のバージョンをまだ確認していません。</value><comment>The value of SandboxFieldPrivileges before the WSLc version was read.</comment></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>サンドボックスの有効期間</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>コマンドのタイムアウト</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>コマンド出力の上限</value></data>

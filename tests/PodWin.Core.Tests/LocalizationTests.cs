@@ -2436,6 +2436,7 @@ public sealed class LocalizationTests
                 new ConsentField("Container", "not created"),
                 new ConsentField("Image", "alpine:3.20", true),
                 new ConsentField("Resources", "1 CPUs · 512 MiB"),
+                new ConsentField("Linux privileges (capabilities)", "Removed only with WSLc 3.1.0 or later. PodWin doesn't know the version on this PC yet."),
                 new ConsentField("Allowed hosts", "None (deny-all)"),
                 new ConsentField("Timeouts", "300 seconds TTL · 30 seconds per command"),
                 new ConsentField("Output", "65536 bytes per command · 4 MB total"),
@@ -2577,7 +2578,9 @@ public sealed class LocalizationTests
         Assert.Equal(new ConsentContent(pseudo["AgentSandboxAuthorizeCreateTitle"],
             [
                 requester, idField, new ConsentField(pseudo["AgentSandboxFieldContainer"], pseudo["AgentSandboxContainerNotCreated"]),
-                .. limitFields,
+                .. limitFields[..2],
+                new ConsentField(pseudo["SandboxFieldPrivileges"], pseudo["SandboxValuePrivilegesUnknown"]),
+                .. limitFields[2..],
             ],
             P("AgentSandboxAuthorizeExplanation", P("AgentSandboxAuthorizeCreateNote", capability)),
             pseudo["AgentSandboxAuthorizeCreatePrimary"], cancel),
