@@ -24,7 +24,7 @@ jobs:
   measure:
     name: Performance (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     # In a release a failed measurement stays visible, but doesn't turn the whole run red: the release check needs a green run.
     continue-on-error: ${{ github.event_name == 'push' }}
     strategy:
@@ -53,28 +53,12 @@ jobs:
           dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `
             -o artifacts\ci\native-smoke
           if ($LASTEXITCODE -ne 0) { throw 'NativeSmoke publish failed.' }
-      - name: Publish the same app without native code (temporary, for the comparison in #403)
-        run: |
-          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `
-            -p:PublishReadyToRun=false -o artifacts\ci\native-smoke-jit
-          if ($LASTEXITCODE -ne 0) { throw 'NativeSmoke publish failed.' }
-          Get-Item artifacts\ci\native-smoke*\PodWin*.dll, artifacts\ci\native-smoke*\Microsoft.WinUI.dll | ForEach-Object { "$($_.Length) $($_.FullName)" }
       - name: Measure start, page change and refresh
         timeout-minutes: 20
         run: |
           .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
           .\tools\Measure-Performance.ps1 -Executable artifacts\ci\native-smoke\PodWin.exe `
             -Architecture ${{ matrix.architecture }} -OutputDirectory artifacts\ci\performance
-      - name: Compare both on this machine (temporary, for #403)
-        timeout-minutes: 20
-        run: |
-          foreach ($round in 1, 2) {
-            foreach ($kind in 'native-smoke-jit', 'native-smoke') {
-              "== round $round $kind"
-              .\tools\Measure-Performance.ps1 -Executable "artifacts\ci\$kind\PodWin.exe" `
-                -Architecture ${{ matrix.architecture }} -OutputDirectory "artifacts\ci\compare\$round-$kind"
-            }
-          }
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
