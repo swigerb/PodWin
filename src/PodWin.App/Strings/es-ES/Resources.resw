@@ -8135,6 +8135,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin perdió contacto con la operación. Revise Contenedores antes de intentar otra acción.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Id. de contenedor: {0}.</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Ver en Contenedores</value></data>
+  <data name="ContainerRunOutcomeFailedStep" xml:space="preserve"><value>Paso que falló: {0}.</value><comment>{0} is one of the LogStep texts, as in the log viewer.</comment></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Código de error: {0}.</value></data>
   <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>WSLc indicó: {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>El código de salida 0 significa que el comando terminó sin errores. Una imagen que inicia un shell se detiene enseguida, porque la ejecución no le da un terminal.</value></data>

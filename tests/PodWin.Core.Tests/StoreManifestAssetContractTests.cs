@@ -197,8 +197,9 @@ public sealed class StoreManifestAssetContractTests
         Assert.Equal("PodWin.McpServer.exe", (string?)extension.Attribute("Executable"));
         Assert.Equal("Windows.FullTrustApplication", (string?)extension.Attribute("EntryPoint"));
         Assert.Equal(
-            "podwin-mcp.exe",
-            (string?)Assert.Single(extension.Descendants(desktop + "ExecutionAlias")).Attribute("Alias"));
+            ["podwin-mcp.exe", "podwin.exe"],
+            extension.Descendants(desktop + "ExecutionAlias").Select(alias => (string?)alias.Attribute("Alias")));
+        Assert.Equal("podwin.exe", StoreMcpIdentity.CommandLineAlias);
     }
 
     // MakeAppx refuses a second windows.appExecutionAlias extension on one application ("error 80080204 ... must only be
@@ -208,8 +209,8 @@ public sealed class StoreManifestAssetContractTests
         Assert.Single(Manifest().Descendants(), element => (string?)element.Attribute("Category") == "windows.appExecutionAlias");
 
     [Fact]
-    public void ManifestDeclaresOneExecutionAliasInTotal() =>
-        Assert.Single(Manifest().Descendants(desktop + "ExecutionAlias"));
+    public void ManifestDeclaresTwoExecutionAliasesInTotal() =>
+        Assert.Equal(2, Manifest().Descendants(desktop + "ExecutionAlias").Count());
 
     [Fact]
     public void ManifestNamesNoSeparateShellBroker() =>

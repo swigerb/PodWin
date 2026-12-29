@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PodWin.Core.Tests" />
+    <!-- The MCP program references this library. Its MCP code can't compile against the view models that way. -->
+    <ProjectReference Include="..\PodWin.Presentation\PodWin.Presentation.csproj" PrivateAssets="compile" />
+  </ItemGroup>
+</Project>

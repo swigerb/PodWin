@@ -137,8 +137,9 @@ try {
     }
     $aliases = @($aliasExtension.SelectNodes(
         "*[local-name()='AppExecutionAlias']/*[local-name()='ExecutionAlias']"))
-    if ($aliases.Count -ne 1 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe') {
-        throw "Store MCP execution alias must be 'podwin-mcp.exe'."
+    if ($aliases.Count -ne 2 -or $aliases[0].GetAttribute('Alias') -cne 'podwin-mcp.exe' -or
+        $aliases[1].GetAttribute('Alias') -cne 'podwin.exe') {
+        throw "Store execution aliases must be 'podwin-mcp.exe' and 'podwin.exe'."
     }
     $null = Read-EntryBytes 'resources.pri'
     $appBytes = Read-EntryBytes 'PodWin.dll'
@@ -242,6 +243,20 @@ try {
     # The manifest task is only manageable from Settings when the feature that owns it shipped in the same package.
     if ([Text.Encoding]::UTF8.GetString((Read-EntryBytes 'PodWin.dll')) -notmatch 'LaunchAtSignInViewModel') {
         throw 'Store payload lacks the launch-at-sign-in feature that manages the manifest startup task.'
+    }
+
+    # The files that run at every start must carry native code for this package's processor (#403).
+    foreach ($name in 'PodWin.dll', 'PodWin.Core.dll', 'PodWin.Presentation.dll', 'Microsoft.WinUI.dll') {
+        $image = [Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new((Read-EntryBytes $name)))
+        try {
+            $native = $image.PEHeaders.CorHeader.ManagedNativeHeaderDirectory
+            $signature = if ($native.Size -ge 4) {
+                [Text.Encoding]::ASCII.GetString($image.GetSectionData($native.RelativeVirtualAddress).GetContent(0, 4))
+            }
+            if ($signature -cne "RTR`0") { throw "Startup file without ReadyToRun code in Store payload: $name" }
+            if ([int]$image.PEHeaders.CoffHeader.Machine -ne $machine) { throw "ReadyToRun code for another processor in Store payload: $name" }
+        }
+        finally { $image.Dispose() }
     }
     Write-Output "Unsigned Store payload passed: $Architecture ($Package)"
 }

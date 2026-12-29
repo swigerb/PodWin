@@ -1156,9 +1156,11 @@ A failed Run also says what is known about a container:
 When PodWin knows the container, **View in Containers** opens it in the list. When WSLc says why
 a Run failed, the result shows its own words after **WSLc said**, with the real folder paths and
 IDs. PodWin takes out environment values, arguments, credentials, your Windows user name and email
-addresses first. When PodWin can't name the cause, the result also shows WSLc's error code, if
-there is one. **View logs** closes the result and opens the log at the entry of this failure. A Run
-that PodWin stopped before it reached WSLc has no such entry, so the log then opens at its list.
+addresses first. The result also names the step that failed, such as **Create the container**, and
+shows WSLc's error code, if there is one. A Run that a policy of your organization blocks, or that
+needs an update of WSL or PodWin, says so without a code. **View logs** closes the result and opens
+the log at the entry of this failure. A Run that PodWin stopped before it reached WSLc has no such
+entry, so the log then opens at its list.
 
 Container logs
 --------------
@@ -2029,6 +2031,32 @@ discovers sessions, refreshes inventory, or starts a WSLc read. Before a success
 connection, it says **Not connected. Showing pages only. Connect to a WSLc session to search
 containers and images.** A failed or canceled read is reported as
 unavailable, not empty. Stale results stay searchable only as labeled last-known data.
+
+Command line
+------------
+
+PodWin comes with a small command line for a terminal, such as Windows Terminal or Command Prompt. It only
+reads. It starts no session, changes nothing, sends nothing, and works while PodWin is closed. Its text is in
+English.
+
+* ``podwin help`` shows all commands.
+* ``podwin version`` shows the version of PodWin.
+* ``podwin diagnostics list`` lists the log of PodWin, newest entry first. It shows 50 entries, and
+  ``--limit 200`` shows up to 200. Add ``--errors`` to see only errors.
+* ``podwin diagnostics latest`` shows the newest entry with all its details, such as what WSLc said. With
+  ``--errors``, it shows the newest error.
+
+This is the same log that the **Logs and diagnostics** button shows, with the same private parts taken out. It
+can name your folders, images and containers, so read it before you share it. Times are in UTC.
+
+For scripts, ``--json`` writes one JSON document. ``schemaVersion`` stays 1 as long as the fields keep their
+meaning. Results go to the standard output, and messages go to the standard error. The exit code is 0 when the
+command worked, also when the log is empty, 1 after an unexpected error, 2 when the command isn't valid, and 3
+when the log can't be read.
+
+If Windows says that it can't find ``podwin``, open **Windows Settings > Apps > Advanced app settings > App
+execution aliases**, turn on ``podwin.exe`` for PodWin, and open a new terminal. If another app has an alias with
+the same name, only one of the two can be on.
 
 Start at sign-in
 ----------------

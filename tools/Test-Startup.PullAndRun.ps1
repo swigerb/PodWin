@@ -497,7 +497,7 @@ function Assert-PullAndRunJourney {
     Start-PullAndRunToForm $caddy 'caddy-web'
     Open-PullAndRunRunReview 'caddy-web' 8081 80
     Invoke-Button 'PrimaryButton'
-    Assert-ContainerRunOutcome @{ Name = 'pull and run quick exit'; Id = $true; Link = $false; Texts = @('ContainerRunOutcomeExitedQuicklyTitle') }
+    Assert-ContainerRunOutcome @{ Name = 'pull and run quick exit'; Id = $true; Link = $false; ExitCode = 3; Texts = @('ContainerRunOutcomeExitedQuicklyTitle') }
     Assert-PullAndRunBanner 'Warning' (Get-ResourceValue 'StarterLaunchOutcomeExitedTitle') @((Get-ResourceValue 'StarterLaunchOutcomeExitedMessage').Split('{')[0].Trim(), $refreshed) 'quick exit'
     Assert-PullAndRunCounts 4 0 2 'The quick exit'
 
@@ -505,7 +505,7 @@ function Assert-PullAndRunJourney {
     Start-PullAndRunToForm $apache 'apache-web'
     Open-PullAndRunRunReview 'apache-web' 8081 80
     Invoke-Button 'PrimaryButton'
-    Assert-ContainerRunOutcome @{ Name = 'pull and run port conflict'; Id = $true; Link = $false
+    Assert-ContainerRunOutcome @{ Name = 'pull and run port conflict'; Id = $true; Link = $false; Step = 'Start'; Code = '0x80072740'
         Texts = @('ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage') }
     Assert-PullAndRunBanner 'Error' (Get-ResourceValue 'StarterLaunchOutcomeNotStartedTitle') @(
         (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedTitle'), (Get-ResourceValue 'ContainerRunOutcomeCreatedStartFailedMessage'),

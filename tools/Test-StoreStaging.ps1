@@ -20,6 +20,33 @@ try {
     function New-Staging([string]$Attempt = '1', [string]$Scope = 'bundle') {
         & "$PSScriptRoot\New-StoreStaging.ps1" -Parent $scratch -RunId 123 -RunAttempt $Attempt -Scope $Scope
     }
+    # The smallest file that reads as a compiled .NET assembly: headers, then one section with the .NET header,
+    # the ReadyToRun signature and the text.
+    function New-ReadyToRunImage([byte[]]$Machine, [string]$Text) {
+        $image = [byte[]]::new(1024)
+        function Set-Bytes([int]$Offset, [byte[]]$Value) { $Value.CopyTo($image, $Offset) }
+        function Set-Number([int]$Offset, [int]$Value) { Set-Bytes $Offset ([BitConverter]::GetBytes($Value)) }
+        Set-Bytes 0 @(0x4D, 0x5A)
+        Set-Number 0x3C 64
+        Set-Bytes 64 @(0x50, 0x45, 0, 0, $Machine[0], $Machine[1], 1, 0)
+        Set-Number 84 0x202200F0      # DLL, 64-bit, 240 bytes of optional header
+        Set-Bytes 88 @(0x0B, 0x02)
+        Set-Number 120 4096           # section alignment
+        Set-Number 124 512            # file alignment
+        Set-Number 144 8192           # image size
+        Set-Number 148 512            # header size
+        Set-Number 196 16             # data directories; the 15th is the .NET header
+        Set-Number 312 4096
+        Set-Number 316 72
+        Set-Bytes 328 ([Text.Encoding]::ASCII.GetBytes('.text'))
+        Set-Number 336 512; Set-Number 340 4096; Set-Number 344 512; Set-Number 348 512
+        Set-Number 512 72
+        Set-Number 520 4172; Set-Number 524 4   # .NET metadata: nothing reads it, but it must have a place
+        Set-Number 576 4168           # the ReadyToRun header follows the .NET header
+        Set-Number 580 4
+        Set-Bytes 584 ([Text.Encoding]::ASCII.GetBytes("RTR`0$Text"))
+        return ,$image
+    }
     function New-Package([string]$Path, [string]$Architecture, [int]$StartupTaskCount = 1, [int]$AliasExtensionCount = 1) {
         $zip = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
         try {
@@ -32,6 +59,7 @@ try {
         <uap3:Extension Category="windows.appExecutionAlias" Executable="PodWin.McpServer.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="podwin-mcp.exe" />
+            <desktop:ExecutionAlias Alias="podwin.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
 '@
@@ -120,7 +148,6 @@ try {
             $entries = @{
                 'AppxManifest.xml' = [Text.Encoding]::UTF8.GetBytes($manifest)
                 'resources.pri' = [byte[]]@(1)
-                'PodWin.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic Store payload: LaunchAtSignInViewModel')
                 'PodWin.deps.json' = [Text.Encoding]::UTF8.GetBytes('{ "targets": {}, "libraries": {} }')
                 'PodWin.runtimeconfig.json' = [Text.Encoding]::UTF8.GetBytes($appRuntimeConfig)
                 'PodWin.McpServer.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic MCP sidecar with ShellBrokerHost')
@@ -140,6 +167,9 @@ try {
             $machine = if ($Architecture -eq 'x64') { [byte[]]@(0x64, 0x86) } else { [byte[]]@(0x64, 0xAA) }
             $pe[68] = $machine[0]; $pe[69] = $machine[1]
             foreach ($name in 'PodWin.exe', 'PodWin.McpServer.exe', 'Microsoft.ui.xaml.dll', 'coreclr.dll') { $entries[$name] = $pe }
+            foreach ($name in 'PodWin.dll', 'PodWin.Core.dll', 'PodWin.Presentation.dll', 'Microsoft.WinUI.dll') {
+                $entries[$name] = New-ReadyToRunImage $machine 'Synthetic Store payload: LaunchAtSignInViewModel'
+            }
             foreach ($language in 'de-DE', 'en-US', 'es-ES', 'fr-FR', 'ja-JP') { $entries["$language/Microsoft.ui.xaml.dll.mui"] = [byte[]]@(1) }
             foreach ($entry in $entries.GetEnumerator()) {
                 $stream = $zip.CreateEntry($entry.Key).Open()

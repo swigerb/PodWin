@@ -991,11 +991,14 @@ public sealed class RetainedSandboxSelectionTests
     public void NoMcpToolCanReachTheStorageOperations()
     {
         var root = SourceTree.Root();
-        // The sidecar sees only the core contracts: no presentation, no app, no view model that could start a removal.
+        // The MCP code sees only the core contracts: no presentation, no app, no view model that could start a removal. The
+        // command line for people is the one other library, and it hides what it references itself.
         var references = System.Xml.Linq.XDocument
             .Load(Path.Combine(root, "src", "PodWin.McpServer", "PodWin.McpServer.csproj"))
             .Descendants("ProjectReference").Select(element => (string)element.Attribute("Include")!).ToArray();
-        Assert.Equal([@"..\PodWin.Core\PodWin.Core.csproj"], references);
+        Assert.Equal([@"..\PodWin.Core\PodWin.Core.csproj", @"..\PodWin.CommandLine\PodWin.CommandLine.csproj"], references);
+        Assert.DoesNotContain(
+            typeof(PodWin.McpServer.SandboxMcpTools).Assembly.GetReferencedAssemblies(), reference => reference.Name == "PodWin.Presentation");
         string[] forbidden =
         [
             "RetainedSandboxStorage", "StorageInsights", "StorageOperationGate", "SessionFolderSizeReader",

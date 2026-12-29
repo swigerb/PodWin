@@ -12,7 +12,7 @@ namespace PodWin.Core.Tests;
 public sealed class DiskCompactionContractTests
 {
     private const string compactorFile = @"src\PodWin.Core\Storage\VirtualDiskCompactor.cs";
-    private static readonly string[] projects = ["PodWin.Core", "PodWin.Presentation", "PodWin.App", "PodWin.Compose", "PodWin.McpServer"];
+    private static readonly string[] projects = ["PodWin.Core", "PodWin.Presentation", "PodWin.App", "PodWin.Compose", "PodWin.McpServer", "PodWin.CommandLine"];
 
     private static string[] SourceFiles(string project) =>
         [.. Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", project), "*.cs", SearchOption.AllDirectories)

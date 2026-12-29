@@ -50,11 +50,14 @@
                         EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask TaskId="PodWinStartup" Enabled="false" DisplayName="PodWin" />
         </uap5:Extension>
+        <!-- MakeAppx accepts one alias extension, so both names start the same console program: podwin-mcp.exe for an
+             AI coding tool, podwin.exe for a person in a terminal. -->
         <uap3:Extension Category="windows.appExecutionAlias"
                         Executable="PodWin.McpServer.exe"
                         EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="podwin-mcp.exe" />
+            <desktop:ExecutionAlias Alias="podwin.exe" />
           </uap3:AppExecutionAlias>
         </uap3:Extension>
       </Extensions>

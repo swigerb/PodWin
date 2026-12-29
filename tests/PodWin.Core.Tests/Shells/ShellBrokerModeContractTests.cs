@@ -21,8 +21,8 @@ public sealed class ShellBrokerModeContractTests
 
         Assert.Equal(ShellPrograms.BrokerImage, (string?)extension.Attribute("Executable"));
         Assert.Equal(
-            ShellPrograms.BrokerAlias,
-            (string?)Assert.Single(extension.Descendants(desktop + "ExecutionAlias")).Attribute("Alias"));
+            [ShellPrograms.BrokerAlias, StoreMcpIdentity.CommandLineAlias],
+            extension.Descendants(desktop + "ExecutionAlias").Select(alias => (string?)alias.Attribute("Alias")));
         Assert.Equal(StoreMcpIdentity.ExecutionAlias, ShellPrograms.BrokerAlias);
         Assert.Equal("PodWin.exe", ShellPrograms.AppImage);
     }
