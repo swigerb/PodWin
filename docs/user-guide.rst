@@ -149,6 +149,33 @@ screen and a notice says that nothing was changed.
 A PodWin session that was never created shows 0 bytes and says that no session is stored on
 this PC. A sandbox that is running is not retained data, so the card does not list it.
 
+Cleaning up what nothing uses
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Clean up…** in the **Session and inventory** card of the **Environment** page lists what nothing in the
+connected session uses, and removes only what you select. Nothing is selected at first, and
+opening the dialog changes nothing.
+
+* **Stopped containers:** Containers that ended or never started. Removing one deletes the files
+  that were written inside it. Its volumes stay. PodWin leaves out the containers of agent
+  sandboxes, which have their own page.
+* **Unused images:** Images that no container uses. A stopped container still uses its image, so
+  remove the container first and then open **Clean up…** again. An image with more than one name
+  can only be removed on the **Images** page.
+* **Unused volumes:** Volumes that no container uses. A volume holds data, such as the files of a
+  database, and removing it deletes the data for good. So there is no **Select all** for volumes.
+
+If PodWin can't read a list, or can't tell what is in use, the dialog says so and offers nothing
+from that list. The size of an image is what WSLc reports. Images share layers, so the sizes
+don't add up to the space that you get back.
+
+Choose **Review…** to see the exact name and the short ID of everything that you selected. **Cancel** is the
+default. **Remove** then removes the items one after the other: containers, images, volumes. PodWin
+checks each item again right before it removes it, skips one that is in use by then, never uses
+force, and never repeats a removal that failed. **Stop** ends the cleanup after the current item.
+At the end the dialog shows what happened to each item. The disk file of the session on this PC may
+not get smaller, but containers and images that you add later use the free space inside it.
+
 Compacting a disk
 ~~~~~~~~~~~~~~~~~
 
@@ -579,8 +606,8 @@ finite read.
   10 minutes. The last values stay on the screen until you read again. **Refresh** and
   **Interval** are off while live usage is on. **Details** says so too, and lists what ends live
   usage.
-* With large text or a small window, the dialog scrolls when the text above the table would leave
-  less than one whole row. **Watch session events** does the same.
+* With large text or a small window, the name and the values of the first container stay in view,
+  and you scroll to its charts and to **Details**. **Watch session events** scrolls in the same way.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. A screen reader reads the status line when live usage starts, pauses,
@@ -633,7 +660,8 @@ usual review. A pull doesn't change running containers: they keep the image that
 with, until you create them again.
 
 **Remove unused images…** removes only untagged images that no container uses, and first asks
-you with a list of them. To remove a tagged image, choose **Remove…** in its row menu. An image
+you with a list of them. To also clean up unused images that have a tag, together with containers
+and volumes, use **Clean up…** on the **Environment** page. To remove one tagged image, choose **Remove…** in its row menu. An image
 with several tags goes with all of them: WSLc does that only with ``--force``, and the
 confirmation says so and names each tag.
 
@@ -1682,7 +1710,7 @@ keyboard-accessible sections:
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
   and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
-  looks up images at a registry only when you ask it to and allowed that registry,
+  looks up images at a registry only when you ask it to, after it names that registry,
   as `What PodWin sends`_ explains.
   The file ``diagnostics.log`` has fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,

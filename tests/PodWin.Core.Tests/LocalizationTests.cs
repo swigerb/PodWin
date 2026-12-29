@@ -35,7 +35,7 @@ public sealed class LocalizationTests
             "LaunchAtSignInConsentBadge", "AboutAppName", "AboutVersionLine", "PodWinChannelStore",
             "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "ContainerRowDetails.Content",
             "ContainerResourceUsageContainerHeader.Text", "ContainersColumnContainer.Text", "ContainersColumnPorts.Text", "ContainerInspectorImageLabel.Text",
-            "ContainerInspectorPortsLabel.Text", "ContainersActionFieldContainer", "ContainerDetailsPropertyName", "ContainerDetailsPropertyImage",
+            "ContainerInspectorPortsLabel.Text", "ContainersActionFieldContainer", "ContainerDetailsPropertyName", "ContainerDetailsPropertyImage", "CleanupDetailImage",
             "ContainerDetailsPropertyPorts", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content", "ImagesColumnRepository.Text",
             "ImageTagTarget.PlaceholderText", "ImageDetailsOverviewTagsLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",

@@ -49,6 +49,8 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Func<Uri, CancellationToken, Task<PortLinkLaunchResult>> LaunchPortLinkAsync { get; init; } = null!;
     internal Func<ImageListItem?, XamlRoot?, Task> MutateImagesAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
+    // Clean up reads its own lists, so it only needs a connected session.
+    internal Func<XamlRoot?, Task> CleanUpAsync { get; init; } = null!;
     // Result banners use these. They read the operation's own session once, or nothing at all.
     internal Func<RuntimeSession, Task<InventoryRefresh>> RefreshResultAsync { get; init; } = null!;
     internal Func<RuntimeSession, Task> RefreshVolumesResultAsync { get; init; } = null!;

@@ -340,8 +340,8 @@ jobs:
         # -MinimumSize (about 91 s), -ImagePull -PseudoLocale (about 69 s), -Volumes -MinimumSize (about 118 s), -Volumes
         # -PseudoLocale (about 121 s), -ManagedPolicy (about 89 s), -ManagedPolicy -MinimumSize (about 90 s), -ContainerCopy
         # -Language fr-FR (about 120 s), -ImageTag -MinimumSize (about 34 s), -ImageTag -PseudoLocale (about 35 s), -ImageLoad
-        # -MinimumSize (about 49 s) and -ImageLoad -PseudoLocale (about 49 s). Together they add about 1,240 s. They run on
-        # hosted x64 after every push, at three text and contrast settings.
+        # -MinimumSize (about 49 s), -ImageLoad -PseudoLocale (about 49 s) and -Cleanup (about 16 s). Together they add
+        # about 1,260 s. They run on hosted x64 after every push, at three text and contrast settings.
         # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
         # steps or is named here as left out.
         shell: powershell

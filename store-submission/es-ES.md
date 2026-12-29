@@ -43,7 +43,7 @@ ESPACIOS AISLADOS PARA AGENTES DE PROGRAMACIÓN CON IA
 El aislamiento de estos espacios no se ha verificado de forma independiente.
 
 PRIVADA DE FORMA PREDETERMINADA
-PodWin no requiere cuenta, no envía telemetría y solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo. Solo consulta imágenes en un registro cuando usted lo pide y después de que lo permita.
+PodWin no requiere cuenta, no envía telemetría y solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo. Solo consulta imágenes en un registro cuando usted lo pide y antes indica qué registro es.
 
 Los registros de diagnóstico permanecen en su equipo y nunca incluyen la salida de los contenedores.
 

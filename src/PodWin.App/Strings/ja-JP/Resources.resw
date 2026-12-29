@@ -8743,4 +8743,52 @@ ID: {1}
   <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} が要求を拒否したか、レジストリで問題が発生しています。イメージが非公開であるか、削除された可能性もあります。しばらくしてからもう一度お試しください。</value></data>
   <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} が、PodWin で使用できない応答を返しました。しばらくしてからもう一度お試しください。</value></data>
   <data name="SessionNeedPullTitle" xml:space="preserve"><value>プルは利用できません</value></data>
+  <data name="EnvironmentCleanUp.Content" xml:space="preserve"><value>クリーンアップ…</value></data>
+  <data name="EnvironmentCleanUp.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップ… 使用されていないコンテナー、イメージ、ボリューム</value></data>
+  <data name="CleanupDialog.Title" xml:space="preserve"><value>クリーンアップ</value></data>
+  <data name="CleanupCancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="CleanupClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="CleanupStop" xml:space="preserve"><value>停止</value><comment>Button that ends the cleanup after the item that is removed now.</comment></data>
+  <data name="CleanupBack" xml:space="preserve"><value>戻る</value></data>
+  <data name="CleanupReview" xml:space="preserve"><value>内容を確認…</value></data>
+  <data name="CleanupRemove" xml:space="preserve"><value>{0} 個の項目を削除</value><comment>{0} is the number of items, two or more.</comment></data>
+  <data name="CleanupRemoveOne" xml:space="preserve"><value>1 個の項目を削除</value></data>
+  <data name="CleanupScroll.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップの内容</value></data>
+  <data name="CleanupProgress.AutomationProperties.Name" xml:space="preserve"><value>クリーンアップの進行状況</value></data>
+  <data name="CleanupReading" xml:space="preserve"><value>使用されていない項目を読み取っています…</value></data>
+  <data name="CleanupIntro" xml:space="preserve"><value>セッション {0} では、次の項目は使用されていません。削除する項目を選択してください。</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupContainers" xml:space="preserve"><value>停止しているコンテナー</value></data>
+  <data name="CleanupContainersNote" xml:space="preserve"><value>コンテナーを削除すると、その中に書き込まれたファイルも削除されます。ボリュームは残ります。</value></data>
+  <data name="CleanupContainersNone" xml:space="preserve"><value>停止しているコンテナーはありません。</value></data>
+  <data name="CleanupImages" xml:space="preserve"><value>使用されていないイメージ</value></data>
+  <data name="CleanupImagesNote" xml:space="preserve"><value>イメージはレイヤーを共有しているため、PodWin は空く容量を示すことができません。停止しているコンテナーもイメージを使用しているので、そのイメージは表示されません。</value></data>
+  <data name="CleanupImagesNone" xml:space="preserve"><value>使用されていないイメージはありません。</value></data>
+  <data name="CleanupVolumes" xml:space="preserve"><value>使用されていないボリューム</value></data>
+  <data name="CleanupVolumesWarning.Text" xml:space="preserve"><value>ボリュームには、データベースのファイルなどのデータが入っています。ボリュームを削除すると、そのデータは完全に失われます。</value></data>
+  <data name="CleanupVolumesNone" xml:space="preserve"><value>使用されていないボリュームはありません。</value></data>
+  <data name="CleanupListFailed" xml:space="preserve"><value>PodWin はこの一覧を読み取れなかったため、使用されていない項目があるかどうかを示せません。</value></data>
+  <data name="CleanupListUsageUnknown" xml:space="preserve"><value>PodWin はどの項目が使用中かを判断できなかったため、どの項目も表示しません。</value></data>
+  <data name="CleanupSelectAll.Content" xml:space="preserve"><value>すべて選択</value></data>
+  <data name="CleanupSelectAllName" xml:space="preserve"><value>すべて選択: {0}</value><comment>Accessible name of the Select all button of a list. {0} is the title of the list. Keep the visible label at the start.</comment></data>
+  <data name="CleanupNoName" xml:space="preserve"><value>名前のないイメージ ({0})</value><comment>{0} is the short ID of the image.</comment></data>
+  <data name="CleanupDetailImage" xml:space="preserve"><value>イメージ: {0}</value><comment>{0} is the image of a container.</comment></data>
+  <data name="CleanupDetailDriver" xml:space="preserve"><value>ドライバー: {0}</value><comment>{0} is the driver of a volume.</comment></data>
+  <data name="CleanupSize" xml:space="preserve"><value>サイズ: {0}</value><comment>{0} is a size such as 187 MB.</comment></data>
+  <data name="CleanupSizeUnknown" xml:space="preserve"><value>サイズ: 不明</value></data>
+  <data name="CleanupSeveralNames" xml:space="preserve"><value>このイメージには複数の名前があります。[イメージ] ページで削除してください。</value></data>
+  <data name="CleanupSelected" xml:space="preserve"><value>選択済み: {0}</value></data>
+  <data name="CleanupReviewText" xml:space="preserve"><value>PodWin はセッション {0} から次の項目だけを削除します。この操作は元に戻せません。</value><comment>{0} is the session name.</comment></data>
+  <data name="CleanupReviewNote.Text" xml:space="preserve"><value>PodWin は、削除の直前に各項目をもう一度確認します。その時点で使用中の項目はスキップし、強制的に削除することはありません。</value></data>
+  <data name="CleanupRemoving" xml:space="preserve"><value>{1} 個中 {0} 個目の項目を削除しています…</value><comment>{0} is the place of the item, {1} the number of items.</comment></data>
+  <data name="CleanupStopping" xml:space="preserve"><value>この項目の後に停止します…</value></data>
+  <data name="CleanupSummary" xml:space="preserve"><value>削除済み: {0}。削除されていません: {1}。不明: {2}。</value><comment>{0}, {1} and {2} are numbers of items.</comment></data>
+  <data name="CleanupOutcomeRemoved" xml:space="preserve"><value>削除しました</value></data>
+  <data name="CleanupOutcomeInUse" xml:space="preserve"><value>現在使用中のため、スキップしました。</value></data>
+  <data name="CleanupOutcomeAlreadyGone" xml:space="preserve"><value>既に存在しなかったため、スキップしました。</value></data>
+  <data name="CleanupOutcomeChanged" xml:space="preserve"><value>確認後に名前が変更されたため、スキップしました。</value></data>
+  <data name="CleanupOutcomeNotChecked" xml:space="preserve"><value>PodWin が直前に確認できなかったため、削除しませんでした。</value></data>
+  <data name="CleanupOutcomeFailed" xml:space="preserve"><value>WSLc が削除を拒否しました。理由はログに記録されています。</value></data>
+  <data name="CleanupOutcomeUnknown" xml:space="preserve"><value>PodWin は削除されたかどうかを確認できませんでした。一覧を確認してください。</value></data>
+  <data name="CleanupOutcomeNotAttempted" xml:space="preserve"><value>クリーンアップを停止したため、削除しませんでした。</value></data>
+  <data name="CleanupDiskNote.Text" xml:space="preserve"><value>この PC 上のセッションのディスク ファイルは小さくならない場合があります。後で追加するコンテナーやイメージは、その中の空き領域を使用します。</value></data>
 </root>

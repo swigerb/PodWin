@@ -27,6 +27,7 @@ internal sealed class DialogViewport
     private readonly FrameworkElement header;
     private readonly FrameworkElement? sectionBar;
     private readonly RowDefinition? sectionsRow;
+    private readonly bool hasDialogButtons;
     private readonly UISettings uiSettings = new();
 #if PODWIN_UI_SMOKE
     private FrameworkElement? statusOwner;
@@ -46,13 +47,15 @@ internal sealed class DialogViewport
         FrameworkElement body,
         FrameworkElement header,
         FrameworkElement? sectionBar,
-        RowDefinition? sectionsRow)
+        RowDefinition? sectionsRow,
+        bool hasDialogButtons = true)
     {
         this.dialog = dialog;
         this.body = body;
         this.header = header;
         this.sectionBar = sectionBar;
         this.sectionsRow = sectionsRow;
+        this.hasDialogButtons = hasDialogButtons;
         dialog.Opened += Dialog_Opened;
         dialog.Closed += Dialog_Closed;
     }
@@ -60,7 +63,8 @@ internal sealed class DialogViewport
     public void Fit(XamlRoot xamlRoot)
     {
         textScaleFactor = uiSettings.TextScaleFactor;
-        var (min, max) = DialogBodyLayout.Bounds(xamlRoot.Size.Height, textScaleFactor);
+        var (min, max) = DialogBodyLayout.Bounds(
+            xamlRoot.Size.Height, textScaleFactor, hasDialogButtons: hasDialogButtons);
         ApplyBounds(min, max);
     }
 
@@ -124,7 +128,7 @@ internal sealed class DialogViewport
 
     private void Clamp(double rootHeight)
     {
-        var (min, max) = DialogBodyLayout.Clamp(allowance, rootHeight, textScaleFactor);
+        var (min, max) = DialogBodyLayout.Clamp(allowance, rootHeight, textScaleFactor, hasDialogButtons);
         ApplyBounds(min, max);
     }
 
@@ -138,7 +142,7 @@ internal sealed class DialogViewport
             sectionsRow.Height = new GridLength(1, GridUnitType.Star);
         dialog.ClearValue(FrameworkElement.MaxHeightProperty);
         dialog.Resources.Remove("ContentDialogMaxHeight");
-        var total = max + DialogBodyLayout.ChromeAllowance(textScaleFactor);
+        var total = max + DialogBodyLayout.ChromeAllowance(textScaleFactor, hasDialogButtons);
         if (backgroundElement is not null)
             SetIfChanged(backgroundElement.MaxHeight, total, value => backgroundElement.MaxHeight = value);
 #if PODWIN_UI_SMOKE
