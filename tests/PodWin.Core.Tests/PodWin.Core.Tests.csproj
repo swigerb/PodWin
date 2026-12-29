@@ -55,6 +55,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PodWin.Core\PodWin.Core.csproj" />
     <ProjectReference Include="..\..\src\PodWin.McpServer\PodWin.McpServer.csproj" />
+    <ProjectReference Include="..\..\src\PodWin.CommandLine\PodWin.CommandLine.csproj" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpHost.cs" Link="AgentMcpHost.cs" />
     <Compile Include="..\..\src\PodWin.App\SdkImageTagOwner.cs" Link="SdkImageTagOwner.cs" />
     <Compile Include="..\..\src\PodWin.App\SdkOrdinaryContainerSettings.cs" Link="SdkOrdinaryContainerSettings.cs" />

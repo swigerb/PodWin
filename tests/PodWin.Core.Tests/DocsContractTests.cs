@@ -1618,9 +1618,10 @@ public sealed class DocsContractTests
         Assert.Contains("desktop (Win32) app", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("Microsoft's wslc command-line tool", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("WSLc SDK", runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("second full-trust program, PodWin.McpServer.exe (alias podwin-mcp.exe)",
+        Assert.Contains("second full-trust program, PodWin.McpServer.exe, has two aliases",
             runFullTrust, StringComparison.Ordinal);
-        Assert.Contains("The user's AI coding tool starts it", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("The user's AI coding tool starts podwin-mcp.exe", runFullTrust, StringComparison.Ordinal);
+        Assert.Contains("podwin.exe is a read-only command line", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("local named pipe", runFullTrust, StringComparison.Ordinal);
         Assert.Contains("refuses it if its Windows account or elevation differs", runFullTrust,
             StringComparison.Ordinal);
@@ -1950,7 +1951,7 @@ public sealed class DocsContractTests
         Assert.Contains("| Privacy policy URL | 26 | Exact field value |", summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Restricted capability justification (runFullTrust) | 471 | 500; one per declared restricted capability |",
+            "| Restricted capability justification (runFullTrust) | 497 | 500; one per declared restricted capability |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains(

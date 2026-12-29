@@ -54,6 +54,7 @@ Architecture and safe testing
 * ``src\PodWin.Core`` owns UI-independent models, runtime contracts and orchestration.
 * ``src\PodWin.Compose`` owns UI-independent parsing, planning and runner contracts.
 * ``src\PodWin.Presentation`` owns fake-testable view models and presentation services.
+* ``src\PodWin.CommandLine`` owns the read-only ``podwin`` command line.
 * ``src\PodWin.App`` owns WinUI presentation, consent and Windows integration.
   Keep new runtime logic out of code-behind; use MVVM and dependency injection.
 

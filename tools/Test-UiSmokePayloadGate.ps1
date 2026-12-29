@@ -173,7 +173,7 @@ try {
     }
     # Mutants build from a private copy so the caller's source, bin and obj output are never written.
 function Copy-MutationTree([string]$Destination) {
-    foreach ($project in 'PodWin.App', 'PodWin.Core', 'PodWin.McpServer', 'PodWin.Presentation') {
+    foreach ($project in 'PodWin.App', 'PodWin.CommandLine', 'PodWin.Core', 'PodWin.McpServer', 'PodWin.Presentation') {
         $from = Join-Path $repo "src\$project"
         $to = Join-Path $Destination "src\$project"
         $restoreOutput = Join-Path $from 'obj\project.assets.json'

@@ -19,6 +19,8 @@ internal static class StoreMcpIdentity
     internal const string PublisherId = "d0y5j9g26c5nc";
     internal const string PackageFamilyName = PackageName + "_" + PublisherId;
     internal const string ExecutionAlias = "podwin-mcp.exe";
+    /// <summary>The name of the same program for people in a terminal. MCP clients never get it.</summary>
+    internal const string CommandLineAlias = "podwin.exe";
 
     internal static string ExecutionAliasPath()
     {
