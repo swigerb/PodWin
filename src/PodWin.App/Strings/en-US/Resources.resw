@@ -3989,4 +3989,40 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="LogNextContainers" xml:space="preserve"><value>Check Containers before you try another action.</value></data>
   <data name="LogNextDisk" xml:space="preserve"><value>Check that your Windows drive has free space, then open Run again.</value></data>
   <data name="LogViewerEntry.AutomationProperties.Name" xml:space="preserve"><value>Details of the entry</value></data>
+  <data name="ImagesUpdatesOpenButton.Content" xml:space="preserve"><value>Check for updates…</value></data>
+  <data name="ImagesUpdatesOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Check for updates to images</value></data>
+  <data name="ImagesUpdatesOpenButton.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="ImageUpdatesDialog.Title" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="ImageUpdatesDialog.PrimaryButtonText" xml:space="preserve"><value>Check</value></data>
+  <data name="ImageUpdatesCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImageUpdatesClose" xml:space="preserve"><value>Close</value></data>
+  <data name="ImageUpdatesScroll.AutomationProperties.Name" xml:space="preserve"><value>Update check</value></data>
+  <data name="ImageUpdatesIntro.Text" xml:space="preserve"><value>PodWin asks these registries whether they offer a newer image under the same tag:</value></data>
+  <data name="ImageUpdatesRegistry" xml:space="preserve"><value>{0} ({1}): {2} images</value><comment>{0} is the registry, {1} its address, {2} the number of images, two or more.</comment></data>
+  <data name="ImageUpdatesRegistryOne" xml:space="preserve"><value>{0} ({1}): 1 image</value><comment>{0} is the registry, {1} its address.</comment></data>
+  <data name="ImageUpdatesSends.Text" xml:space="preserve"><value>Each registry receives the names, tags and digests of its images. Like any website, it also receives this PC's IP address. PodWin sends no account and no identifier. It downloads no image and changes nothing.</value></data>
+  <data name="ImageUpdatesSkipped" xml:space="preserve"><value>{0} images can't be checked. The results say why.</value></data>
+  <data name="ImageUpdatesSkippedOne" xml:space="preserve"><value>1 image can't be checked. The results say why.</value></data>
+  <data name="ImageUpdatesNobody.Text" xml:space="preserve"><value>None of these images comes from a registry that PodWin can ask. PodWin can ask Docker Hub, Microsoft Artifact Registry and Quay.io, unless your organization blocks them.</value></data>
+  <data name="ImageUpdatesProgress.AutomationProperties.Name" xml:space="preserve"><value>Progress of the check</value></data>
+  <data name="ImageUpdatesChecking" xml:space="preserve"><value>Checking images…</value></data>
+  <data name="ImageUpdatesSummary" xml:space="preserve"><value>Updates available: {0}. Up to date: {1}. Can't tell: {2}.</value><comment>{0}, {1} and {2} are numbers of images.</comment></data>
+  <data name="ImageUpdatesUpToDate" xml:space="preserve"><value>Up to date</value></data>
+  <data name="ImageUpdatesAvailable" xml:space="preserve"><value>Update available</value></data>
+  <data name="ImageUpdatesUnknown" xml:space="preserve"><value>Can't tell</value></data>
+  <data name="ImageUpdatesPull.Content" xml:space="preserve"><value>Pull…</value></data>
+  <data name="ImageUpdatesPullName" xml:space="preserve"><value>Pull… {0}</value><comment>Accessible name of the Pull button of a row. {0} is the image reference. Keep the visible label at the start.</comment></data>
+  <data name="ImageUpdatesPullNote.Text" xml:space="preserve"><value>PodWin asks before it pulls. A pull doesn't change running containers. They keep the image that they started with.</value></data>
+  <data name="ImageUpdatesReasonPlatformNotCompared" xml:space="preserve"><value>{0} changed this tag. PodWin can't tell whether the image for this processor type changed.</value></data>
+  <data name="ImageUpdatesReasonNoTag" xml:space="preserve"><value>This image has no tag to ask for.</value></data>
+  <data name="ImageUpdatesReasonLocalImage" xml:space="preserve"><value>This image was built, loaded or tagged on this PC, so there is nothing to compare it with.</value></data>
+  <data name="ImageUpdatesReasonUnknownRegistry" xml:space="preserve"><value>PodWin can't ask {0} about updates.</value></data>
+  <data name="ImageUpdatesReasonBlocked" xml:space="preserve"><value>Your organization blocks images from {0}.</value></data>
+  <data name="ImageUpdatesReasonNotRead" xml:space="preserve"><value>PodWin couldn't read this image. Refresh the list, then check again.</value></data>
+  <data name="ImageUpdatesReasonNoDigest" xml:space="preserve"><value>{0} didn't give a digest for this tag.</value></data>
+  <data name="ImageUpdatesReasonNoPlatform" xml:space="preserve"><value>{0} no longer offers this tag for the processor type of this image.</value></data>
+  <data name="ImageUpdatesReasonNotFound" xml:space="preserve"><value>{0} has no such public image or tag.</value></data>
+  <data name="ImageUpdatesReasonRefused" xml:space="preserve"><value>{0} refused the request, or it has a problem. The image may also be private or removed. Try again later.</value></data>
+  <data name="ImageUpdatesReasonFailed" xml:space="preserve"><value>{0} sent an answer that PodWin can't use. Try again later.</value></data>
+  <data name="SessionNeedPullTitle" xml:space="preserve"><value>Pull unavailable</value></data>
 </root>

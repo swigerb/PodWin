@@ -37,6 +37,14 @@ internal sealed class FakeRegistry(RegistryCapabilities capabilities) : IMcrRegi
         return (OnTag ?? throw new InvalidOperationException("The tag lookup was not scripted."))(repository, tag, cancellationToken);
     }
 
+    public Func<string, string, CancellationToken, Task<ImmutableArray<RegistryPlatform>>>? OnPlatforms { get; set; }
+
+    public Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken)
+    {
+        Calls.Add($"platforms:{repository}:{digest}");
+        return (OnPlatforms ?? throw new InvalidOperationException("The digest was not scripted."))(repository, digest, cancellationToken);
+    }
+
     public Task<DockerHubPullAllowance> GetPullAllowanceAsync(CancellationToken cancellationToken)
     {
         Calls.Add("allowance");

@@ -72,6 +72,11 @@ internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) 
         }, cancellationToken)).ConfigureAwait(false);
     }
 
+    // Only the registry of Docker Hub itself can read an earlier digest, and reading a manifest there uses up a pull.
+    public Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken) =>
+        Task.FromException<ImmutableArray<RegistryPlatform>>(
+            new NotSupportedException("Reading a digest from Docker Hub would use up a pull."));
+
     public Task<DockerHubPullAllowance> GetPullAllowanceAsync(CancellationToken cancellationToken) =>
         http.RunAsync(async scope =>
         {
@@ -125,7 +130,8 @@ internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) 
                     RegistryJson.GetString(image, "os"),
                     RegistryJson.GetString(image, "architecture"),
                     RegistryJson.GetString(image, "variant"),
-                    RegistryJson.GetSize(image, "size"));
+                    RegistryJson.GetSize(image, "size"),
+                    RegistryJson.Digest(RegistryJson.GetString(image, "digest")));
             }
         }
         var list = platforms.ToImmutable();

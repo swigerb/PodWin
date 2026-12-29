@@ -125,20 +125,22 @@ internal static class RegistryJson
                 throw Malformed();
             if (GetObject(entry, "platform") is not { } platform)
                 continue;
-            AddPlatform(platforms, GetString(platform, "os"), GetString(platform, "architecture"), GetString(platform, "variant"), null);
+            AddPlatform(platforms, GetString(platform, "os"), GetString(platform, "architecture"), GetString(platform, "variant"), null,
+                Digest(GetString(entry, "digest")));
         }
         return platforms.ToImmutable();
     }
 
     /// <summary>Adds an image unless its names are unknown or not well formed, or it is there already.</summary>
     public static void AddPlatform(
-        ImmutableArray<RegistryPlatform>.Builder platforms, string? os, string? architecture, string? variant, long? size)
+        ImmutableArray<RegistryPlatform>.Builder platforms, string? os, string? architecture, string? variant, long? size,
+        string? digest = null)
     {
         if (os is null or "unknown" || architecture is null or "unknown" ||
             !RegistryGrammar.IsPlatformName(os) || !RegistryGrammar.IsPlatformName(architecture) ||
             (variant is not null && !RegistryGrammar.IsPlatformName(variant)))
             return;
-        var platform = new RegistryPlatform(os, architecture, variant, size);
+        var platform = new RegistryPlatform(os, architecture, variant, size) { Digest = digest };
         if (!platforms.Any(existing => existing.Name == platform.Name))
             platforms.Add(platform);
     }

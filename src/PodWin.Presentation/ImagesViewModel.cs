@@ -59,6 +59,23 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
             picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
             trial: trialAvailable is null ? null : new ImagePickerTrial(TrialCandidates, trialAvailable));
 
+    /// <summary>
+    /// Whether Check for updates can open: the list is current, holds an image, and there are registries to ask. Nothing is asked here.
+    /// </summary>
+    public bool CanCheckForUpdates => CanRefresh && picker?.Registries is not null && UpdateCandidates().Length > 0;
+
+    /// <summary>
+    /// One opening of Check for updates, for every image of the list, whatever its search hides. It reads the policy of the PC and
+    /// sends nothing: a registry is asked only when the person chooses Check in the dialog.
+    /// </summary>
+    public ImageUpdatesViewModel CreateUpdateCheck(
+        Func<ImageSummary, CancellationToken, Task<ImageInspect>> inspect, bool canPull, TimeProvider? timeProvider = null) =>
+        picker?.Registries is not { } registries
+            ? throw new InvalidOperationException("The images page has no registries.")
+            : new(strings, UpdateCandidates(), registries(), picker.ReadPolicy(), inspect, canPull, timeProvider);
+
+    private ImageListItem[] UpdateCandidates() => CanUseRows && images is { } rows ? rows : [];
+
     // The images that the page itself starts a trial from, whatever its search hides: the list is current and the identity is full.
     private IReadOnlyList<ImageListItem> TrialCandidates() =>
         images is { } rows ? [.. rows.Where(row => CanUseIdentity(row.Image))] : [];
@@ -82,6 +99,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
+    [NotifyPropertyChangedFor(nameof(CanCheckForUpdates))]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
@@ -721,6 +739,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanPruneImages));
+        OnPropertyChanged(nameof(CanCheckForUpdates));
         OnPropertyChanged(nameof(PruneUnavailableReason));
     }
 

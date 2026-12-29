@@ -616,6 +616,22 @@ mean unused. **Usage unknown** is not zero. The **About image usage counts** but
 how usage is determined and keeps the qualifier available to keyboard and screen-reader
 users.
 
+**Check for updates…** tells whether the registries offer a newer image under the tags that you
+have. PodWin never checks by itself. The dialog first names the registries that it would ask and
+what they receive, and nothing is sent until you select **Check**. PodWin can ask Docker Hub,
+Microsoft Artifact Registry and Quay.io, and never a registry that your organization blocks. It
+compares digests, not dates or sizes, and gives one answer for each image:
+
+* **Update available:** The registry offers another image for the processor type of yours. Often
+  for Docker Hub, and sometimes for the others, PodWin can only tell that the tag changed, and says so.
+* **Up to date:** The registry still offers the image that you have.
+* **Can't tell:** The reason is below it, for example no network, a rate limit, a registry that
+  PodWin can't ask, or an image that was built or loaded on this PC. It never means up to date.
+
+PodWin reuses the answer of a registry for up to 5 minutes. **Pull…** beside an update opens the
+usual review. A pull doesn't change running containers: they keep the image that they started
+with, until you create them again.
+
 **Remove unused images…** removes only untagged images that no container uses, and first asks
 you with a list of them. To remove a tagged image, choose **Remove…** in its row menu. An image
 with several tags goes with all of them: WSLc does that only with ``--force``, and the
@@ -758,7 +774,7 @@ you come back, and no dialog opens over another page.
 What PodWin sends
 ~~~~~~~~~~~~~~~~~
 
-PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
+In the **Pull image…** dialog, PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
 Enter in that field, open a repository, apply a tag filter, look up a tag, or select **Show
 more**. It does so only after you allowed that registry. The first time, PodWin shows a notice
 instead of sending, and you choose **Allow and search** (or **Allow and look up**) or **Not
@@ -774,6 +790,12 @@ now**. **Not now** has the focus and sends nothing. The notice says what that re
   hands it only to ``registry-1.docker.io``.
 * Quay.io (``quay.io``) receives the text that you search for, the name of a repository
   when you open it, and the tag filter or tag name that you enter.
+
+**Check for updates…** on the Images page is the other place that contacts them. It doesn't use
+the permission above, and **Take back** doesn't turn it off: its dialog names the registries each
+time, and nothing is sent until you select **Check**. Each registry then receives the names and
+tags of the images that came from it. Microsoft Artifact Registry and Quay.io can also receive the
+digest that such an image was pulled with.
 
 Each of them also receives the IP address of your PC, as any website does. PodWin sends no
 account, no cookie and no identifier of you or your PC, and its requests name only the program,

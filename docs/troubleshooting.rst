@@ -202,7 +202,7 @@ Try again when that operation finishes.
 Pull image: finding an image
 ----------------------------
 
-**Safe starters**, **Recent**, and **Pinned** come from files on this PC. PodWin contacts
+**Safe starters**, **Recent**, and **Pinned** come from files on this PC. This dialog contacts
 Microsoft Artifact Registry, Docker Hub, or Quay.io only after you allow that registry and ask
 it to **Search** or **Look up**. **Type a reference** works whatever a registry answers.
 
@@ -230,6 +230,27 @@ it to **Search** or **Look up**. **Type a reference** works whatever a registry 
   **Take back** stays until the save works.
 * **PodWin asks before it contacts a registry again:** You took the permission back, started a
   new list, or reset PodWin. Choose **Allow** in the notice to continue.
+
+Images: checking for updates
+----------------------------
+
+**Check for updates…** asks a registry only after you select **Check**, and never repeats a check
+by itself.
+
+* **Can't tell, because the registry can't be reached or limits requests:** PodWin doesn't ask
+  that registry again in the same check, so its other images show the same reason. Check your
+  network, or wait for the time that the message gives, then check again.
+* **Can't tell, because the image was built, loaded or tagged on this PC:** WSLc has no digest
+  from a registry for it, so there is nothing to compare.
+* **Can't tell, because there is no such public image or tag:** The image may be private or was
+  removed. PodWin asks without an account.
+* **Can't tell, because the registry refused the request or has a problem:** Quay.io answers this
+  way for a private image and for one that was removed. A registry that is down, and a proxy that
+  changes the secure connection, give the same message.
+* **Update available, but not whether it changed for this processor type:** The registry reports
+  that the tag changed, which can also be a change for another processor type. PodWin can't look
+  closer for Docker Hub, and for the others when the earlier version can't be read. A pull may
+  then download little or nothing.
 
 Pull & run: when no container started
 -------------------------------------

@@ -108,6 +108,13 @@ internal sealed class NativeSmokeSearchRegistry(string registry, Action<string>?
             : NativeSmokeRegistries.Tag(tag, "linux/amd64", "linux/arm64");
     }
 
+    public async Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken)
+    {
+        NativeSmokeRegistries.Record(record, registry, "platforms", repository);
+        await NativeSmokeRegistries.BehaveAsync(repository, cancellationToken);
+        return [];
+    }
+
     private static ImmutableArray<string> TagsOf(string repository) => repository switch
     {
         "mssql/server" => [.. mssqlTags],
@@ -144,10 +151,16 @@ internal sealed class NativeSmokeDockerHub(Action<string>? record) : IDockerHubR
     {
         NativeSmokeRegistries.Record(record, "hub", "tag", repository, tag);
         await NativeSmokeRegistries.BehaveAsync(tag, cancellationToken);
+        // The one image that this PC has from Docker Hub. Its digest there is another one, so Check for updates finds an update.
+        if (repository == "library/alpine" && tag == "latest")
+            return NativeSmokeRegistries.Tag(tag, "linux/amd64", "linux/arm64");
         return tag == "alpine"
             ? NativeSmokeRegistries.Tag(tag, "linux/amd64", "linux/arm64")
             : throw new RegistryLookupException(RegistryFailure.NotFound);
     }
+
+    public Task<ImmutableArray<RegistryPlatform>> GetPlatformsAsync(string repository, string digest, CancellationToken cancellationToken) =>
+        Task.FromException<ImmutableArray<RegistryPlatform>>(new NotSupportedException());
 
     public Task<DockerHubPullAllowance> GetPullAllowanceAsync(CancellationToken cancellationToken)
     {

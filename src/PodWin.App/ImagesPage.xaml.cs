@@ -116,6 +116,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         isShown = false;
         pullFocus.Cancel();
         ViewModel.Pull.PropertyChanged -= Pull_PropertyChanged;
+        updatesFocus.Cancel();
         emptyStateReadFocus.Cancel();
         ViewModel.PropertyChanged -= Images_PropertyChanged;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
@@ -829,6 +830,58 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it
         // was disabled while the operation ran, so return focus explicitly.
         FocusRestorer.Return(pullFocus, ImagesPullOpenButton);
+    }
+
+    private readonly FocusRestoration updatesFocus = new();
+
+    // Check for updates… opens a dialog that names the registries first and asks them only after Check. Pull… in its results goes
+    // through the same review as every other pull, after the dialog has closed.
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanCheckForUpdates)
+            return;
+        var lifetime = pages.AppLifetimeToken;
+        updatesFocus.Cancel();
+        ImageUpdatesDialog? dialog = null;
+        try
+        {
+            var model = ViewModel.CreateUpdateCheck(pages.InspectImageAsync, ShowsImagePull);
+            var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
+                () => dialog = new ImageUpdatesDialog(model, pages.Strings) { RequestedTheme = ActualTheme },
+                prepare: null, lifetime, kind: ContentDialogPresentationKind.Consent);
+            if (shown && dialog?.PullRequested is { } image && await PullUpdateAsync(image))
+                return;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            // The app is closing; there is nothing left to return focus to.
+            return;
+        }
+        FocusRestorer.Return(updatesFocus, ImagesUpdatesOpenButton);
+    }
+
+    // True when the person went to the session controls instead, which moves the focus itself.
+    private async Task<bool> PullUpdateAsync(ImageListItem image)
+    {
+        if (SessionSwitch.Need != SessionNeed.None)
+            return await ExplainSessionNeedAsync("SessionNeedPullTitle");
+        if (!ViewModel.Pull.IsIdle)
+            return false;
+        ViewModel.Pull.AllTags = false;
+        ViewModel.Pull.Reference = image.Reference;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(200);
+        timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
+        timer.Start();
+        try
+        {
+            await pages.PullImageAsync();
+        }
+        finally
+        {
+            timer.Stop();
+        }
+        return false;
     }
 
     private bool isShown;
