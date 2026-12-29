@@ -265,13 +265,24 @@ function Wait-FirstRowTexts([string] $ListId, [string] $Description) {
     } $Description
 }
 
+# A scroll request returns before the list has moved, and a resize of the window can still undo it. So it is repeated until
+# the scrolling area says three times in a row that it is at its top.
 function Set-ScrolledToTop([string] $Id) {
-    $viewer = Wait-ForUi { By-Id $Id } "the scrolling area $Id"
-    $scroll = $null
-    if ($viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
-        $scroll.Current.VerticallyScrollable) {
-        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
-    }
+    $top = @{ Count = 0 }
+    $null = Wait-ForUi {
+        $viewer = By-Id $Id
+        $scroll = $null
+        if (-not $viewer -or
+            -not $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll)) { return }
+        if (-not $scroll.Current.VerticallyScrollable -or $scroll.Current.VerticalScrollPercent -le 0) {
+            $top.Count++
+        } else {
+            $top.Count = 0
+            $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        }
+        Start-Sleep -Milliseconds 200
+        $top.Count -ge 3
+    } "the scrolling area $Id at its top"
 }
 
 # What a person sees at the smallest window with nothing scrolled: the name and the values of the first row, whole. Earlier
