@@ -102,7 +102,7 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and reads your containers only when you ask, or while you keep live usage on. It looks up images at a registry only when you ask, and only after you allow it.
+PodWin has no account, sends no telemetry, and reads your containers only when you ask, or while you keep live usage on. It looks up images at a registry only when you ask, and names the registry first.
 
 Its diagnostic logs stay on your PC and never contain container output.
 
@@ -120,7 +120,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2869. **Limit:** 10,000 characters.
+**Character count:** 2870. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -455,7 +455,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2869 | 10,000 |
+| Description | 2870 | 10,000 |
 | Product features | 20 entries; 908 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 1102 | 1,500 characters |

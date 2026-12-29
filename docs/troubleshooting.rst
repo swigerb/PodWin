@@ -231,6 +231,26 @@ it to **Search** or **Look up**. **Type a reference** works whatever a registry 
 * **PodWin asks before it contacts a registry again:** You took the permission back, started a
   new list, or reset PodWin. Choose **Allow** in the notice to continue.
 
+Clean up: an item wasn't removed
+--------------------------------
+
+**Clean up…** shows a result for each item. PodWin never repeats a removal by itself.
+
+* **Skipped, because it is in use now:** A container started, or a container uses the image or
+  volume, since you opened the dialog. Nothing was changed.
+* **Skipped, because its name changed after the review:** The name now belongs to something else, or
+  the item got another name. Open **Clean up…** again to review what is there now.
+* **Skipped, because it was already gone:** Something else removed it since you opened the dialog.
+* **Not removed, because PodWin couldn't check it right before:** PodWin couldn't read the list again,
+  or couldn't tell whether something uses the item. Nothing was changed. Open **Clean up…** again.
+* **WSLc refused to remove it:** Choose **Logs and diagnostics** at the lower right of the
+  window to read the reason that WSLc gave.
+* **PodWin couldn't confirm whether it was removed:** The removal didn't report its end. Check the
+  page of the item before you try again.
+* **PodWin couldn't read this list, or couldn't tell which items are in use:** PodWin offers nothing
+  from that list, because it can't be sure that nothing uses it. Close the dialog, choose
+  **Refresh** on the page of that list, then open **Clean up…** again.
+
 Images: checking for updates
 ----------------------------
 

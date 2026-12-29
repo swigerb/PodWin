@@ -95,7 +95,7 @@ function Assert-Checkout([string]$Commit) {
     }
     # NativeSmoke requires unpackaged test binaries. Pin the entire validation workflow,
     # not just its Store commands, so changes to jobs or artifact boundaries need review.
-    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne 'a0e6e0b60e7e34756455877ace1f9da6cd13df4775243b01f291541eaec6c318') {
+    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne '1f36515289033cee8f8867d32b28b5d84d8330c7adc9b50046c23b9a979b1d1e') {
         throw 'STOP: build-and-test.yml changed. Review native smoke and Store artifact isolation before tagging.'
     }
 }
