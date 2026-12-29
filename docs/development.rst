@@ -885,6 +885,22 @@ from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
 not instruct users to bypass SmartScreen for a production release.
 
+Dependency updates
+~~~~~~~~~~~~~~~~~~
+
+``.github/dependabot.yml`` lets Dependabot propose NuGet, .NET SDK and GitHub Actions updates
+every Monday, as pull requests into ``dev``. GitHub reads the file from ``main``, so a change of
+it works only after the next promotion. The checks and the review are those of any other pull
+request. An update that needs more than a new number, such as a new WSLc SDK, a new Windows App
+SDK or regenerated third-party notices, fails its checks until somebody adds the rest.
+
+Dependabot security updates ignore ``target-branch`` and always open against ``main``. Don't merge
+one there: make the same update on ``dev`` and promote it. Dependabot closes its pull request when
+``main`` has the fixed version.
+
+Dependabot authors its own commits, so write the squash message of a promotion by hand, without a
+Dependabot co-author trailer.
+
 Architecture
 ------------
 
