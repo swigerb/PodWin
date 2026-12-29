@@ -23,6 +23,9 @@ CONTAINER AUSFÜHREN UND VERWALTEN
 • Container starten, beenden, neu starten und löschen sowie ihre Webseiten im Browser öffnen
 • Dateien zwischen Windows und einem Container kopieren
 • Netzwerke und Volumes erstellen und Container mit einem Netzwerk verbinden
+• Die Einstellungen aus einem docker run-Befehl ausfüllen
+• Prüfen, ob eine Registry eine neuere Version Ihrer Images anbietet
+• Container, Images und Volumes entfernen, die nicht mehr verwendet werden
 • Ein gespeichertes Image aus einer Archivdatei laden (.tar oder .tar.gz)
 • Ein Image in einer Sandbox ohne Netzwerk testen
 
@@ -89,17 +92,17 @@ Integriertes Benutzerhandbuch, auch offline (auf Englisch)
 ## What's new
 
 ```text
-PodWin 2.0.2 sagt Ihnen, warum etwas fehlgeschlagen ist und was Sie als Nächstes tun können.
+PodWin 2.1.0 startet schneller, hat ein kleineres Paket und sagt Ihnen, warum etwas fehlgeschlagen ist.
 
-• Wenn das Ausführen eines Containers fehlschlägt, zeigt PodWin den Schritt, den Grund, sofern bekannt, und die Originalmeldung von WSLc. PodWin prüft auch, ob ein Container zurückgeblieben ist.
-• Öffnen Sie das neue Protokoll über eine Schaltfläche am unteren Fensterrand. Sie können es durchsuchen und filtern sowie Einträge kopieren oder exportieren. Das Protokoll bleibt auf Ihrem PC, und PodWin entfernt Geheimnisse und persönliche Angaben, die es erkennt.
-• Das Formular zum Ausführen weist darauf hin, wenn ein Starter-Image sofort beendet würde, und zeigt ein Beispiel, mit dem es weiterläuft.
-• Beim Suchen und Abrufen von Images steht klarer da, was passiert ist, zum Beispiel wenn Sie offline sind.
-• Die Formulare für Netzwerke und Volumes zeigen jeden Fehler einmal, neben dem Feld, und führen Sie zu diesem Feld.
-• Wenn Sie einen Container von seinem letzten Netzwerk trennen, steht die Warnung jetzt an erster Stelle.
-• Die Containerdetails zeigen einen Exitcode nur, wenn der Container beendet ist.
-• Starter-Images, Schalter und CPU-Werte folgen Ihrer Sprache und Ihrem Zahlenformat.
-• Bei 200 % Textgröße sind mehr Meldungen und Listen vollständig zu sehen, und Live-Nutzung und Ereignisse behalten Platz für ihre Daten.
+• Wenn das Ausführen eines Containers fehlschlägt, zeigt PodWin den Schritt, die Originalmeldung von WSLc und den Fehlercode. PodWin prüft auch, ob ein Container zurückgeblieben ist.
+• Öffnen Sie das neue Protokoll über eine Schaltfläche am unteren Fensterrand. Sie können es durchsuchen, filtern, kopieren und exportieren. Es bleibt auf Ihrem PC, und PodWin entfernt Geheimnisse und persönliche Angaben, die es erkennt.
+• „Nach Updates suchen“ zeigt, ob eine Registry eine neuere Version Ihrer Images anbietet. PodWin nennt die Registry vorher.
+• „Bereinigen“ entfernt die beendeten Container, nicht verwendeten Images und nicht verwendeten Volumes, die Sie auswählen.
+• Fügen Sie einen docker run-Befehl ein, und PodWin füllt das Formular zum Ausführen aus. Vor Ihrer Bestätigung wird nichts ausgeführt.
+• Der neue Befehl podwin zeigt die Version und das Protokoll in einem Terminal.
+• Windows verschlüsselt jetzt die verborgenen Werte, die Sie in einer Voreinstellung speichern.
+• Ab WSL 3.1.0 laufen Sandboxes ohne Linux-Berechtigungen.
+• Die Formulare für Netzwerke und Volumes zeigen jeden Fehler neben seinem Feld, und bei 200 % Textgröße sind mehr Texte vollständig zu sehen.
 ```
 
 ## Previous release notes (2.0.1)

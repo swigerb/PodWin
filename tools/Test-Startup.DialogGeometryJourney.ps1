@@ -789,8 +789,11 @@ function Assert-DialogGeometryJourney {
         if ($inspectorName.Current.Name -ne 'smoke-web') {
             throw "The ContainerInspectorName did not show smoke-web; found '$($inspectorName.Current.Name)'."
         }
-        $inspectorPane = By-Id 'ContainerSelectionViewport'
-        if (-not $inspectorPane) { throw 'ContainerSelectionViewport is required for the selected container inspector.' }
+        # The pane has no bounds until its first layout pass after the selection.
+        $inspectorPane = Wait-ForUi {
+            $element = By-Id 'ContainerSelectionViewport'
+            if ($element -and -not $element.Current.BoundingRectangle.IsEmpty) { $element }
+        } 'the laid out ContainerSelectionViewport of the selected container inspector'
         $paneRect = $inspectorPane.Current.BoundingRectangle
         foreach ($actionId in 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerClearSelection') {
             $action = Wait-ForUi { By-Id $actionId } "the $actionId inspector action"

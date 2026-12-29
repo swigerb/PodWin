@@ -1164,7 +1164,7 @@ itself. Each problem is written beside its field, and the first one is also writ
   Windows encrypts them for your account on this PC. This protects them from other accounts
   and in a copy of the file on another PC, but not from programs that run under your account.
   If Windows can't decrypt a saved value, PodWin fills in the rest, names that value and asks
-  you to enter it again. PodWin 2.0.2 and earlier wrote these values as plain text. PodWin
+  you to enter it again. Versions before PodWin 2.1.0 wrote these values as plain text. PodWin
   still reads such a file and encrypts the values the next time you change any preset.
   Those older versions can't use the new file and leave it alone. If PodWin can't use the
   presets file, it keeps the file as it is and says so. **Start a new list** moves it aside.

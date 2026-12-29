@@ -23,6 +23,9 @@ RUN AND MANAGE CONTAINERS
 • Start, stop, restart, and delete containers, and open their web pages in your browser
 • Copy files between Windows and a container
 • Create networks and volumes, and connect containers to a network
+• Fill in the run settings from a docker run command
+• Check whether a registry offers a newer version of your images
+• Clean up containers, images, and volumes that nothing uses
 • Load a saved image from an archive file (.tar or .tar.gz)
 • Try an image in a sandbox with networking off
 
@@ -89,17 +92,17 @@ Built-in User Guide that works offline
 ## What's new
 
 ```text
-PodWin 2.0.2 tells you why something failed and what you can do next.
+PodWin 2.1.0 starts faster, has a smaller package, and tells you why something failed.
 
-• When a Run fails, PodWin shows the step, the reason if it is known, and WSLc's own message. It also checks whether a container was left behind.
-• Open the new log with a button at the bottom of the window. Search it, filter it, and copy or export entries. The log stays on your PC, and PodWin takes out secrets and personal details that it recognizes.
-• The Run form tells you when a starter image would stop at once, and shows an example that keeps it running.
-• Searching and pulling images say more clearly what happened, for example when you are offline.
-• The forms for networks and volumes show each error once, beside its field, and take you to that field.
-• When you disconnect a container from its last network, the warning now comes first.
-• Container details show an exit code only when the container has ended.
-• Starter images, switches and CPU values follow the language and the number format you use.
-• At 200% text size, more messages and lists are shown whole, and live usage and events keep room for their data.
+• When a Run fails, PodWin shows the step, WSLc's own message and its error code. It also checks whether a container was left behind.
+• Open the new log with a button at the bottom of the window. Search, filter, copy or export it. The log stays on your PC, and PodWin takes out secrets and personal details that it recognizes.
+• Check for updates tells you whether a registry offers a newer version of your images. PodWin names the registry first.
+• Clean up removes the stopped containers, unused images and unused volumes that you select.
+• Paste a docker run command, and PodWin fills in the Run form. Nothing runs until you confirm.
+• The new podwin command shows the version and the log in a terminal.
+• Windows now encrypts the hidden values that you save in a preset.
+• With WSL 3.1.0 or later, sandboxes run without Linux privileges.
+• The forms for networks and volumes show each error beside its field, and more texts are shown whole at 200% text size.
 ```
 
 ## Previous release notes (2.0.1)

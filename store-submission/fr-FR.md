@@ -23,6 +23,9 @@ EXÉCUTER ET GÉRER DES CONTENEURS
 • Démarrer, arrêter, redémarrer et supprimer des conteneurs, et ouvrir leurs pages web dans le navigateur
 • Copier des fichiers entre Windows et un conteneur
 • Créer des réseaux et des volumes, et connecter des conteneurs à un réseau
+• Remplir les paramètres à partir d’une commande docker run
+• Vérifier si un registre propose une version plus récente de vos images
+• Supprimer les conteneurs, les images et les volumes qui ne servent plus
 • Charger une image enregistrée depuis une archive (.tar ou .tar.gz)
 • Essayer une image dans un bac à sable sans réseau
 
@@ -89,17 +92,17 @@ Guide de l’utilisateur intégré, utilisable hors connexion (en anglais)
 ## What's new
 
 ```text
-PodWin 2.0.2 vous dit pourquoi une opération a échoué et ce que vous pouvez faire ensuite.
+PodWin 2.1.0 démarre plus vite, a un paquet plus petit et vous dit pourquoi une opération a échoué.
 
-• Lorsque l’exécution d’un conteneur échoue, PodWin affiche l’étape, la raison si elle est connue et le message d’origine de WSLc. Il vérifie aussi si un conteneur est resté.
-• Ouvrez le nouveau journal avec un bouton en bas de la fenêtre. Vous pouvez y effectuer des recherches, le filtrer, et copier ou exporter des entrées. Le journal reste sur votre PC, et PodWin en retire les secrets et les données personnelles qu’il reconnaît.
-• Le formulaire d’exécution vous prévient lorsqu’une image de départ s’arrêterait aussitôt, et montre un exemple qui la garde en cours d’exécution.
-• La recherche et l’extraction d’images indiquent plus clairement ce qui s’est passé, par exemple lorsque vous êtes hors connexion.
-• Les formulaires des réseaux et des volumes affichent chaque erreur une seule fois, à côté de son champ, et vous mènent à ce champ.
-• Lorsque vous déconnectez un conteneur de son dernier réseau, l’avertissement apparaît désormais en premier.
-• Les détails d’un conteneur affichent un code de sortie seulement lorsque le conteneur s’est arrêté.
-• Les images de départ, les commutateurs et les valeurs du processeur suivent votre langue et votre format de nombres.
-• Avec une taille de texte de 200 %, davantage de messages et de listes s’affichent en entier, et l’utilisation en temps réel et les événements gardent de la place pour leurs données.
+• Lorsque l’exécution d’un conteneur échoue, PodWin affiche l’étape, le message d’origine de WSLc et son code d’erreur. Il vérifie aussi si un conteneur est resté.
+• Ouvrez le nouveau journal avec un bouton en bas de la fenêtre. Vous pouvez y faire des recherches, le filtrer, le copier et l’exporter. Il reste sur votre PC, et PodWin en retire les secrets et les données personnelles qu’il reconnaît.
+• « Rechercher des mises à jour » indique si un registre propose une version plus récente de vos images. PodWin nomme d’abord le registre.
+• « Nettoyer » supprime les conteneurs arrêtés, les images inutilisées et les volumes inutilisés que vous sélectionnez.
+• Collez une commande docker run, et PodWin remplit le formulaire d’exécution. Rien n’est exécuté avant votre confirmation.
+• La nouvelle commande podwin affiche la version et le journal dans un terminal.
+• Windows chiffre désormais les valeurs masquées que vous enregistrez dans un préréglage.
+• Avec WSL 3.1.0 ou une version ultérieure, les bacs à sable s’exécutent sans privilèges Linux.
+• Les formulaires des réseaux et des volumes affichent chaque erreur à côté de son champ, et davantage de textes s’affichent en entier avec une taille de texte de 200 %.
 ```
 
 ## Previous release notes (2.0.1)
