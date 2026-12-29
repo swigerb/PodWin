@@ -117,7 +117,8 @@ A Run with no arguments, no values and no working directory sends no first proce
 The SDK's ``Container.InitProcess`` throws for a container that was made without one
 (``Container.cpp``), so PodWin never asks it for the exit code of such a container. When
 that container exits within the observation window, which an image without a command does at
-once, the result says that it exited, without a code, and not that its state is unknown. A
+once, PodWin reads the code from the container's inspect after it has read the list. If that
+read fails, the result says that it exited, without a code, and not that its state is unknown. A
 container that the command line route created is opened with a first process, and its exit
 code is read as before.
 

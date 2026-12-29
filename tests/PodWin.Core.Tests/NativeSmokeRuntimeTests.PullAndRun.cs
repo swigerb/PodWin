@@ -227,7 +227,7 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         { "docker.io/library/nginx:alpine", OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, 1, null },
         { "docker.io/library/postgres:17-alpine", OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, 1, null },
-        { "docker.io/library/caddy:alpine", OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, 1, 3 },
+        { "docker.io/library/caddy:alpine", OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, 1, null },
         { "docker.io/library/httpd:alpine", OrdinaryContainerRunOutcome.CreatedStartFailed, OrdinaryContainerRunFailure.PortConflict, 1, null },
         { "docker.io/library/memcached:alpine", OrdinaryContainerRunOutcome.ImageChanged, OrdinaryContainerRunFailure.ImageChanged, 0, null }
     };

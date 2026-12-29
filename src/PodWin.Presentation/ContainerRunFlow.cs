@@ -158,6 +158,19 @@ public sealed class ContainerRunFlow
             {
             }
         }
+        // The SDK can't give the exit code of a container that was created without a first process, but its details have it.
+        if (result is { Outcome: OrdinaryContainerRunOutcome.ExitedQuickly, ExitCode: null, ContainerId: { } exitedId })
+        {
+            try
+            {
+                var inspect = await ports.InspectContainer(exitedId, cancellationToken).ConfigureAwait(false);
+                if (inspect?.State is { Running: false, Status: "exited" } state)
+                    result = result with { ExitCode = state.ExitCode };
+            }
+            catch (Exception)
+            {
+            }
+        }
         return new(ContainerRunFlowStatus.Completed, result, link, ContainerRunPostRun.Refreshed)
         {
             Dispatched = dispatched,

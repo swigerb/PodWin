@@ -44,9 +44,9 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.RunRefreshFailedReference, OrdinaryContainerRunOutcome.Running,
         OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference, OrdinaryContainerRunOutcome.ExitedQuickly,
-        OrdinaryContainerRunFailure.None, true, 3, null)]
+        OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunShellReference, OrdinaryContainerRunOutcome.ExitedQuickly,
-        OrdinaryContainerRunFailure.None, true, 0, null)]
+        OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
         OrdinaryContainerRunFailure.NameConflict, false, null, 0x800700B7L)]
     [InlineData(NativeSmokeRuntime.RunCreateFailureReference, OrdinaryContainerRunOutcome.CreateFailed,

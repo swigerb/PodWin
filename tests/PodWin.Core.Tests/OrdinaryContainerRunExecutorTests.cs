@@ -68,7 +68,7 @@ public sealed class OrdinaryContainerRunExecutorTests
             new OrdinaryContainerRunResult(
                 OrdinaryContainerRunOutcome.Refused,
                 OrdinaryContainerRunFailure.Unclassified,
-                null, null, -2147467259),
+                null, null, -2147467259) { FailedStep = OrdinaryContainerRunStep.ListImages },
             result);
         Assert.Equal(["capability", "list"], native.Calls);
         Assert.Equal(0, native.CreateCalls);
@@ -165,6 +165,7 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(OrdinaryContainerRunFailure.PortConflict, result.Failure);
         Assert.Equal(container.Id, result.ContainerId);
         Assert.Equal(unchecked((int)0x80070020), result.NativeHResult);
+        Assert.Equal(OrdinaryContainerRunStep.Start, result.FailedStep);
         Assert.Equal(["capability", "list", "create", "start"], native.Calls);
         Assert.DoesNotContain("delete", native.Calls);
         Assert.DoesNotContain("stop", native.Calls);
@@ -244,8 +245,24 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, result.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.NameConflict, result.Failure);
         Assert.Equal(unchecked((int)0x800700B7), result.NativeHResult);
+        Assert.Equal(OrdinaryContainerRunStep.Create, result.FailedStep);
         Assert.Equal(["capability", "list", "create"], native.Calls);
         Assert.Equal(1, native.CreateCalls);
+    }
+
+    [Fact]
+    public async Task AFailureToWatchTheContainerNamesThatStep()
+    {
+        var container = new FakeContainer(new AdvancingTimeProvider())
+        {
+            OnObserve = _ => throw new IOException("private native message")
+        };
+
+        var result = await RunAsync(new FakeSession([new(imageReference, digest)], container));
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Unknown, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunStep.Observe, result.FailedStep);
+        Assert.Equal(container.Id, result.ContainerId);
     }
 
     [Theory]

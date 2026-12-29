@@ -1762,7 +1762,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly string[] behaviorFunctions =
     [
         "Get-ContainerRunDialogText", "Get-ContainerRunCalls", "Assert-ContainerRunCalls",
-        "Assert-ContainerRunDispatched", "Assert-ContainerRunReview"
+        "Assert-ContainerRunDispatched", "Assert-ContainerRunReview", "Assert-ContainerRunFacts"
     ];
 
     private static readonly string[] hostArguments = ["-NoProfile", "-NonInteractive", "-File"];
@@ -1785,7 +1785,15 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["review-port-omits-none"] = "True",
         ["review-no-port-omits-explicit"] = "True",
         ["review-default-command"] = "[ContainerRunCommandImageDefault]",
-        ["review-typed-arguments"] = "sleep|300"
+        ["review-typed-arguments"] = "sleep|300",
+        ["facts-exit-code"] = "OK",
+        ["facts-exit-code-lost"] = "THREW",
+        ["facts-exit-code-other"] = "THREW",
+        ["facts-exit-code-unexpected"] = "THREW",
+        ["facts-step-and-code"] = "OK",
+        ["facts-step-lost"] = "THREW",
+        ["facts-code-lost"] = "THREW",
+        ["facts-code-unexpected"] = "THREW"
     };
 
     private const string behaviorHarness = """
@@ -1808,7 +1816,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         function Visible-Name($text) { $script:seen += $text; $true }
         $script:command = @()
         function Assert-ContainerRunReviewTexts([string[]] $Texts, [string] $What) { $script:command = $Texts }
-        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } else { "[$key]" } }
+        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } elseif ($key -like 'ContainerRunOutcome*') { "$key {0}." } else { "[$key]" } }
         """;
 
     private const string behaviorCases = """
@@ -1834,6 +1842,18 @@ public sealed class NativeSmokeRunJourneyContractTests
         Case 'review-no-port-omits-explicit' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; -not ($script:seen -like 'PORT*') }
         Case 'review-default-command' { Assert-ContainerRunReview @{ Image = 'i' } 'n'; $script:command -join ',' }
         Case 'review-typed-arguments' { Assert-ContainerRunReview @{ Image = 'i'; Arguments = 'sleep', '300' } 'n'; ($script:command -join ',') -replace "`r`n", '|' }
+        $ended = @{ Name = 'x'; ExitCode = 0 }
+        $failed = @{ Name = 'x'; Step = 'Create'; Code = '0x800700B7' }
+        $step = 'ContainerRunOutcomeFailedStep [LogStepCreate].'
+        $code = 'ContainerRunOutcomeErrorCode 0x800700B7.'
+        Case 'facts-exit-code' { Assert-ContainerRunFacts $ended 'ContainerRunOutcomeExitedQuicklyCodeMessage 0.'; 'OK' }
+        Case 'facts-exit-code-lost' { Assert-ContainerRunFacts $ended 'exited'; 'OK' }
+        Case 'facts-exit-code-other' { Assert-ContainerRunFacts $ended 'ContainerRunOutcomeExitedQuicklyCodeMessage 3.'; 'OK' }
+        Case 'facts-exit-code-unexpected' { Assert-ContainerRunFacts @{ Name = 'x' } 'ContainerRunOutcomeExitedQuicklyCodeMessage 0.'; 'OK' }
+        Case 'facts-step-and-code' { Assert-ContainerRunFacts $failed "$step $code"; 'OK' }
+        Case 'facts-step-lost' { Assert-ContainerRunFacts $failed $code; 'OK' }
+        Case 'facts-code-lost' { Assert-ContainerRunFacts $failed $step; 'OK' }
+        Case 'facts-code-unexpected' { Assert-ContainerRunFacts $ended "ContainerRunOutcomeExitedQuicklyCodeMessage 0. $code"; 'OK' }
         """;
 
     private static string ReferenceOf(string image) =>

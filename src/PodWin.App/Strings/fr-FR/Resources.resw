@@ -8135,6 +8135,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin a perdu le contact avec l’opération. Vérifiez Conteneurs avant d’essayer une autre action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>ID de conteneur : {0}.</value></data>
   <data name="ContainerRunResultViewInContainers" xml:space="preserve"><value>Afficher dans Conteneurs</value></data>
+  <data name="ContainerRunOutcomeFailedStep" xml:space="preserve"><value>Étape en échec : {0}.</value><comment>{0} is one of the LogStep texts, as in the log viewer.</comment></data>
   <data name="ContainerRunOutcomeErrorCode" xml:space="preserve"><value>Code d’erreur : {0}.</value></data>
   <data name="ContainerRunOutcomeWslcSaid" xml:space="preserve"><value>Message de WSLc : {0}</value></data>
   <data name="ContainerRunOutcomeExitedQuicklyZeroReason" xml:space="preserve"><value>Le code de sortie 0 signifie que la commande s’est terminée sans erreur. Une image qui démarre un shell s’arrête aussitôt, car l’exécution ne lui fournit pas de terminal.</value></data>
