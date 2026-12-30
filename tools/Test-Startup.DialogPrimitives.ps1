@@ -905,10 +905,18 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     if (-not @($texts | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' }).Count) {
         Scroll-ConsentContentToEnd "$Label consent"
     }
+    # The title shows before the dialog has its place, and a single look then measures a layout that is still changing. That is the
+    # likely cause of one failure at the exit of -ImageLoad on hosted ARM64 (run 52615441542). So two looks must agree.
     $texts = Wait-ForUi {
-        $found = Get-DialogElements $parts.Root $textType
-        if (@($found | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' }).Count) { $found }
-    } "the $Label explanation to scroll into view"
+        $looks = foreach ($wait in 0, 250) {
+            Start-Sleep -Milliseconds $wait
+            $found = Get-DialogElements $parts.Root $textType
+            if (-not @($found | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' }).Count) { return }
+            @($found | Where-Object { $_.Current.AutomationId -like 'Consent*' } |
+                ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.BoundingRectangle)" }) -join '; '
+        }
+        if ($looks[0] -ceq $looks[1]) { $found }
+    } "the $Label explanation to scroll into view and the dialog to settle"
     $labels = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldLabel*' } | Sort-Object { $_.Current.AutomationId })
     $values = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldValue*' } | Sort-Object { $_.Current.AutomationId })
     $explanation = @($texts | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' })[0]
