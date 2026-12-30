@@ -1166,7 +1166,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     Root = [pscustomobject]@{ Current = [pscustomobject]@{
                         BoundingRectangle = [System.Windows.Rect]::new(0, 0, 800, 700) } } }
             }
-            function Get-DialogElements($Root, $Types) { $script:visible }
+            function Get-DialogElements($Root, $Types) {
+                $script:looks++
+                if ($script:changes.ContainsKey($script:looks)) { $script:changes[$script:looks] } else { $script:visible }
+            }
             function Scroll-ConsentContentToEnd([string] $Label) { $script:scrolls++; $script:visible = $script:endVisible }
             function Get-ConsentScroll { if ($script:scrollable) { [pscustomobject]@{} } }
             function By-Id([string] $Id) {
@@ -1175,8 +1178,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 }
             }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
-                $value = & $Condition
-                if ($value) { return $value }
+                for ($try = 0; $try -lt 3; $try++) {
+                    $value = & $Condition
+                    if ($value) { return $value }
+                }
                 throw "Timed out: $Description"
             }
 
@@ -1186,6 +1191,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:scrollable = $Case.Scrollable
                 $script:firstName = if ($Case.ContainsKey('First')) { $Case.First } else { 'smoke:latest' }
                 $script:scrolls = 0
+                $script:looks = 0
+                $script:changes = if ($Case.ContainsKey('Changes')) { $Case.Changes } else { @{} }
                 Assert-ConsentLayout 'Consent' 'smoke:latest'
                 $script:scrolls
             }
@@ -1214,6 +1221,13 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             Expect-Pass 'A consent that fits' @{ Initial = $everything; End = $everything; Scrollable = $false } 0
             Expect-Pass 'A consent that scrolls to its end' @{ Initial = $top; End = $end; Scrollable = $true } 1
             Expect-Pass 'A scrolled consent whose top row shows only its value' @{ Initial = $top; End = $endLabelCut; Scrollable = $true } 1
+
+            # Look 1 decides on the scroll, and looks 2 and 3 are the first pair that has to agree.
+            $moving = @($everything | Where-Object { $_.Current.AutomationId -ne 'ConsentExplanation' }) + @(New-Explanation 300)
+            Expect-Pass 'A consent that still moves at the first look' @{
+                Initial = $everything; End = $everything; Scrollable = $false; Changes = @{ 2 = $moving } } 0
+            Expect-Pass 'A consent whose explanation is gone for one look' @{
+                Initial = $everything; End = $everything; Scrollable = $false; Changes = @{ 3 = $top } } 0
 
             Expect-Failure 'A consent that fits but shows a value without its label' @{
                 Initial = @(1..7 | ForEach-Object { New-Label $_ }) + @(0..7 | ForEach-Object { New-Value $_ }) + @(New-Explanation)

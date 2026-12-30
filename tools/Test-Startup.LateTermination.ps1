@@ -344,8 +344,8 @@ function Assert-EventsPauseJourney {
     Move-EventsList End
     Assert-WholeRowAtMinimumWindow 'SessionEventsList' 'native-smoke-held-12' `
         'session-events-paused-dropped-minimum' 'the event list with dropped events'
-    # The last event has the focus here, and a scroll through UI Automation did not take the list away from it: the list was at its
-    # end again for 30 seconds on hosted x64 and ARM64 (run 52601442200). Home moves the focus and the view together.
+    # The last event has the focus here, and with a scroll through UI Automation the list did not stay at its top for three looks in
+    # a row in 30 seconds, on hosted x64 and ARM64 (run 52601442200). Home moves the focus and the view together.
     $null = Wait-ForUi {
         Move-EventsList Start
         Start-Sleep -Milliseconds 200

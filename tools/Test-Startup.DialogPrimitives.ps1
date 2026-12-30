@@ -908,11 +908,12 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     # The title shows before the dialog has its place, and a single look then measures a layout that is still changing. That is the
     # likely cause of one failure at the exit of -ImageLoad on hosted ARM64 (run 52615441542). So two looks must agree.
     $texts = Wait-ForUi {
-        $looks = foreach ($wait in 0, 250) {
+        $looks = @()
+        foreach ($wait in 0, 250) {
             Start-Sleep -Milliseconds $wait
             $found = Get-DialogElements $parts.Root $textType
             if (-not @($found | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' }).Count) { return }
-            @($found | Where-Object { $_.Current.AutomationId -like 'Consent*' } |
+            $looks += @($found | Where-Object { $_.Current.AutomationId -like 'Consent*' } |
                 ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.BoundingRectangle)" }) -join '; '
         }
         if ($looks[0] -ceq $looks[1]) { $found }
