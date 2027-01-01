@@ -552,7 +552,7 @@ Before spawning, assess: **is there a reason this MUST be sync?** If not, use ba
 
 | Condition | Why background works |
 |-----------|---------------------|
-| Scribe, when accepted durable decisions, verified history outcomes or release-note/changelog drafts need recording | Support work never blocks the active owner |
+| Scribe, when accepted durable decisions need merging | Decision-only work never blocks the active owner |
 | Any task with known inputs | Start early, collect when needed |
 | Writing tests from specs/requirements/demo scripts | Inputs exist, tests are new files |
 | Scaffolding, boilerplate, docs generation | Read-only inputs |
@@ -629,7 +629,7 @@ prompt: |
   `<literal CURRENT_DATETIME value from your prompt>`. Substitute the actual CURRENT_DATETIME value; never write placeholder text.
 ```
 
-**Scribe Spawn Template** (only when accepted durable decisions, coordinator-verified history outcomes or release-note/changelog drafts need recording; background, never wait):
+**Scribe Spawn Template** (only when durable decisions require merging; background, never wait):
 
 ```
 prompt: |
@@ -641,8 +641,8 @@ prompt: |
   Tasks (in order):
   0. PRE-CHECK: Run `squad_state_health` when available. If state tools are unavailable, stop without mutating files or git state.
   0b. PRE-CHECK: Read `decisions.md` and list `decisions/inbox` with state tools. Record measurements.
-  1. DECISION INBOX (when accepted decisions exist): Use `squad_state_list` and `squad_state_read` on `decisions/inbox`, merge accepted durable decisions into `decisions.md` with `squad_state_write`, delete processed inbox entries with `squad_state_delete`, and deduplicate. Before splicing an inbox body beneath an `###` entry, DEMOTE its headings so its shallowest heading lands at `####` (`##` -> `####`). Preserve relative structure. Never emit an `##` under an `###`.
-  2. VERIFY: Re-read `decisions.md` and confirm every merged entry is present before deleting its inbox source. For requested history outcomes, append only coordinator-verified outcomes to existing specialist histories; for release-note/changelog drafts, follow the charter.
+  1. DECISION INBOX: Use `squad_state_list` and `squad_state_read` on `decisions/inbox`, merge accepted durable decisions into `decisions.md` with `squad_state_write`, delete processed inbox entries with `squad_state_delete`, and deduplicate. Before splicing an inbox body beneath an `###` entry, DEMOTE its headings so its shallowest heading lands at `####` (`##` -> `####`). Preserve relative structure. Never emit an `##` under an `###`.
+  2. VERIFY: Re-read `decisions.md` and confirm every merged entry is present before deleting its inbox source.
   3. GIT COMMIT: Do not commit mutable squad state. If non-state repo files changed, report them for coordinator handling.
 
   Runtime state tools own persistence. Never switch branches, push note refs, reset `.squad/`, or commit mutable squad state from this prompt.
@@ -665,9 +665,8 @@ prompt: |
 ### After Agent Work
 
 Keep the post-work turn lean: collect results, detect silent-success cases via filesystem checks
-when needed, and present compact outcomes. Spawn Scribe only when accepted durable decisions,
-coordinator-verified history outcomes or release-note/changelog drafts need recording.
-Keep the same accountable owner for follow-up work unless a new independently deliverable
+when needed, and present compact outcomes. Spawn Scribe only when durable decisions require
+merging. Keep the same accountable owner for follow-up work unless a new independently deliverable
 outcome requires rerouting.
 
 **On-demand reference:** Read `.squad/templates/after-agent-reference.md` for the full silent-success rules, Scribe spawn template, and follow-up sequence.
@@ -682,7 +681,7 @@ Ceremonies are structured team meetings where agents align before or after work.
 1. Before spawning a work batch, check `.squad/ceremonies.md` for auto-triggered `before` ceremonies matching the current task condition.
 2. After a batch completes, check for `after` ceremonies. Manual ceremonies run only when the user asks.
 3. Spawn the facilitator (sync) using the template in the reference file. Facilitator spawns participants as sub-tasks.
-4. For `before`: include ceremony summary in work batch spawn prompts. Spawn Scribe (background) only when accepted durable decisions need recording.
+4. For `before`: include ceremony summary in work batch spawn prompts. Spawn Scribe (background) to record.
 5. **Ceremony cooldown:** Skip auto-triggered checks for the immediately following step.
 6. Show: `📋 {CeremonyName} completed — facilitated by {Lead}. Decisions: {count} | Action items: {count}.`
 

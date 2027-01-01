@@ -43,7 +43,7 @@ Labels are routing instructions, not authorization to mutate runtime state or pu
 
 ## Built-in Support
 
-- **Scribe:** Merge accepted durable decisions, append coordinator-verified outcomes to existing agent histories, and draft release-note and changelog entries; preserve cross-agent context through the canonical decision record. Spawn only when one of those outputs is needed, never automatically after every task.
+- **Scribe:** Merge accepted durable decisions, append verified outcomes to agent histories, and draft release-note and changelog entries; preserve cross-agent context through the canonical decision record. Run only when needed, never automatically after every task. Documentation, release-note, and changelog spawns that change no code or tests use `mai-code-2-flash` as a per-spawn model override, whoever owns them; spawns that change code or tests use the developer model `mai-code-2.1`.
 - **Ralph:** Monitor and route authorized work; no product implementation or autonomous merge/release authority.
 - **Rai:** Bounded Responsible AI review on request or when selected as a gate.
 - **Fact Checker:** Bounded evidence verification and counter-hypothesis review on request or when selected as a gate.

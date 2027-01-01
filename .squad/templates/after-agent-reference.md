@@ -7,9 +7,9 @@
      (2) "Server Error Retry Loop" — context overflow after fan-out. Mitigated by lean
      post-work turn + Scribe delegation + compact result presentation. -->
 
-**⚡ Keep the post-work turn LEAN.** Coordinator's job: (1) present compact results, (2) spawn Scribe only when accepted durable decisions, coordinator-verified history outcomes or release-note/changelog drafts need recording. That's ALL. No orchestration logs, no decision consolidation, no heavy file I/O.
+**⚡ Keep the post-work turn LEAN.** Coordinator's job: (1) present compact results, (2) spawn Scribe. That's ALL. No orchestration logs, no decision consolidation, no heavy file I/O.
 
-**⚡ Context budget rule:** After collecting results from 3+ agents, use compact format (agent + 1-line outcome). Do not create orchestration or session logs.
+**⚡ Context budget rule:** After collecting results from 3+ agents, use compact format (agent + 1-line outcome). Full details go in orchestration log via Scribe.
 
 After each batch of agent work:
 
@@ -22,7 +22,7 @@ After each batch of agent work:
 
 3. **Show compact results:** `{emoji} {Name} — {1-line summary of what they did}`
 
-4. **Spawn Scribe** (background, never wait) only for accepted durable decisions, coordinator-verified outcomes for existing specialist histories, or release-note/changelog drafts. Agents running alone is not a trigger:
+4. **Spawn Scribe** (background, never wait). Only if agents ran or inbox has files:
 
 ```
 agent_type: "general-purpose"
@@ -43,16 +43,16 @@ prompt: |
      stop without mutating files or git state.
   0b. PRE-CHECK: Read `decisions.md` and list `decisions/inbox` with state tools.
      Record measurements.
-  1. DECISIONS ARCHIVE [HARD GATE]: Only when merging decisions, if decisions.md >= 20480 bytes, archive entries older than 30 days NOW. If >= 51200 bytes, archive entries older than 7 days. Do not skip this step. Follow the ARCHIVAL SAFETY RULES below — they are not optional.
-  2. DECISION INBOX (when accepted decisions exist): Use `squad_state_list` and `squad_state_read` on `decisions/inbox`,
+  1. DECISIONS ARCHIVE [HARD GATE]: If decisions.md >= 20480 bytes, archive entries older than 30 days NOW. If >= 51200 bytes, archive entries older than 7 days. Do not skip this step. Follow the ARCHIVAL SAFETY RULES below — they are not optional.
+  2. DECISION INBOX: Use `squad_state_list` and `squad_state_read` on `decisions/inbox`,
      merge entries into `decisions.md` with `squad_state_write`, delete processed inbox
      entries with `squad_state_delete`, and deduplicate. Before splicing an inbox body
      beneath an `###` entry, DEMOTE its headings so its shallowest heading lands at
      `####` (`##` -> `####`). Preserve relative structure. Never emit an `##` under an `###`.
-  3. CROSS-AGENT (only when requested): Append coordinator-verified outcomes to existing affected agents' `agents/{agent}/history.md` with `squad_state_append`. Do not create histories.
-  4. RELEASE NOTES (only when requested): Draft release-note/changelog entries per the Scribe charter. Do not publish releases.
-  5. HISTORY SUMMARIZATION [HARD GATE]: When updating histories, if any affected history.md >= 15360 bytes (15KB), summarize now. The ARCHIVAL SAFETY RULES apply here too — summarization moves content out of a file exactly like decision archival does.
-  6. Do not create orchestration logs or session logs.
+  3. ORCHESTRATION LOG: Write `orchestration-log/{timestamp}-{agent}.md` with `squad_state_write` per agent. Use ISO 8601 UTC timestamp. Replace `:` with `-` in `{timestamp}` so filenames are valid on all platforms (e.g. `2026-06-02T21-15-30Z`).
+  4. SESSION LOG: Write `log/{timestamp}-{topic}.md` with `squad_state_write`. Brief. Use ISO 8601 UTC timestamp. Replace `:` with `-` in `{timestamp}` so filenames are valid on all platforms.
+  5. CROSS-AGENT: Append team updates to affected agents' `agents/{agent}/history.md` with `squad_state_append`.
+  6. HISTORY SUMMARIZATION [HARD GATE]: If any history.md >= 15360 bytes (15KB), summarize now. The ARCHIVAL SAFETY RULES apply here too — summarization moves content out of a file exactly like decision archival does.
   7. HEALTH REPORT: Report ENTRY COUNTS, never file sizes: `N removed from source / N added to destination` for every archival, plus inbox count processed and history files summarized. Write with `squad_state_write` or `squad_state_append`.
 
   ARCHIVAL SAFETY RULES (apply to every operation that moves content out of a file):
