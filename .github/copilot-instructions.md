@@ -20,14 +20,16 @@ PodWin is a native WinUI 3 (.NET 11, C#) Windows 11 desktop application and loca
   below. An agent's MCP request is not user consent. Do not wire mutations or
   destructive disk operations until their specific UI consent is implemented.
 - Model routing is persisted in `.squad/config.json`: the Lead/orchestrator
-  (Ripley) and architectural review use Claude Opus 5.5 (`claude-opus-5.5`);
+  (Ripley) and architectural review use Claude Opus 5.6 (`claude-opus-5.6`);
   developer and engineering agents (Dallas, Lambert, Parker, Brett, Ash) use
-  Claude Sonnet 5.5 (`claude-sonnet-5.5`) for production code and tests (owner
-  directive 2026-12-18, to cut review rework); Scribe records and
-  documentation-only, release-note, and changelog tasks that change no code or
-  tests use MAI Code 2 Flash (`mai-code-2-flash`); other roles use the
-  configured `defaultModel`. The cloud PodWin Architect and Builder profiles
-  keep their own `model` settings.
+  MAI Code 2.1 (`mai-code-2.1`) for production code and tests; the default is
+  also `mai-code-2.1`. Scribe records and documentation-only, release-note, and
+  changelog assignments that change no code or tests use MAI Code 2 Flash
+  (`mai-code-2-flash`), whoever owns them; assignments that change code or tests
+  use the developer model even if they also edit documentation. Other roles use
+  the configured `defaultModel` unless separately pinned. These are Copilot Squad
+  settings: Claude Code is unchanged, and the standalone cloud PodWin Architect
+  and Builder profiles keep their own `model` settings.
   The owner re-enabled a local Qwen developer (Foundry Local `qwen3.8-27b`)
   for small, well-specified fixes to reduce token spend; it works only in a
   scratch clone, commits locally, never pushes, and its work gets the same

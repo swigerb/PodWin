@@ -1,14 +1,14 @@
 {
   "version": 1,
   "teamRoot": ".",
-  "defaultModel": "claude-sonnet-5.5",
+  "defaultModel": "mai-code-2.1",
   "agentModelOverrides": {
-    "ripley": "claude-opus-5.5",
-    "dallas": "claude-sonnet-5.5",
-    "lambert": "claude-sonnet-5.5",
-    "parker": "claude-sonnet-5.5",
-    "brett": "claude-sonnet-5.5",
-    "ash": "claude-sonnet-5.5",
+    "ripley": "claude-opus-5.6",
+    "dallas": "mai-code-2.1",
+    "lambert": "mai-code-2.1",
+    "parker": "mai-code-2.1",
+    "brett": "mai-code-2.1",
+    "ash": "mai-code-2.1",
     "scribe": "mai-code-2-flash"
   },
   "clients": [

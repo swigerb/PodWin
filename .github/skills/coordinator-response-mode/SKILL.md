@@ -18,7 +18,7 @@ After routing determines WHO handles work, select the response MODE based on tas
 | **Direct** | Status checks, factual questions the coordinator already knows, simple answers from context | Coordinator answers directly — NO agent spawn | ~2-3s |
 | **Lightweight** | Single-file edits, small fixes, follow-ups, simple scoped read-only queries | Spawn ONE agent with minimal prompt (see Lightweight Spawn Template below). Use `agent_type: "explore"` for read-only queries | ~8-12s |
 | **Standard** | Normal tasks, single-agent work requiring full context | Spawn one agent with full ceremony — charter inline, history read, decisions read. This is the current default | ~25-35s |
-| **Full** | Multi-agent work, complex tasks touching 3+ concerns, "Team" requests | Parallel fan-out, full ceremony, Scribe included | ~40-60s |
+| **Full** | Multi-agent work, complex tasks touching 3+ concerns, "Team" requests | Parallel fan-out, full ceremony; Scribe only when accepted durable decisions, verified history outcomes or release-note/changelog drafts need recording | ~40-60s |
 
 ## Direct Mode exemplars
 
@@ -36,7 +36,7 @@ One agent, minimal prompt:
 
 - *"Fix the typo in README"* → Spawn one agent, no charter, no history read.
 - *"Add a comment to line 42"* → Small scoped edit, minimal context needed.
-- *"What does this function do?"* → `agent_type: "explore"` (Haiku model, fast).
+- *"What does this function do?"* → `agent_type: "explore"` (resolve the model through PodWin's Copilot policy).
 - Follow-up edits after a Standard/Full response — context is fresh, skip ceremony.
 
 ## Standard Mode exemplars
