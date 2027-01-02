@@ -31,7 +31,16 @@ public sealed record RunFormEnvironmentValue(
 /// starter: while its <see cref="Source"/> is empty it is not part of the Run, and <see cref="Purpose"/> says what it holds.
 /// </summary>
 public sealed record RunFormMount(
-    OrdinaryRunMountKind Kind, string Source, string ContainerPath, bool ReadOnly, bool Optional = false, string Purpose = "");
+    OrdinaryRunMountKind Kind, string Source, string ContainerPath, bool ReadOnly, bool Optional = false, string Purpose = "")
+{
+    private string containerPath = RunInputRules.NormalizeMountTarget(ContainerPath);
+
+    public string ContainerPath
+    {
+        get => containerPath;
+        init => containerPath = RunInputRules.NormalizeMountTarget(value);
+    }
+}
 
 /// <summary>
 /// Everything that a person can set in the Run form, as plain values. A preset saves it, and a starter fills the form with it.

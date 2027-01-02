@@ -707,9 +707,10 @@ public sealed class OrdinaryContainerRunPolicyTests
     [Theory]
     [InlineData("")]
     [InlineData("/")]
+    [InlineData("//")]
     [InlineData("data")]
     [InlineData("./data")]
-    [InlineData("/data/")]
+    [InlineData("/data//")]
     [InlineData("//data")]
     [InlineData("/a//b")]
     [InlineData("/a/./b")]
@@ -732,8 +733,10 @@ public sealed class OrdinaryContainerRunPolicyTests
     [InlineData("/var/lib/postgresql/data")]
     [InlineData("/my data")]
     [InlineData("/données")]
+    [InlineData("/data/")]
+    [InlineData("/usr/local/apache2/htdocs/")]
     public void AnAbsoluteContainerPathBelowTheRootIsAccepted(string target) =>
-        Assert.Equal(target, Assert.Single(AssertPlan(ValidConfiguration(mounts: [Volume("data", target)]), Facts()).Mounts).ContainerPath);
+        Assert.Equal(target.TrimEnd('/'), Assert.Single(AssertPlan(ValidConfiguration(mounts: [Volume("data", target)]), Facts()).Mounts).ContainerPath);
 
     [Fact]
     public void AContainerPathUsedTwiceIsFlaggedBesideTheLaterMountAndNestedPathsAreFine()
@@ -747,6 +750,12 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.Equal(RunConfigurationErrorCode.MountTargetDuplicate, error.Code);
         Assert.Equal(2, error.Index);
         AssertPlan(ValidConfiguration(mounts: [Volume("data", "/data"), Volume("data", "/data/sub")]), Facts());
+        foreach (var targets in new[] { ("/data", "/data/"), ("/data/", "/data"), ("/data/", "/data/") })
+        {
+            var trailing = Validate(ValidConfiguration(mounts: [Folder(@"C:\one", targets.Item1), Volume("data", targets.Item2)]), host: Facts());
+            Assert.Equal(RunConfigurationErrorCode.MountTargetDuplicate, Assert.Single(trailing.Errors).Code);
+            Assert.Equal(1, trailing.Errors[0].Index);
+        }
     }
 
     [Fact]

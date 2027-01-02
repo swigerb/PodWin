@@ -23,7 +23,7 @@ public sealed class ContainerRunPathTests
                 new() { Source = "Z:/a,b=c", Target = "/a,b=\"quoted\"" },
                 new() { Source = @"Z:\not-created", Target = "/new", CreateSourceIfMissing = true, ReadOnly = true },
                 new() { Kind = ContainerMountKind.Tmpfs, Target = "/scratch", TmpfsOptions = ["ro", "noexec", "uid=1000"] },
-                new() { Kind = ContainerMountKind.AnonymousVolume, Target = "/" }
+                new() { Kind = ContainerMountKind.AnonymousVolume, Target = "/anonymous" }
             ],
             Ports =
             [
@@ -43,7 +43,7 @@ public sealed class ContainerRunPathTests
             "--mount", @"type=bind,source=Z:\,target=/drive,readonly=false",
             "--mount", "type=bind,\"source=Z:/a,b=c\",\"target=/a,b=\"\"quoted\"\"\",readonly=false",
             "--volume", @"Z:\not-created:/new:ro", "--tmpfs", "/scratch:ro,noexec,uid=1000",
-            "--mount", "type=volume,source=,target=/,readonly=false", "alpine"], preview.CliArguments);
+            "--mount", "type=volume,source=,target=/anonymous,readonly=false", "alpine"], preview.CliArguments);
     }
 
     [Theory]

@@ -72,6 +72,31 @@ public sealed class CliOrdinaryRunNativeSessionTests : IDisposable
     }
 
     [Fact]
+    public void TheCommandLineRouteSendsTheSameNormalizedMountTargetAsTheReview()
+    {
+        var runner = new FakeRunner();
+        var spec = Spec([]) with
+        {
+            Mounts = [new(OrdinaryRunMountKind.Volume, "pgdata", "/data/", false)]
+        };
+        var validation = OrdinaryContainerRunPolicy.Validate(new ContainerRunConfiguration
+        {
+            Image = imageName, Name = spec.Name, RestartPolicy = "always",
+            Mounts = [new() { Kind = ContainerMountKind.NamedVolume, Source = "pgdata", Target = "/data/" }]
+        }, new ImageSummary("sha256:" + digest, "synthetic/run", "latest", "1"), target, wslc310,
+            new OrdinaryRunHostFacts { Volumes = new(["pgdata"]) });
+        Assert.Empty(validation.Errors);
+        var plan = validation.Plan!;
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(LocalizationTests.English, plan);
+
+        Session(runner).Create(spec);
+
+        Assert.Equal("Volume “pgdata” → /data (read-write)",
+            review.Fields.Single(field => field.Label == "Folders and volumes").Value);
+        Assert.Contains("type=volume,source=pgdata,target=/data,readonly=false", Assert.Single(runner.Calls));
+    }
+
+    [Fact]
     public void ARunWithoutAWorkingDirectoryOrMountsSendsNeitherFlag()
     {
         var runner = new FakeRunner();

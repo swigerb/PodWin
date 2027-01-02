@@ -34,6 +34,12 @@ internal static class RunInputRules
         !value.Any(char.IsControl) &&
         !char.IsWhiteSpace(value[^1]);
 
+    /// <summary>Removes only one final slash from an absolute mount target; repeated slashes stay for validation to refuse.</summary>
+    public static string NormalizeMountTarget(string? value) =>
+        value is { Length: > 1 } && value[0] == '/' && value[^1] == '/' && value[^2] != '/'
+            ? value[..^1]
+            : value ?? "";
+
     /// <summary>A portable variable name: ASCII letters, digits and underscores, and not a digit first.</summary>
     public static bool IsEnvironmentName(string? name) =>
         name is { Length: > 0 and <= MaximumEnvironmentNameLength } &&

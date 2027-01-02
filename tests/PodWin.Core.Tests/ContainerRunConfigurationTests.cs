@@ -458,7 +458,10 @@ public sealed class ContainerRunConfigurationTests
     [InlineData("--help")]
     [InlineData("relative")]
     [InlineData("//data")]
-    [InlineData("/data/")]
+    [InlineData("/")]
+    [InlineData("//")]
+    [InlineData("/data//")]
+    [InlineData("/data///")]
     [InlineData("/data/./child")]
     [InlineData("/data/../child")]
     [InlineData("/data//child")]
@@ -478,6 +481,48 @@ public sealed class ContainerRunConfigurationTests
                         Target = target!
                     }]
                 }, mode), "Mounts[0].Target");
+    }
+
+    [Theory]
+    [InlineData(ContainerCreationMode.Create)]
+    [InlineData(ContainerCreationMode.Run)]
+    public void ATrailingMountSlashIsRemovedFromArgumentsAndDuplicates(ContainerCreationMode mode)
+    {
+        foreach (var kind in new[] { ContainerMountKind.Bind, ContainerMountKind.NamedVolume })
+        {
+            var source = kind == ContainerMountKind.Bind ? @"C:\valid" : "valid";
+            var preview = Build(new()
+            {
+                Image = "alpine",
+                Mounts = [new() { Kind = kind, Source = source, Target = "/usr/local/apache2/htdocs/" }]
+            }, mode);
+
+            Assert.Empty(preview.Errors);
+            Assert.Equal(
+                $"type={(kind == ContainerMountKind.Bind ? "bind" : "volume")},source={source},target=/usr/local/apache2/htdocs,readonly=false",
+                preview.CliArguments![5]);
+            foreach (var targets in new[] { ("/data", "/data/"), ("/data/", "/data"), ("/data/", "/data/") })
+                AssertInvalid(Build(new()
+                {
+                    Image = "alpine",
+                    Mounts = [new() { Kind = kind, Source = source, Target = targets.Item1 },
+                        new() { Kind = kind, Source = source, Target = targets.Item2 }]
+                }, mode), "Mounts[1].Target");
+        }
+        var volume = Build(new()
+        {
+            Image = "alpine",
+            Mounts = [new() { Source = @"C:\valid", Target = "/data/", CreateSourceIfMissing = true }]
+        }, mode);
+        Assert.Empty(volume.Errors);
+        Assert.Equal(@"C:\valid:/data:rw", volume.CliArguments![5]);
+        var tmpfs = Build(new()
+        {
+            Image = "alpine",
+            Mounts = [new() { Kind = ContainerMountKind.Tmpfs, Target = "/data/", TmpfsOptions = ["ro"] }]
+        }, mode);
+        Assert.Empty(tmpfs.Errors);
+        Assert.Equal("/data:ro", tmpfs.CliArguments![5]);
     }
 
     [Theory]

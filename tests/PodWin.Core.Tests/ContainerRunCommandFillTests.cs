@@ -48,6 +48,20 @@ public sealed class ContainerRunCommandFillTests
         Assert.False(model.IsReviewConfirmed);
     }
 
+    [Theory]
+    [InlineData("-v cache:/data/")]
+    [InlineData("--mount type=volume,source=cache,target=/data/")]
+    public void APastedMountTargetIsNormalizedBeforeTheFormAndReview(string option)
+    {
+        var model = Fill($"docker run --name web {option} {Create().ImageReference}", out var result);
+
+        Assert.True(result.Applied);
+        Assert.Equal("/data", Assert.Single(model.Mounts).ContainerPath);
+        Assert.Equal("/data", Assert.Single(model.Plan!.Mounts).ContainerPath);
+        Assert.Equal("Volume “cache” → /data (read-write)",
+            model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value);
+    }
+
     [Fact]
     public async Task NothingRunsBeforeThePersonConfirmsTheReview()
     {

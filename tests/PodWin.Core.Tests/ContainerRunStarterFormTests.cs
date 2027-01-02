@@ -112,6 +112,23 @@ public sealed class ContainerRunStarterFormTests
     }
 
     [Fact]
+    public void AStarterMountWithOneTrailingSlashIsNormalizedBeforeItIsShownOrUsed()
+    {
+        var starter = Item("nginx-alpine");
+        var preset = starter.RunPreset;
+        var mount = Assert.Single(preset.Mounts);
+        starter = starter with { RunPreset = preset with { Mounts = [mount with { ContainerPath = mount.ContainerPath + "/" }] } };
+        var model = Create(Services());
+
+        Assert.True(model.ApplyStarter(starter, []).Applied);
+        Assert.Equal("/usr/share/nginx/html", Assert.Single(model.Mounts).ContainerPath);
+        model.Mounts[0].Source = @"C:\Site";
+        Assert.Equal("/usr/share/nginx/html", Assert.Single(model.Plan!.Mounts).ContainerPath);
+        Assert.Equal(@"C:\Site → /usr/share/nginx/html (read-only)",
+            model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value);
+    }
+
+    [Fact]
     public void AMessageOfARowThatFollowsAnUnusedOptionalRowLandsOnItsOwnRow()
     {
         var model = Filled("nginx-alpine");

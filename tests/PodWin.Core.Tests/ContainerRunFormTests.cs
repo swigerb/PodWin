@@ -670,6 +670,40 @@ public sealed class ContainerRunFormTests
     }
 
     [Fact]
+    public void ATrailingSlashInATypedTargetIsRemovedFromThePlanAndReviewButNotFromOtherPaths()
+    {
+        var model = Named(new RunFormServices
+        {
+            Folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None),
+            CurrentVolumeNames = () => ["data"]
+        });
+        var row = model.AddFolder()!;
+        row.Source = @"C:\Data";
+        row.ContainerPath = "/usr/local/apache2/htdocs/";
+        model.WorkingDirectory = "/work/";
+
+        Assert.True(model.IsRunEnabled);
+        Assert.Equal("/usr/local/apache2/htdocs", Assert.Single(model.Plan!.Mounts).ContainerPath);
+        Assert.Equal("/work/", model.Plan.WorkingDirectory);
+        var review = model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value;
+        Assert.Equal(@"C:\Data → /usr/local/apache2/htdocs (read-only)", review);
+        Assert.True(model.ConfirmReview());
+        Assert.Equal("/usr/local/apache2/htdocs", Assert.Single(model.ConfirmedPlan!.Mounts).ContainerPath);
+
+        var second = model.AddVolume()!;
+        second.Source = "data";
+        second.ContainerPath = "/usr/local/apache2/htdocs";
+        Assert.Equal(T("ContainerRunErrorMountTargetDuplicate"), second.TargetMessage);
+        Assert.False(model.IsReviewConfirmed);
+        second.ContainerPath = "/data//";
+        Assert.Equal(T("ContainerRunErrorMountTargetInvalid"), second.TargetMessage);
+        second.ContainerPath = "/";
+        Assert.Equal(T("ContainerRunErrorMountTargetInvalid"), second.TargetMessage);
+        second.ContainerPath = "//";
+        Assert.Equal(T("ContainerRunErrorMountTargetInvalid"), second.TargetMessage);
+    }
+
+    [Fact]
     public void FolderChecksAreKeptUntilTheFormReadsAgain()
     {
         var folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None);

@@ -76,17 +76,18 @@ public static partial class ContainerRunCommandBuilder
 
     private static string[] FormatMountArguments(ContainerMount mount)
     {
+        var target = RunInputRules.NormalizeMountTarget(mount.Target);
         if (mount.CreateSourceIfMissing)
-            return ["--volume", $"{mount.Source}:{mount.Target}:{(mount.ReadOnly ? "ro" : "rw")}"];
+            return ["--volume", $"{mount.Source}:{target}:{(mount.ReadOnly ? "ro" : "rw")}"];
         if (mount.TmpfsOptions.Count > 0)
-            return ["--tmpfs", mount.Target + ":" + string.Join(',', mount.TmpfsOptions)];
+            return ["--tmpfs", target + ":" + string.Join(',', mount.TmpfsOptions)];
         var type = mount.Kind switch
         {
             ContainerMountKind.Bind => "bind",
             ContainerMountKind.Tmpfs => "tmpfs",
             _ => "volume"
         };
-        var result = $"type={type},{MountCsvField("source=" + mount.Source)},{MountCsvField("target=" + mount.Target)},readonly={(mount.ReadOnly ? "true" : "false")}";
+        var result = $"type={type},{MountCsvField("source=" + mount.Source)},{MountCsvField("target=" + target)},readonly={(mount.ReadOnly ? "true" : "false")}";
         if (mount.TmpfsSizeBytes is { } size)
             result += ",tmpfs-size=" + size.ToString(CultureInfo.InvariantCulture);
         if (mount.TmpfsMode is { } mode)

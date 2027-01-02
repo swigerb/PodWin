@@ -170,6 +170,33 @@ public sealed class ContainerRunFormValuesTests
     // ---- presets -------------------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task AnExistingPresetWithATrailingMountSlashLoadsAndReviewsItsNormalizedTarget()
+    {
+        var folder = Directory.CreateTempSubdirectory("podwin-presets-mount-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, JsonRunPresetStore.FileName),
+                """{"SchemaVersion":1,"Presets":[{"Name":"web","Values":{"Name":"web","WorkingDirectory":"","Mounts":[{"Kind":"Volume","Source":"cache","ContainerPath":"/data/","ReadOnly":false}]}}]}""");
+            using var catalog = new RunPresetCatalog(new JsonRunPresetStore(folder.FullName, new FakeHiddenValueProtector()));
+            var model = Create(new RunFormServices { Presets = catalog, CurrentVolumeNames = () => ["cache"] });
+            await model.LoadPresetsAsync();
+
+            model.SelectedPreset = "web";
+            var result = model.ApplySelectedPreset();
+            Assert.True(result.Applied, result.Problem);
+            Assert.Equal("/data", Assert.Single(model.Mounts).ContainerPath);
+            Assert.Equal("/data", Assert.Single(model.Plan!.Mounts).ContainerPath);
+            Assert.Equal("Volume “cache” → /data (read-write)",
+                model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value);
+            Assert.Equal("/data", Assert.Single(model.GetValues().Mounts).ContainerPath);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task APresetIsSavedWithoutItsHiddenValuesUnlessThePersonAsksAndTheChoiceStartsUncheckedEachTime()
     {
         var store = new MemoryPresetStore();

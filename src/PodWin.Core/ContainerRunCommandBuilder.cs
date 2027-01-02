@@ -120,9 +120,10 @@ public static partial class ContainerRunCommandBuilder
                     mount.Kind != ContainerMountKind.NamedVolume ? mount.Source != "" :
                     mount.Source is null || !namedVolumePattern.IsMatch(mount.Source))
                     errors.Add(new($"Mounts[{index}].Source", "Use an absolute drive/UNC bind path, a named volume of at least two ASCII characters, or an empty source for anonymous/tmpfs mounts."));
-                if (!IsMountTarget(mount.Target))
+                var target = RunInputRules.NormalizeMountTarget(mount.Target);
+                if (!IsMountTarget(target))
                     errors.Add(new($"Mounts[{index}].Target", "Use an absolute Linux path without empty, dot, or parent segments, controls, or surrounding segment whitespace."));
-                else if (!targets.Add(mount.Target))
+                else if (!targets.Add(target))
                     errors.Add(new($"Mounts[{index}].Target", "Each mount destination must be unique."));
                 ValidateMountOptions(mount, $"Mounts[{index}]", errors);
             }
@@ -353,10 +354,10 @@ public static partial class ContainerRunCommandBuilder
     internal static bool IsNamedVolumeName(string? value) => value is not null && namedVolumePattern.IsMatch(value);
 
     internal static bool IsMountTarget(string? value) =>
-        value is { Length: > 0 } && IsWellFormedPath(value) && value.StartsWith('/') &&
-        !value.Any(char.IsControl) && (value == "/" || value[1..].Split('/').All(segment =>
+        value is { Length: > 1 } && IsWellFormedPath(value) && value.StartsWith('/') &&
+        !value.Any(char.IsControl) && value[1..].Split('/').All(segment =>
             segment.Length > 0 && segment is not ("." or "..") &&
-            !char.IsWhiteSpace(segment[0]) && !char.IsWhiteSpace(segment[^1])));
+            !char.IsWhiteSpace(segment[0]) && !char.IsWhiteSpace(segment[^1]));
 
     private static bool IsWellFormedPath(string value)
     {

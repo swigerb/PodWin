@@ -194,7 +194,9 @@ Windows for its real path. The real path is what the review shows and what WSLc 
 asks again right before it creates the container, and refuses to run when the folder is no
 longer fine, or when Windows now gives another path than the review showed.
 
-The container path is an absolute Linux path, not ``/``, and each path is used once. A folder
+The container path is an absolute Linux path, not ``/``, and each path is used once.
+One trailing slash is removed before validation and review; ``/data`` and ``/data/`` are the
+same path, and repeated trailing slashes are refused. A folder
 starts read-only, except the data folder of a starter that can't run without changing it
 (``writable`` in ``safe-starters.json``). The review warns that the container can read the folders that are
 read-only, and that it can read, change and delete files in a folder that is read-write. A
@@ -259,7 +261,9 @@ Mounts
 ``ContainerMountKind`` distinguishes bind, named volume, anonymous volume, and
 tmpfs. Named volumes use at least two ASCII letters, digits, underscores, periods,
 or hyphens, starting with a letter or digit. Anonymous volumes and tmpfs require
-an empty ``Source``; all mounts require a unique absolute canonical Linux target.
+an empty ``Source``; all mounts require a unique absolute canonical Linux target other than
+``/``. One trailing slash is removed before validation and argument construction; repeated
+trailing slashes are refused.
 Tmpfs accepts nonnegative
 ``TmpfsSizeBytes`` and unsigned numeric ``TmpfsMode`` (formatted as octal).
 Zero requests runtime defaults, not a literal zero-sized filesystem or mode 000.
@@ -285,8 +289,8 @@ and the CID-file. A UNC path can reach a remote host when the CLI opens or creat
 it, so execution consent must show the exact path. Linux targets may contain
 literal quotes, commas, equals signs, colons, or backslashes; CSV encoding
 preserves complete key/value fields for ``--mount``. Targets remain canonical and
-unique, including root. The preview accepts ``/`` syntactically, but the
-reference engine rejects it as a mount destination and as a tmpfs destination
+unique. The preview refuses ``/``, as does the
+reference engine for a mount destination and a tmpfs destination
 (``linuxValidateNotRoot`` and its mount call in `Moby v28.0.0, commit af898abe
 <https://github.com/moby/moby/blob/af898abe44662d9554fb15ee4d4a7307f1b8e315/volume/mounts/linux_parser.go#L25-L53>`_,
 and the tmpfs call at `line 491
