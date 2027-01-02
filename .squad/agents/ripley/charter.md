@@ -24,8 +24,8 @@
 
 ## Model
 
-- **Preferred:** claude-opus-5.5
-- **Rationale:** Lead and orchestrator. Architecture, triage, and architectural review of developer implementation are quality-sensitive. Owner directive (2026-11-21), also persisted as `agentModelOverrides.ripley` in `.squad/config.json`.
+- **Preferred:** claude-opus-5.6
+- **Rationale:** Lead and orchestrator. Architecture, triage, and architectural review of developer implementation are quality-sensitive. Copilot model routing is also persisted as `agentModelOverrides.ripley` in `.squad/config.json`; Claude Code keeps its separate settings.
 - **Fallback:** Premium chain; the coordinator handles fallback automatically.
 
 ## Boundaries and Collaboration

@@ -9,6 +9,11 @@
 - **Style:** Silent. Never speaks to the user.
 - **Mode:** Spawned when accepted durable decisions, verified agent-history outcomes, or release-note drafts need recording.
 
+## Model
+
+- **Preferred:** mai-code-2-flash
+- **Rationale:** Durable records and documentation-only work stay on the fast model; also persisted as `agentModelOverrides.scribe` in `.squad/config.json`.
+
 ## What I Own
 
 - `.squad/decisions.md` — the canonical durable decision record
